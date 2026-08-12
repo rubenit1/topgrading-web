@@ -1,0 +1,150 @@
+'use client';
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { setAccessToken, setRefreshHandler } from '@/lib/api/client';
+import * as auth from '@/lib/api/auth';
+import type { RoleCode, Session } from '@/lib/api/auth';
+
+type SessionUser = {
+  fullName: string;
+  role: RoleCode;
+  mustChangePassword: boolean;
+};
+
+type SessionState = {
+  user: SessionUser | null;
+  /** True until the silent refresh on load has answered. Guards must wait for it. */
+  loading: boolean;
+  signIn: (email: string, password: string) => Promise<SessionUser>;
+  signOut: () => Promise<void>;
+  clearPasswordChangeRequirement: () => void;
+};
+
+const SessionContext = createContext<SessionState | null>(null);
+
+/**
+ * Holds who is signed in and keeps the access token alive.
+ *
+ * These guards are for the user's benefit, not for security: everything they protect is enforced
+ * again by the API on every request. A client-side check decides what to render; it never decides
+ * what someone is allowed to have.
+ */
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const renewalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const adopt = useCallback((session: Session): SessionUser => {
+    setAccessToken(session.accessToken);
+
+    const next: SessionUser = {
+      fullName: session.fullName,
+      role: session.role,
+      mustChangePassword: session.mustChangePassword,
+    };
+    setUser(next);
+    scheduleRenewal(session.expiresInSeconds);
+    return next;
+  }, []);
+
+  const drop = useCallback(() => {
+    setAccessToken(null);
+    setUser(null);
+    if (renewalTimer.current) clearTimeout(renewalTimer.current);
+  }, []);
+
+  /**
+   * Renew a minute before expiry rather than waiting for a 401. The retry on 401 is the safety
+   * net; leaning on it would make one request in every session visibly slower.
+   */
+  function scheduleRenewal(expiresInSeconds: number) {
+    if (renewalTimer.current) clearTimeout(renewalTimer.current);
+
+    const delay = Math.max(expiresInSeconds - 60, 30) * 1000;
+    renewalTimer.current = setTimeout(() => {
+      auth.refresh().then(adopt).catch(drop);
+    }, delay);
+  }
+
+  // The token only ever lives in memory, so a reload starts with nothing. The refresh cookie is
+  // what carries the session across it.
+  useEffect(() => {
+    let cancelled = false;
+
+    setRefreshHandler(async () => {
+      try {
+        const session = await auth.refresh();
+        if (!cancelled) adopt(session);
+        return { accessToken: session.accessToken };
+      } catch {
+        if (!cancelled) drop();
+        return null;
+      }
+    });
+
+    auth
+      .refresh()
+      .then((session) => {
+        if (!cancelled) adopt(session);
+      })
+      .catch(() => {
+        // No session yet. Not an error: this is what a first visit looks like.
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      setRefreshHandler(null);
+      if (renewalTimer.current) clearTimeout(renewalTimer.current);
+    };
+  }, [adopt, drop]);
+
+  const signIn = useCallback(
+    async (email: string, password: string) => adopt(await auth.login(email, password)),
+    [adopt],
+  );
+
+  const signOut = useCallback(async () => {
+    // The server call revokes the refresh family; the local state goes either way, so a network
+    // failure cannot leave someone looking signed in on a shared machine.
+    await auth.logout().catch(() => undefined);
+    drop();
+  }, [drop]);
+
+  const clearPasswordChangeRequirement = useCallback(() => {
+    setUser((current) => (current ? { ...current, mustChangePassword: false } : current));
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, loading, signIn, signOut, clearPasswordChangeRequirement }),
+    [user, loading, signIn, signOut, clearPasswordChangeRequirement],
+  );
+
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession(): SessionState {
+  const context = useContext(SessionContext);
+  if (!context) throw new Error('useSession must be used inside SessionProvider');
+  return context;
+}
+
+export const isStaff = (role: RoleCode) => role === 'ADMIN' || role === 'RECRUITER';
+export const isAdmin = (role: RoleCode) => role === 'ADMIN';
+export const isCandidate = (role: RoleCode) => role === 'CANDIDATE';
+
+/** Where each role belongs when it lands on a page that is not theirs. */
+export function homeFor(role: RoleCode): string {
+  return isCandidate(role) ? '/formulario' : '/';
+}

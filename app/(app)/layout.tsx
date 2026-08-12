@@ -1,0 +1,64 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { LayoutDashboard, Briefcase, Users, BookOpen, LogOut } from 'lucide-react';
+import { RequireRole } from '@/components/auth/RequireRole';
+import { useSession, isAdmin } from '@/lib/auth/session';
+import styles from './layout.module.css';
+
+const nav = [
+  { href: '/', label: 'Tablero', icon: LayoutDashboard, adminOnly: false },
+  { href: '/vacantes', label: 'Vacantes', icon: Briefcase, adminOnly: false },
+  { href: '/candidatos', label: 'Candidatos', icon: Users, adminOnly: false },
+  { href: '/catalogos', label: 'Catálogos', icon: BookOpen, adminOnly: true },
+];
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <RequireRole allow={['ADMIN', 'RECRUITER']}>
+      <Shell>{children}</Shell>
+    </RequireRole>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  const { user, signOut } = useSession();
+  const pathname = usePathname();
+
+  // Hiding the catalogue link from a recruiter is courtesy, not protection: those endpoints are
+  // AdminOnly and would refuse them anyway.
+  const visible = nav.filter((item) => !item.adminOnly || (user && isAdmin(user.role)));
+
+  return (
+    <div className={styles.shell}>
+      <aside className={styles.sidebar}>
+        <div className={styles.brand}>Assertive</div>
+
+        <nav className={styles.nav}>
+          {visible.map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className={pathname === href ? `${styles.link} ${styles.linkActive}` : styles.link}
+              aria-current={pathname === href ? 'page' : undefined}
+            >
+              <Icon size={18} aria-hidden />
+              {label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className={styles.footer}>
+          <span className={styles.user}>{user?.fullName}</span>
+          <button type="button" className={styles.signOut} onClick={signOut}>
+            <LogOut size={16} aria-hidden />
+            Salir
+          </button>
+        </div>
+      </aside>
+
+      <main className={styles.content}>{children}</main>
+    </div>
+  );
+}
