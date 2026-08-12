@@ -1,0 +1,140 @@
+'use client';
+
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, X } from 'lucide-react';
+import {
+  addQuestion,
+  catalogKeys,
+  deactivateQuestion,
+  getQuestions,
+  updateQuestion,
+} from '@/lib/api/catalog';
+import { Button, ErrorNote, TextInput } from '@/components/ui/Ui';
+import styles from './Catalog.module.css';
+
+/**
+ * The interview questions of one competency. These are the whole point of the catalogue: without
+ * them the evaluation screen has a competency to score and nothing to ask about it, which is the
+ * state the seed ships in today.
+ */
+export function QuestionList({ competencyId }: { competencyId: number }) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState('');
+  const [failed, setFailed] = useState(false);
+
+  const questions = useQuery({
+    queryKey: catalogKeys.questions(competencyId),
+    queryFn: () => getQuestions(competencyId),
+  });
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: catalogKeys.questions(competencyId) });
+    // The count lives on the competency row above, so it has to be refetched too.
+    queryClient.invalidateQueries({ queryKey: ['competency'] });
+  };
+
+  const add = useMutation({
+    mutationFn: () => addQuestion(competencyId, draft.trim()),
+    onSuccess: () => {
+      setDraft('');
+      refresh();
+    },
+    onError: () => setFailed(true),
+  });
+
+  return (
+    <div className={styles.questions}>
+      {questions.isPending && <p className={styles.loading}>Cargando preguntas…</p>}
+
+      {questions.data?.length === 0 && (
+        <p className={styles.noQuestions}>
+          Esta competencia todavía no tiene preguntas. Sin ellas, la reclutadora puede calificarla
+          pero no tiene qué preguntar para sustentar la nota.
+        </p>
+      )}
+
+      <ul className={styles.questionList}>
+        {questions.data?.map((question) => (
+          <QuestionRow
+            key={question.id}
+            id={question.id}
+            text={question.questionText}
+            onChanged={refresh}
+          />
+        ))}
+      </ul>
+
+      <form
+        className={styles.addRow}
+        onSubmit={(event) => {
+          event.preventDefault();
+          setFailed(false);
+          if (draft.trim()) add.mutate();
+        }}
+      >
+        <TextInput
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="Cuénteme de una vez en que…"
+          aria-label="Nueva pregunta"
+        />
+        <Button type="submit" disabled={draft.trim() === ''} loading={add.isPending}>
+          <Plus size={16} aria-hidden />
+          Agregar
+        </Button>
+      </form>
+
+      {failed && <ErrorNote>No se pudo agregar la pregunta.</ErrorNote>}
+    </div>
+  );
+}
+
+function QuestionRow({
+  id,
+  text,
+  onChanged,
+}: {
+  id: number;
+  text: string;
+  onChanged: () => void;
+}) {
+  const [value, setValue] = useState(text);
+
+  const save = useMutation({
+    mutationFn: () => updateQuestion(id, value.trim()),
+    onSuccess: onChanged,
+  });
+
+  const remove = useMutation({
+    mutationFn: () => deactivateQuestion(id),
+    onSuccess: onChanged,
+  });
+
+  const dirty = value.trim() !== text && value.trim() !== '';
+
+  return (
+    <li className={styles.questionRow}>
+      <TextInput
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        onBlur={() => dirty && save.mutate()}
+        aria-label="Texto de la pregunta"
+      />
+      {dirty && (
+        <Button variant="ghost" loading={save.isPending} onClick={() => save.mutate()}>
+          Guardar
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        loading={remove.isPending}
+        onClick={() => remove.mutate()}
+        title="Dar de baja esta pregunta"
+        aria-label="Dar de baja esta pregunta"
+      >
+        <X size={16} aria-hidden />
+      </Button>
+    </li>
+  );
+}
