@@ -1,4 +1,4 @@
-import type { Snapshot, SnapshotBlock, TimelineAxis, SalaryAxis } from '@/lib/api/snapshot';
+import type { SnapshotBlock, TimelineAxis, SalaryAxis } from '@/lib/api/snapshot';
 
 /**
  * Turns the API's already-resolved chart data into SVG coordinates.
@@ -217,26 +217,57 @@ export function describeBlock(block: SnapshotBlock): string {
 }
 
 /** True when the chart has nothing to draw — a submitted form with no jobs. */
-export function isEmpty(snapshot: Snapshot): boolean {
+export function isEmpty(snapshot: { blocks: SnapshotBlock[] }): boolean {
   return snapshot.blocks.length === 0;
 }
 
-/**
- * Black or white text over a catalogue colour.
- *
- * The rating palette lives in the database and the recruiter can edit it, so picking the ink by
- * hand would go stale the first time someone changes a hex. Relative luminance per WCAG 2.2.
- */
-export function readableInk(hex: string): string {
+/** Relative luminance per WCAG 2.2, from an #rrggbb colour. */
+function luminance(hex: string): number | null {
   const value = hex.replace('#', '');
-  if (value.length !== 6) return 'oklch(24% 0.015 295)';
+  if (!/^[0-9a-f]{6}$/i.test(value)) return null;
 
   const channel = (start: number) => {
     const srgb = parseInt(value.slice(start, start + 2), 16) / 255;
     return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
   };
 
-  const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+}
 
-  return luminance > 0.42 ? 'oklch(24% 0.015 295)' : 'oklch(99% 0.003 295)';
+const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+export const INK_DARK = 'oklch(24% 0.015 295)';
+export const INK_LIGHT = 'oklch(99% 0.003 295)';
+
+/** Luminance of the two inks above, so the ratio is measured and not guessed. */
+const DARK_LUMINANCE = 0.0405;
+const LIGHT_LUMINANCE = 0.9647;
+
+/** The WCAG floor for normal-size text. These labels are 11px. */
+export const AA_TEXT = 4.5;
+
+/**
+ * The ink for text over a catalogue colour, and whether it is actually legible.
+ *
+ * It compares the real contrast ratio against both inks and takes the better one, rather than
+ * picking by a lightness threshold: a mid-tone — the gold of rating 3 is the live example — can
+ * sit on the dark side of any threshold and still fail against both. The colour comes from a
+ * table an administrator can edit, so "it looked fine when we shipped" is not a guarantee.
+ */
+export function inkFor(hex: string): { ink: string; ratio: number; passes: boolean } {
+  const background = luminance(hex);
+  if (background === null) return { ink: INK_DARK, ratio: 0, passes: false };
+
+  const onDark = contrast(background, DARK_LUMINANCE);
+  const onLight = contrast(background, LIGHT_LUMINANCE);
+
+  const ink = onDark >= onLight ? INK_DARK : INK_LIGHT;
+  const ratio = Math.max(onDark, onLight);
+
+  return { ink, ratio, passes: ratio >= AA_TEXT };
+}
+
+/** The ink alone, for callers that only need to paint. */
+export function readableInk(hex: string): string {
+  return inkFor(hex).ink;
 }

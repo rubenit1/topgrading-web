@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import type { Company, Snapshot } from '@/lib/api/snapshot';
+import type { Company, SnapshotSheet } from '@/lib/api/snapshot';
 import { getCatalog, snapshotKeys } from '@/lib/api/snapshot';
 import { companyFill, companyInk, readableInk } from '@/lib/snapshot/geometry';
 import styles from './SnapshotLegend.module.css';
@@ -14,7 +14,7 @@ import styles from './SnapshotLegend.module.css';
  * label or a colour sees the legend and the chart agree. That is the whole reason those values
  * live in a catalogue table.
  */
-export function SnapshotLegend({ snapshot }: { snapshot: Snapshot }) {
+export function SnapshotLegend({ snapshot }: { snapshot: SnapshotSheet }) {
   const ratings = useQuery({
     queryKey: snapshotKeys.catalog('SUPERVISOR_RATING'),
     queryFn: () => getCatalog('SUPERVISOR_RATING'),
@@ -76,7 +76,7 @@ export function SnapshotLegend({ snapshot }: { snapshot: Snapshot }) {
   );
 }
 
-function CompanyEntry({ company, snapshot }: { company: Company; snapshot: Snapshot }) {
+function CompanyEntry({ company, snapshot }: { company: Company; snapshot: SnapshotSheet }) {
   const positions = snapshot.blocks
     .filter((block) => block.companyLetter === company.letter)
     .map((block) => `${block.positionNumber}. ${block.positionName}`);

@@ -3,7 +3,7 @@
 import { use } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Printer } from 'lucide-react';
-import { getSnapshot, snapshotKeys } from '@/lib/api/snapshot';
+import { getSnapshot, snapshotKeys, toSheet } from '@/lib/api/snapshot';
 import { formatDate, isEmpty } from '@/lib/snapshot/geometry';
 import { SnapshotChart } from '@/components/snapshot/SnapshotChart';
 import { SnapshotHeading } from '@/components/snapshot/SnapshotHeading';
@@ -35,12 +35,13 @@ export default function SheetPage({ params }: { params: Promise<{ id: string }> 
   if (snapshot.isError) {
     return (
       <div className="sheet">
-        <SnapshotUnavailable error={snapshot.error} applicationId={applicationId} />
+        <SnapshotUnavailable error={snapshot.error} applicationId={applicationId} lookUpCandidate={false} />
       </div>
     );
   }
 
-  const data = snapshot.data;
+  // Recortado aquí: lo que el árbol de abajo no recibe, no puede imprimirse.
+  const data = toSheet(snapshot.data);
 
   return (
     <>

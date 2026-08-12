@@ -11,13 +11,36 @@ import type { NextConfig } from 'next';
  */
 const apiOrigin = process.env.API_ORIGIN ?? 'http://localhost:5080';
 
+// Sin esto la aplicación arranca en producción apuntando a localhost y todas las llamadas fallan
+// en silencio. Falla cerrada, pero tarde: mejor que no arranque.
+//
+// Sólo al servir, no al compilar: el build no habla con la API, y exigirlo ahí obligaría a
+// inventar un valor en la máquina de integración sólo para que compile.
+// La comprobación de que API_ORIGIN existe vive en instrumentation.ts: esto se evalúa también al
+// compilar, y el build no habla con la API.
+
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
+  // Este es el único punto donde se emiten cabeceras al navegador: la API vive detrás del
+  // rewrite, así que su HSTS no protege a nadie. Dos años y preload, como pide CLAUDE.md.
+  ...(process.env.NODE_ENV === 'production'
+    ? [
+        {
+          key: 'Strict-Transport-Security',
+          value: 'max-age=63072000; includeSubDomains; preload',
+        },
+      ]
+    : []),
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Frame-Options', value: 'DENY' },
   {
-    // The access token lives in a JavaScript variable, so an injected script is the one thing
-    // that can reach it. This is the wall in front of that.
+    // Defensa en profundidad, no una garantía: `'unsafe-inline'` sigue ahí porque Next inyecta
+    // los scripts del payload RSC en línea. Quitarlo exige nonces, y los nonces obligan a render
+    // dinámico en toda página que los use — hoy 10 de 15 rutas se prerenderizan estáticamente.
+    // Decisión consciente: se documenta como deuda en vez de afirmar una protección que no hay.
+    // El token en memoria protege contra exfiltración por XSS persistente y por extensiones que
+    // leen almacenamiento, no contra ejecución de script arbitrario en la página.
     key: 'Content-Security-Policy',
     value: [
       "default-src 'self'",
@@ -34,11 +57,13 @@ const securityHeaders = [
       "base-uri 'self'",
       "form-action 'self'",
       "frame-ancestors 'none'",
+      'upgrade-insecure-requests',
     ].join('; '),
   },
 ];
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${apiOrigin}/api/:path*` }];
   },

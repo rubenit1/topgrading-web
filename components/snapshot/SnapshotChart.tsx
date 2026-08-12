@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import type { Snapshot, SnapshotBlock } from '@/lib/api/snapshot';
+import type { SnapshotBlock, SnapshotSheet } from '@/lib/api/snapshot';
 import {
   BANDS,
   BAND_LABELS,
@@ -29,7 +29,7 @@ import {
 import styles from './SnapshotChart.module.css';
 
 type Props = {
-  snapshot: Snapshot;
+  snapshot: SnapshotSheet;
   /** The stacked comparison draws one shared year axis for everyone, so rows hide their own. */
   showYears?: boolean;
   /** Row label in the comparison; absent on a single chart, where the header already names them. */
@@ -258,7 +258,7 @@ export function SnapshotChart({ snapshot, showYears = true, rowLabel }: Props) {
  * Hover and focus detail. Everything it says is also printed on the chart or in the legend: if a
  * fact only existed here, it would not exist for the client reading the PDF.
  */
-function BlockTooltip({ block, snapshot }: { block: SnapshotBlock; snapshot: Snapshot }) {
+function BlockTooltip({ block, snapshot }: { block: SnapshotBlock; snapshot: SnapshotSheet }) {
   const rect = blockRect(block, snapshot.timeline, snapshot.salary);
   const centre = ((rect.x + rect.width / 2) / CHART.width) * 100;
   const top = (rect.y / CHART_HEIGHT) * 100;
@@ -299,7 +299,7 @@ function BlockTooltip({ block, snapshot }: { block: SnapshotBlock; snapshot: Sna
   );
 }
 
-function chartSummary(snapshot: Snapshot, rowLabel?: string): string {
+function chartSummary(snapshot: SnapshotSheet, rowLabel?: string): string {
   const who = rowLabel ?? snapshot.header.candidateName;
   const jobs = snapshot.blocks.length;
   const gaps = snapshot.gaps.length;
@@ -316,7 +316,7 @@ function chartSummary(snapshot: Snapshot, rowLabel?: string): string {
  * The same data as a table, for anyone who cannot read the chart — and as the printed appendix on
  * the sheet. Visually hidden on screen; the pages that print it override that.
  */
-export function SnapshotTable({ snapshot, className }: { snapshot: Snapshot; className?: string }) {
+export function SnapshotTable({ snapshot, className }: { snapshot: SnapshotSheet; className?: string }) {
   return (
     <table className={className ?? styles.visuallyHidden}>
       <caption>Detalle del historial profesional</caption>
@@ -362,7 +362,7 @@ export function SnapshotTable({ snapshot, className }: { snapshot: Snapshot; cla
  * The shared year axis for the stacked comparison. Drawn once above the rows so the three
  * histories are read against one timeline: that alignment is the entire point of stacking them.
  */
-export function YearAxisStrip({ timeline }: { timeline: Snapshot['timeline'] }) {
+export function YearAxisStrip({ timeline }: { timeline: SnapshotSheet['timeline'] }) {
   return (
     <svg
       viewBox={`0 0 ${CHART.width} 26`}

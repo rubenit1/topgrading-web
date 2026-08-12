@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Printer } from 'lucide-react';
-import { getComparison, snapshotKeys } from '@/lib/api/snapshot';
+import { getComparison, snapshotKeys, toSheet } from '@/lib/api/snapshot';
 import { formatDate } from '@/lib/snapshot/geometry';
 import { SnapshotChart, YearAxisStrip } from '@/components/snapshot/SnapshotChart';
 import { SnapshotLegend } from '@/components/snapshot/SnapshotLegend';
@@ -37,8 +37,10 @@ function ComparisonSheet() {
     );
   }
 
-  const data = comparison.data;
-  const [first] = data.snapshots;
+  // Recortado aquí: lo que el árbol de abajo no recibe, no puede imprimirse.
+  const sheets = comparison.data.snapshots.map(toSheet);
+  const data = { ...comparison.data, snapshots: sheets };
+  const [first] = sheets;
 
   return (
     <>

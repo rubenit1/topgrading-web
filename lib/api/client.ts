@@ -28,21 +28,44 @@ export function setRefreshHandler(handler: (() => Promise<RefreshResult>) | null
 }
 
 /**
- * One refresh at a time. A dashboard mounts half a dozen queries at once; when the token
- * expires they would each rotate the refresh token in parallel, and the API — correctly —
- * reads the second rotation of the same token as a replay and kills the whole family. The user
- * gets logged out for loading a page.
+ * One refresh at a time, across the whole origin.
+ *
+ * The API rotates the refresh token on every use and treats a second rotation of the same token
+ * as a replay: it revokes the entire family and writes an audit event. So two refreshes in flight
+ * do not merely race — they log the user out and leave a false break-in in the audit trail.
+ *
+ * Two things have to be true for that never to happen:
+ *
+ *  1. Every caller goes through here. The 401 retry, the proactive renewal before expiry and the
+ *     silent refresh on load are three different triggers and they all queue behind this.
+ *  2. It holds across tabs. A module variable only coordinates one document, and this app opens
+ *     tabs itself — the printable sheet is a `target="_blank"` link, and a new tab refreshes on
+ *     mount. `navigator.locks` is a lock per origin, which is the scope the cookie actually has.
  */
 let inFlightRefresh: Promise<RefreshResult> | null = null;
 
-function refreshOnce(): Promise<RefreshResult> {
+function runRefresh(): Promise<RefreshResult> {
+  if (!refreshHandler) return Promise.resolve(null);
+  return refreshHandler();
+}
+
+export function ensureFreshToken(): Promise<RefreshResult> {
   if (!refreshHandler) return Promise.resolve(null);
 
-  inFlightRefresh ??= refreshHandler().finally(() => {
+  inFlightRefresh ??= withOriginLock(runRefresh).finally(() => {
     inFlightRefresh = null;
   });
 
   return inFlightRefresh;
+}
+
+/** Falls back to the in-document guarantee where Web Locks is unavailable. */
+function withOriginLock(work: () => Promise<RefreshResult>): Promise<RefreshResult> {
+  if (typeof navigator === 'undefined' || !navigator.locks) return work();
+
+  // El tipado de lib.dom declara el callback devolviendo T y no `T | Promise<T>`, así que la
+  // promesa anidada hay que afirmarla; en tiempo de ejecución `request` sí la desenvuelve.
+  return navigator.locks.request('topgrading-refresh', work) as unknown as Promise<RefreshResult>;
 }
 
 type RequestOptions = {
@@ -71,7 +94,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   // An expired access token is ordinary — they last minutes by design. Renew and replay once.
   if (response.status === 401 && !retrying) {
-    const renewed = await refreshOnce();
+    const renewed = await ensureFreshToken();
     if (renewed) {
       setAccessToken(renewed.accessToken);
       return request<T>(path, { ...options, retrying: true });

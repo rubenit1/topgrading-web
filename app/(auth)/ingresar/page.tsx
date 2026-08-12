@@ -9,6 +9,26 @@ import styles from './page.module.css';
 
 type LoginForm = { email: string; password: string };
 
+/**
+ * Where to land after signing in, if it is somewhere in this app.
+ *
+ * Resolved against the real origin instead of checked by prefix: `/\\evil.com` starts with a
+ * single slash and passes any prefix test, but the URL standard treats a backslash as a segment
+ * separator, so the browser resolves it to `//evil.com` and leaves the site. That link in an
+ * e-mail lands the user off-site right after they authenticate, which is the moment they trust
+ * the screen most.
+ */
+function safeNextPath(next: string | null): string | null {
+  if (!next) return null;
+
+  try {
+    const url = new URL(next, window.location.origin);
+    return url.origin === window.location.origin ? `${url.pathname}${url.search}` : null;
+  } catch {
+    return null;
+  }
+}
+
 function LoginForm() {
   const { signIn } = useSession();
   const router = useRouter();
@@ -32,11 +52,7 @@ function LoginForm() {
         return;
       }
 
-      // Only internal paths: a `next` pointing anywhere else is an open redirect waiting to be
-      // pasted into an e-mail.
-      const next = params.get('next');
-      const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
-      router.replace(safeNext ?? homeFor(user.role));
+      router.replace(safeNextPath(params.get('next')) ?? homeFor(user.role));
     } catch (error) {
       // The API answers one generic 401 for a wrong password, an unknown address, a locked or an
       // expired account — on purpose. Saying more here would undo that.

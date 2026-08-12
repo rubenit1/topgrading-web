@@ -1,4 +1,4 @@
-import type { SnapshotHeader } from '@/lib/api/snapshot';
+import type { SheetHeader } from '@/lib/api/snapshot';
 import { formatDate } from '@/lib/snapshot/geometry';
 import styles from './SnapshotHeading.module.css';
 
@@ -13,7 +13,7 @@ export function SnapshotHeading({
   header,
   generatedOn,
 }: {
-  header: SnapshotHeader;
+  header: SheetHeader;
   generatedOn: string;
 }) {
   return (

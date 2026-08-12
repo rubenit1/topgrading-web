@@ -27,7 +27,9 @@
   /* Texto: 4.5:1 o mejor sobre --surface */
   --text: oklch(24% 0.015 295);
   --text-muted: oklch(48% 0.014 295);
-  --text-faint: oklch(60% 0.012 295);
+  /* 56%, no 60%: a 60 daba 3.96:1 sobre blanco y se usa como TEXTO en doce lugares (el número
+     de competencia, "aún no envía", los contadores). A 56 da 4.67:1. */
+  --text-faint: oklch(56% 0.012 295);
 
   --accent: oklch(46% 0.13 295);
   --accent-hover: oklch(39% 0.135 295);
@@ -63,16 +65,22 @@
      sólo dice "mismo empleador"; no significa nada más, así que una escalera de
      claridad es más honesta que un arcoíris. Y se distingue impresa en blanco y
      negro, que es como va a terminar la mitad de estas hojas.
-     Cinco porque el formulario admite cinco empleos. */
-  --company-1: oklch(34% 0.075 295);
-  --company-2: oklch(48% 0.085 295);
-  --company-3: oklch(62% 0.08 295);
-  --company-4: oklch(75% 0.06 295);
-  --company-5: oklch(86% 0.04 295);
+     Cinco porque el formulario admite cinco empleos.
 
-  --company-1-ink: oklch(98% 0.003 295);
-  --company-2-ink: oklch(98% 0.003 295);
-  --company-3-ink: oklch(98% 0.003 295);
+     Cada peldaño lleva impresa su letra encima, así que su claridad está elegida para dos cosas
+     a la vez: que se distingan entre sí en escala de grises, y que la tinta de la letra alcance
+     4.5:1 sobre el bloque. La versión anterior fallaba en el tercer peldaño (3.63:1 con tinta
+     blanca), justo en la hoja que se le manda impresa a la empresa cliente. */
+  --company-1: oklch(30% 0.075 295);
+  --company-2: oklch(42% 0.085 295);
+  --company-3: oklch(54% 0.08 295);
+  --company-4: oklch(72% 0.06 295);
+  --company-5: oklch(88% 0.035 295);
+
+  /* Contraste medido: 13.6 · 8.5 · 5.1 · 6.5 · 11.4 */
+  --company-1-ink: oklch(99% 0.003 295);
+  --company-2-ink: oklch(99% 0.003 295);
+  --company-3-ink: oklch(99% 0.003 295);
   --company-4-ink: oklch(24% 0.015 295);
   --company-5-ink: oklch(24% 0.015 295);
 }

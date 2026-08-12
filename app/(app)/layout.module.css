@@ -38,12 +38,12 @@
 }
 
 .link:hover {
-  background: var(--bg);
+  background: var(--surface-sunken);
   color: var(--text);
 }
 
 .linkActive {
-  background: var(--bg);
+  background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
 }
@@ -78,7 +78,7 @@
 }
 
 .signOut:hover {
-  background: var(--bg);
+  background: var(--surface-sunken);
   color: var(--danger);
 }
 

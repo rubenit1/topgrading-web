@@ -80,3 +80,33 @@ export const getComparison = (ids: number[]) =>
   api.get<SnapshotComparison>(`/snapshot/compare?ids=${ids.join(',')}`);
 
 export const getCatalog = (name: string) => api.get<CatalogItem[]>(`/catalog/${name}`);
+
+/**
+ * El encabezado tal como puede salir de Assertive: sin lo que Assertive concluyó.
+ *
+ * Un tipo, no una convención. El árbol de `app/hoja/` recibe esto y no el encabezado completo,
+ * así que si alguien agrega mañana `{header.examScore}` a la plantilla de export, el compilador
+ * lo detiene. Antes la promesa la sostenía únicamente el hecho de que nadie hubiera escrito esa
+ * línea todavía.
+ */
+export type SheetHeader = Pick<
+  SnapshotHeader,
+  'applicationId' | 'candidateName' | 'clientName' | 'positionName'
+>;
+
+export type SnapshotSheet = Omit<Snapshot, 'header' | 'flags'> & { header: SheetHeader };
+
+/** Recorta el Snapshot en el borde de la hoja. Lo que no pasa por aquí, no se imprime. */
+export function toSheet(snapshot: Snapshot): SnapshotSheet {
+  const { applicationId, candidateName, clientName, positionName } = snapshot.header;
+
+  return {
+    generatedOn: snapshot.generatedOn,
+    timeline: snapshot.timeline,
+    salary: snapshot.salary,
+    companies: snapshot.companies,
+    blocks: snapshot.blocks,
+    gaps: snapshot.gaps,
+    header: { applicationId, candidateName, clientName, positionName },
+  };
+}

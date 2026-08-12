@@ -43,10 +43,32 @@ export function ChartSkeleton() {
  * Why there is no chart. The commonest case by far is not an error at all: the candidate simply
  * has not sent the form yet, and the recruiter needs to know whose turn it is, not a status code.
  */
-export function SnapshotUnavailable({ error, applicationId }: { error: unknown; applicationId: number }) {
+export function SnapshotUnavailable({
+  error,
+  applicationId,
+  lookUpCandidate = true,
+}: {
+  error: unknown;
+  applicationId: number;
+  /**
+   * La hoja del cliente lo pasa en false. Nombrar al candidato exige pedir la postulación, y ese
+   * DTO trae el DPI: aunque no se pinte, no tiene por qué entrar al árbol que se imprime.
+   */
+  lookUpCandidate?: boolean;
+}) {
   const code = error instanceof ApiError ? error.errorCode : ErrorCode.internal;
 
-  if (code === ErrorCode.notSubmittedYet) return <AwaitingCandidate applicationId={applicationId} />;
+  if (code === ErrorCode.notSubmittedYet) {
+    return lookUpCandidate ? (
+      <AwaitingCandidate applicationId={applicationId} />
+    ) : (
+      <Notice
+        icon={<Clock size={20} aria-hidden />}
+        title="El historial todavía no llega"
+        body="El Snapshot se dibuja a partir del formulario enviado, y todavía se está llenando."
+      />
+    );
+  }
 
   if (code === ErrorCode.notFound) {
     return (

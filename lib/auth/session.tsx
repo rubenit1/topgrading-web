@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { setAccessToken, setRefreshHandler } from '@/lib/api/client';
+import { ensureFreshToken, setAccessToken, setRefreshHandler } from '@/lib/api/client';
 import * as auth from '@/lib/api/auth';
 import type { RoleCode, Session } from '@/lib/api/auth';
 
@@ -74,8 +74,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (expiresAt === null) return;
 
     const delay = Math.max(expiresAt - Date.now() - 60_000, 30_000);
+    // Through the shared lane, never `auth.refresh()` directly: a laptop waking from sleep fires
+    // this timer and a window-focus refetch at the same instant, and two rotations of the same
+    // cookie are what the API reads as a stolen token.
     const timer = setTimeout(() => {
-      auth.refresh().then(adopt).catch(drop);
+      void ensureFreshToken();
     }, delay);
 
     return () => clearTimeout(timer);
@@ -97,11 +100,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    auth
-      .refresh()
-      .then((session) => {
-        if (!cancelled) adopt(session);
-      })
+    // Also through the lane: opening the printable sheet in a second tab mounts another provider,
+    // and both would rotate the same cookie on mount.
+    ensureFreshToken()
       .catch(() => {
         // No session yet. Not an error: this is what a first visit looks like.
       })
