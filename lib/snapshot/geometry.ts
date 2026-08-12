@@ -239,9 +239,22 @@ const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a
 export const INK_DARK = 'oklch(22% 0.02 262)';
 export const INK_LIGHT = 'oklch(99% 0.004 262)';
 
-/** Luminance of the two inks above, so the ratio is measured and not guessed. */
-const DARK_LUMINANCE = 0.0405;
-const LIGHT_LUMINANCE = 0.9647;
+/**
+ * Los mismos dos colores en hexadecimal, para poder medir su luminancia con la función de arriba.
+ *
+ * Antes esto eran dos números sueltos, y al cambiar la paleta a los colores de Assertive quedaron
+ * apuntando a las tintas viejas: la oscura decía 0.0405 cuando la real es 0.0106. El error iba
+ * hacia el lado seguro —reportaba menos contraste del que hay— pero era una medición equivocada
+ * en la función cuyo único trabajo es medir bien. Derivarlo del color evita que se repita.
+ *
+ * Si se editan las dos constantes de arriba, hay que editar estas: el test que recorre los tokens
+ * de globals.css lo verifica.
+ */
+export const INK_DARK_HEX = '#161b24';
+export const INK_LIGHT_HEX = '#fafcff';
+
+const DARK_LUMINANCE = luminance(INK_DARK_HEX) ?? 0;
+const LIGHT_LUMINANCE = luminance(INK_LIGHT_HEX) ?? 1;
 
 /** The WCAG floor for normal-size text. These labels are 11px. */
 export const AA_TEXT = 4.5;
