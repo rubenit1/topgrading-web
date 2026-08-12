@@ -1,0 +1,94 @@
+/* La hoja: pensada para A4 horizontal, que es como cabe una línea de tiempo de treinta años.
+   Lo que se ve en pantalla es una vista previa del papel, no una pantalla que además se imprime. */
+
+.sheet {
+  --sheet-width: 29.7cm;
+
+  width: 100%;
+  max-width: var(--sheet-width);
+  margin: 0 auto;
+  padding: 1.4cm 1.6cm;
+  background: var(--surface);
+}
+
+.sheetToolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  max-width: 29.7cm;
+  margin: 0 auto;
+  padding: var(--space-sm) 1.6cm;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--border);
+}
+
+.sheetToolbarNote {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.sheetPrint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-md);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.sheetPrint:hover {
+  background: var(--accent-hover);
+}
+
+.sheetBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+/* El pie va en la hoja porque quien la recibe no tiene a quién preguntarle qué es esto */
+.sheetFoot {
+  margin-top: var(--space-xl);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border);
+  font-size: 0.6875rem;
+  color: var(--text-faint);
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+@page {
+  size: A4 landscape;
+  margin: 1cm;
+}
+
+@media print {
+  .sheetToolbar {
+    display: none;
+  }
+
+  .sheet {
+    max-width: none;
+    padding: 0;
+    background: none;
+  }
+
+  /* Las bandas y las leyendas se imprimen con su color o dejan de significar algo */
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

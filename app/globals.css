@@ -1,41 +1,80 @@
-/* Design tokens. The Snapshot palette (supervisor rating colours) comes from the database, not
-   from here: the chart and the legend must agree, and the database is the single source. */
+/* ─────────────────────────────────────────────────────────────────────────────
+   Tokens.
+
+   El acento no es azul (250) ni naranja (60): son los dos reflejos por defecto,
+   y además el arco verde→rojo ya está ocupado por la escala de desempeño, que
+   viene de la base de datos y significa algo. Un acento en esa franja crearía
+   ambigüedad entre "esto es un botón" y "esto es una calificación". Queda un
+   violeta de tinta (295), sobrio y sin colisión semántica.
+
+   Los neutros van tintados hacia ese mismo tono con croma 0.008: no se percibe
+   como color, pero evita el gris muerto y cohesiona la interfaz.
+
+   Provisional hasta que llegue la identidad de Assertive. Sustituir aquí no
+   debe obligar a tocar un solo componente.
+   ───────────────────────────────────────────────────────────────────────────── */
+
 :root {
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --border: #dfe3e8;
-  --text: #1a1f27;
-  --text-muted: #5b6472;
+  color-scheme: light;
 
-  --accent: #1f4e79;
-  --accent-hover: #163a5a;
-  --accent-contrast: #ffffff;
+  /* Superficies: tres niveles, del lienzo al panel elevado */
+  --canvas: oklch(98.2% 0.004 295);
+  --surface: oklch(100% 0 0);
+  --surface-sunken: oklch(96.4% 0.006 295);
+  --border: oklch(90% 0.008 295);
+  --border-strong: oklch(82% 0.01 295);
 
-  --danger: #c62828;
-  --danger-surface: #fdecea;
-  --success: #2e7d32;
+  /* Texto: 4.5:1 o mejor sobre --surface */
+  --text: oklch(24% 0.015 295);
+  --text-muted: oklch(48% 0.014 295);
+  --text-faint: oklch(60% 0.012 295);
 
+  --accent: oklch(46% 0.13 295);
+  --accent-hover: oklch(39% 0.135 295);
+  --accent-soft: oklch(95% 0.025 295);
+  --accent-contrast: oklch(99% 0.003 295);
+
+  --danger: oklch(48% 0.16 25);
+  --danger-soft: oklch(96% 0.03 25);
+  --warning-soft: oklch(96% 0.05 85);
+
+  /* Escala de 4pt: 8 y 16 dejan fuera el 12, que hace falta seguido */
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --space-3xl: 4rem;
+
+  --radius-sm: 4px;
   --radius: 8px;
-  --gap: 1rem;
-  --shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 10%);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12161c;
-    --surface: #1a2029;
-    --border: #2c343f;
-    --text: #e8ebef;
-    --text-muted: #9aa4b2;
+  /* Sombras casi invisibles a propósito: si se nota, sobra */
+  --shadow-sm: 0 1px 2px oklch(24% 0.015 295 / 6%);
+  --shadow: 0 1px 3px oklch(24% 0.015 295 / 8%), 0 4px 12px oklch(24% 0.015 295 / 4%);
 
-    --accent: #4a90d9;
-    --accent-hover: #6aa6e3;
-    --accent-contrast: #0d1117;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration: 180ms;
 
-    --danger: #ef5350;
-    --danger-surface: #2a1717;
-    --success: #66bb6a;
-  }
+  /* ── Compañías del Snapshot ────────────────────────────────────────────────
+     Un solo tono en cinco claridades, no cinco tonos distintos. El color aquí
+     sólo dice "mismo empleador"; no significa nada más, así que una escalera de
+     claridad es más honesta que un arcoíris. Y se distingue impresa en blanco y
+     negro, que es como va a terminar la mitad de estas hojas.
+     Cinco porque el formulario admite cinco empleos. */
+  --company-1: oklch(34% 0.075 295);
+  --company-2: oklch(48% 0.085 295);
+  --company-3: oklch(62% 0.08 295);
+  --company-4: oklch(75% 0.06 295);
+  --company-5: oklch(86% 0.04 295);
+
+  --company-1-ink: oklch(98% 0.003 295);
+  --company-2-ink: oklch(98% 0.003 295);
+  --company-3-ink: oklch(98% 0.003 295);
+  --company-4-ink: oklch(24% 0.015 295);
+  --company-5-ink: oklch(24% 0.015 295);
 }
 
 * {
@@ -51,7 +90,7 @@ body {
 }
 
 body {
-  background: var(--bg);
+  background: var(--canvas);
   color: var(--text);
   font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
   font-size: 16px;
@@ -62,16 +101,23 @@ body {
 h1,
 h2,
 h3 {
-  margin: 0 0 0.5rem;
+  margin: 0 0 var(--space-xs);
   line-height: 1.25;
+  letter-spacing: -0.011em;
 }
 
 a {
   color: var(--accent);
 }
 
-/* Inputs at 16px on purpose: anything smaller makes iOS Safari zoom on focus, and the candidate
-   fills this form on a phone. */
+/* Los números se comparan en columna: cifras de ancho fijo o el ojo se pierde */
+table,
+[data-numeric] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 16px en los campos no es estética: por debajo, Safari en iOS hace zoom al
+   enfocar, y el candidato llena esto desde el teléfono. */
 input,
 select,
 textarea,
@@ -81,7 +127,16 @@ button {
 }
 
 :where(input, select, textarea):focus-visible,
-:where(button, a):focus-visible {
+:where(button, a, [tabindex]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,0 +1,69 @@
+.skeleton {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.skeletonLine {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.skeletonAxis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.skeletonBand {
+  fill: var(--surface-sunken);
+  animation: pulse 1.4s var(--ease-out) infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  max-width: 44rem;
+  padding: var(--space-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.noticeDanger {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+
+.noticeIcon {
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+.noticeDanger .noticeIcon {
+  color: var(--danger);
+}
+
+.noticeTitle {
+  margin: 0 0 var(--space-2xs);
+  font-weight: 600;
+}
+
+.noticeBody {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  max-width: 60ch;
+}

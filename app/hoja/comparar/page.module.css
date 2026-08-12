@@ -1,0 +1,59 @@
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs) var(--space-xl);
+  padding-bottom: var(--space-md);
+  border-bottom: 2px solid var(--text);
+}
+
+.kicker {
+  width: 100%;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.title {
+  margin: 0;
+  margin-right: auto;
+  font-size: 1.75rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.facts {
+  display: flex;
+  gap: var(--space-lg);
+  margin: 0;
+}
+
+.facts dt {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.facts dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  break-inside: avoid;
+}
+
+.rowName {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}

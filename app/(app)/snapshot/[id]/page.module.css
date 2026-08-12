@@ -1,0 +1,121 @@
+.page {
+  max-width: 76rem;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-sm);
+}
+
+.sheetLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: border-color var(--duration) var(--ease-out);
+}
+
+.sheetLink:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* El gráfico es donde se decide: respira más que el resto de la aplicación */
+.chartArea {
+  padding: var(--space-xl) 0 var(--space-lg);
+}
+
+/* ── sección interna ──────────────────────────────────────────────────────── */
+
+.internal {
+  margin-top: var(--space-2xl);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border);
+}
+
+.internalTitle {
+  font-size: 1.0625rem;
+}
+
+.internalNote {
+  margin: 0 0 var(--space-lg);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-lg) var(--space-xl);
+  margin-bottom: var(--space-xl);
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.metricLabel {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.metricValue {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.metricHint {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+.flags {
+  margin-bottom: var(--space-xl);
+}
+
+.flagsTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: 0.9375rem;
+  margin-bottom: var(--space-xs);
+}
+
+.flagList {
+  margin: 0;
+  padding-left: var(--space-lg);
+  font-size: 0.9375rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.flagDetail {
+  color: var(--text-muted);
+}
+
+.decisionText {
+  margin: 0;
+  padding: var(--space-md);
+  background: var(--surface-sunken);
+  border-radius: var(--radius);
+  font-size: 0.9375rem;
+  max-width: 70ch;
+}
+
+.decisionMeta {
+  margin: var(--space-xs) 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
