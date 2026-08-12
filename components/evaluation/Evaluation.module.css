@@ -1,0 +1,373 @@
+/* Densidad donde se trabaja: esta es la pantalla en la que la reclutadora pasa el día, y cada
+   fila que se ahorra es una competencia más que cabe sin desplazarse. */
+
+.section {
+  margin-bottom: var(--space-2xl);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-md);
+  padding-bottom: var(--space-xs);
+  border-bottom: 1px solid var(--border);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 1.125rem;
+  letter-spacing: -0.015em;
+}
+
+.sectionMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.progressText {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.empty {
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+/* ── indicador de guardado ────────────────────────────────────────────────── */
+
+.saveState {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.saveFailed {
+  color: var(--danger);
+  font-weight: 550;
+}
+
+.spin {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── grupos ───────────────────────────────────────────────────────────────── */
+
+.group {
+  margin-bottom: var(--space-lg);
+}
+
+.groupTitle {
+  margin: 0 0 var(--space-xs);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* ── hoja de competencias ─────────────────────────────────────────────────── */
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.scoreRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-xs) var(--space-md);
+  border-bottom: 1px solid var(--border);
+}
+
+.rows li:last-child {
+  border-bottom: 0;
+}
+
+.scoreRow:hover {
+  background: var(--surface-sunken);
+}
+
+.scoreName {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+  min-width: 0;
+  font-size: 0.9375rem;
+}
+
+.scoreNumber {
+  flex: 0 0 auto;
+  width: 1.75rem;
+  color: var(--text-faint);
+  font-size: 0.8125rem;
+}
+
+.definition {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  max-width: 70ch;
+}
+
+.scale {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  flex: 0 0 auto;
+}
+
+/* Los cinco valores a la vista: un desplegable esconde la escala, y la escala es lo que la
+   mantiene consistente entre la competencia 1 y la 29. */
+.scaleButton {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--duration) var(--ease-out);
+}
+
+/* Un solo control segmentado, no cinco fichas sueltas: los bordes se solapan para que la escala
+   se lea como una regla del 1 al 5. */
+.scaleButton + .scaleButton {
+  margin-left: -1px;
+}
+
+.scaleButton:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.scaleButton:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.scaleButton:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scaleActive {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 650;
+  /* Sobre sus vecinos, o el borde del contiguo le come el filo */
+  position: relative;
+  z-index: 1;
+}
+
+.scaleButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 44rem) {
+  .scoreRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-xs);
+    padding: var(--space-sm) var(--space-md);
+  }
+
+  .scale {
+    justify-content: space-between;
+  }
+
+  .scaleButton {
+    flex: 1;
+  }
+}
+
+/* ── entrevista y respuestas ──────────────────────────────────────────────── */
+
+.jobs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.job {
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.jobHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-md);
+}
+
+.jobTitle {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.jobMeta {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.jobFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--space-md);
+}
+
+.textField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.textLabel {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.textHint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.textarea {
+  width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.textarea:disabled {
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+}
+
+/* ── examen y decisión ────────────────────────────────────────────────────── */
+
+.examRow {
+  max-width: 14rem;
+  margin-bottom: var(--space-xl);
+}
+
+.examInput {
+  max-width: 8rem;
+}
+
+/* Aire donde se decide: esta es la única parte irreversible de la pantalla */
+.decision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-width: 44rem;
+  padding: var(--space-lg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.decisionLead {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.decisionChoice {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.choiceBig {
+  flex: 1;
+  min-height: 3rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.choiceBig:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.choiceBig:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.choiceAccept {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.choiceReject {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.closed {
+  max-width: 44rem;
+  padding: var(--space-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.closedVerdict {
+  margin: 0 0 var(--space-sm);
+  font-weight: 650;
+}
+
+.closedReason {
+  margin: 0;
+  padding: var(--space-md);
+  background: var(--surface-sunken);
+  border-radius: var(--radius);
+  font-size: 0.9375rem;
+  max-width: 70ch;
+}
+
+.closedMeta {
+  margin: var(--space-sm) 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}

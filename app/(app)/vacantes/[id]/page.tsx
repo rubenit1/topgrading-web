@@ -205,6 +205,11 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
                       )}
                     </td>
                     <td className={styles.rowActions}>
+                      {submitted && (
+                        <Link href={`/evaluacion/${application.id}`} className={styles.action}>
+                          Evaluar
+                        </Link>
+                      )}
                       <Link href={`/snapshot/${application.id}`} className={styles.action}>
                         Ver historial
                       </Link>
