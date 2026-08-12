@@ -14,9 +14,19 @@
 }
 
 .brand {
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  display: block;
   padding: 0 0.5rem;
+}
+
+.brandLogo {
+  width: auto;
+  height: 2rem;
+}
+
+@media (max-width: 48rem) {
+  .brandLogo {
+    height: 1.75rem;
+  }
 }
 
 .nav {

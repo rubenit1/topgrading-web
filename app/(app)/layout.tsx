@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LayoutDashboard, Briefcase, Users, BookOpen, LogOut } from 'lucide-react';
@@ -33,7 +34,16 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
-        <div className={styles.brand}>Assertive</div>
+        <Link href="/" className={styles.brand} aria-label="Assertive Selection, ir al tablero">
+          <Image
+            src="/assertive-logo.png"
+            alt="Assertive Selection"
+            width={417}
+            height={131}
+            priority
+            className={styles.brandLogo}
+          />
+        </Link>
 
         <nav className={styles.nav}>
           {visible.map(({ href, label, icon: Icon }) => (

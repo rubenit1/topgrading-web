@@ -1,40 +1,44 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Tokens.
+   Identidad de Assertive.
 
-   El acento no es azul (250) ni naranja (60): son los dos reflejos por defecto,
-   y además el arco verde→rojo ya está ocupado por la escala de desempeño, que
-   viene de la base de datos y significa algo. Un acento en esa franja crearía
-   ambigüedad entre "esto es un botón" y "esto es una calificación". Queda un
-   violeta de tinta (295), sobrio y sin colisión semántica.
+   Los dos colores salen del logo, medidos del archivo y no elegidos a ojo:
+   marino #0C2B6B y cian #40C8F8. La paleta provisional (un violeta de tinta)
+   se retiró entera.
 
-   Los neutros van tintados hacia ese mismo tono con croma 0.008: no se percibe
-   como color, pero evita el gris muerto y cohesiona la interfaz.
+   Nota sobre el azul: al principio lo descarté por ser el reflejo por defecto
+   de la categoría. Ahora no es un reflejo, es la marca de la empresa — que es
+   una razón completamente distinta y manda sobre la anterior.
 
-   Provisional hasta que llegue la identidad de Assertive. Sustituir aquí no
-   debe obligar a tocar un solo componente.
+   El cian NO sirve para texto: da 1.94:1 sobre blanco. Va como relleno, en la
+   barra de progreso y en el extremo claro de la escalera de compañías, nunca
+   como letra. El marino carga todo lo interactivo.
+
+   El arco verde→rojo sigue reservado a la escala de desempeño, que viene de la
+   base de datos y significa algo.
    ───────────────────────────────────────────────────────────────────────────── */
 
 :root {
   color-scheme: light;
 
-  /* Superficies: tres niveles, del lienzo al panel elevado */
-  --canvas: oklch(98.2% 0.004 295);
+  --brand-navy: oklch(30% 0.118 262);
+  --brand-cyan: oklch(78% 0.132 226);
+
+  /* Superficies: neutros tintados hacia el marino, croma 0.006 */
+  --canvas: oklch(98.2% 0.004 262);
   --surface: oklch(100% 0 0);
-  --surface-sunken: oklch(96.4% 0.006 295);
-  --border: oklch(90% 0.008 295);
-  --border-strong: oklch(82% 0.01 295);
+  --surface-sunken: oklch(96.5% 0.006 262);
+  --border: oklch(90% 0.01 262);
+  --border-strong: oklch(82% 0.014 262);
 
-  /* Texto: 4.5:1 o mejor sobre --surface */
-  --text: oklch(24% 0.015 295);
-  --text-muted: oklch(48% 0.014 295);
-  /* 56%, no 60%: a 60 daba 3.96:1 sobre blanco y se usa como TEXTO en doce lugares (el número
-     de competencia, "aún no envía", los contadores). A 56 da 4.67:1. */
-  --text-faint: oklch(56% 0.012 295);
+  /* Contraste medido sobre --surface: 17.3 · 7.1 · 4.7 */
+  --text: oklch(22% 0.02 262);
+  --text-muted: oklch(46% 0.03 262);
+  --text-faint: oklch(56% 0.025 262);
 
-  --accent: oklch(46% 0.13 295);
-  --accent-hover: oklch(39% 0.135 295);
-  --accent-soft: oklch(95% 0.025 295);
-  --accent-contrast: oklch(99% 0.003 295);
+  --accent: var(--brand-navy);
+  --accent-hover: oklch(24% 0.11 262);
+  --accent-soft: oklch(95.5% 0.03 240);
+  --accent-contrast: oklch(99% 0.004 262);
 
   --danger: oklch(48% 0.16 25);
   --danger-soft: oklch(96% 0.03 25);
@@ -54,35 +58,33 @@
   --radius: 8px;
 
   /* Sombras casi invisibles a propósito: si se nota, sobra */
-  --shadow-sm: 0 1px 2px oklch(24% 0.015 295 / 6%);
-  --shadow: 0 1px 3px oklch(24% 0.015 295 / 8%), 0 4px 12px oklch(24% 0.015 295 / 4%);
+  --shadow-sm: 0 1px 2px oklch(22% 0.02 262 / 6%);
+  --shadow: 0 1px 3px oklch(22% 0.02 262 / 8%), 0 4px 12px oklch(22% 0.02 262 / 4%);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --duration: 180ms;
 
   /* ── Compañías del Snapshot ────────────────────────────────────────────────
-     Un solo tono en cinco claridades, no cinco tonos distintos. El color aquí
-     sólo dice "mismo empleador"; no significa nada más, así que una escalera de
-     claridad es más honesta que un arcoíris. Y se distingue impresa en blanco y
-     negro, que es como va a terminar la mitad de estas hojas.
+     Del marino al cian: la escalera es el degradado de la propia marca, de un
+     extremo del logo al otro. Sigue siendo un solo recorrido de claridad, así
+     que se distingue impresa en blanco y negro — que es como termina la mitad
+     de estas hojas — y el color sigue diciendo una sola cosa: mismo empleador.
      Cinco porque el formulario admite cinco empleos.
 
-     Cada peldaño lleva impresa su letra encima, así que su claridad está elegida para dos cosas
-     a la vez: que se distingan entre sí en escala de grises, y que la tinta de la letra alcance
-     4.5:1 sobre el bloque. La versión anterior fallaba en el tercer peldaño (3.63:1 con tinta
-     blanca), justo en la hoja que se le manda impresa a la empresa cliente. */
-  --company-1: oklch(30% 0.075 295);
-  --company-2: oklch(42% 0.085 295);
-  --company-3: oklch(54% 0.08 295);
-  --company-4: oklch(72% 0.06 295);
-  --company-5: oklch(88% 0.035 295);
+     Cada peldaño lleva su letra impresa encima, así que la claridad está
+     elegida para dos cosas a la vez: separarse del vecino en escala de grises,
+     y que la tinta alcance 4.5:1. Contraste medido: 13.5 · 7.9 · 4.6 · 6.7 · 11.2 */
+  --company-1: oklch(30% 0.118 262);
+  --company-2: oklch(43% 0.125 250);
+  --company-3: oklch(55% 0.125 240);
+  --company-4: oklch(70% 0.125 232);
+  --company-5: oklch(85% 0.095 226);
 
-  /* Contraste medido: 13.6 · 8.5 · 5.1 · 6.5 · 11.4 */
-  --company-1-ink: oklch(99% 0.003 295);
-  --company-2-ink: oklch(99% 0.003 295);
-  --company-3-ink: oklch(99% 0.003 295);
-  --company-4-ink: oklch(24% 0.015 295);
-  --company-5-ink: oklch(24% 0.015 295);
+  --company-1-ink: oklch(99% 0.004 262);
+  --company-2-ink: oklch(99% 0.004 262);
+  --company-3-ink: oklch(99% 0.004 262);
+  --company-4-ink: oklch(22% 0.02 262);
+  --company-5-ink: oklch(22% 0.02 262);
 }
 
 * {

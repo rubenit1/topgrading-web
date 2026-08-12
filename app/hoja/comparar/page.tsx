@@ -3,6 +3,7 @@
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import Image from 'next/image';
 import { Printer } from 'lucide-react';
 import { getComparison, snapshotKeys, toSheet } from '@/lib/api/snapshot';
 import { formatDate } from '@/lib/snapshot/geometry';
@@ -84,7 +85,10 @@ function ComparisonSheet() {
         </div>
 
         <footer className="sheetFoot">
-          <span>Assertive Selection · Comparativo de historiales profesionales</span>
+          <span className="sheetFootBrand">
+            <Image src="/assertive-mark.png" alt="" width={124} height={131} aria-hidden />
+            Assertive Selection · Comparativo de historiales profesionales
+          </span>
           <span>Generado el {formatDate(data.generatedOn)}</span>
         </footer>
       </article>

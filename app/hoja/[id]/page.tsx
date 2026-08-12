@@ -2,6 +2,7 @@
 
 import { use } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import Image from 'next/image';
 import { Printer } from 'lucide-react';
 import { getSnapshot, snapshotKeys, toSheet } from '@/lib/api/snapshot';
 import { formatDate, isEmpty } from '@/lib/snapshot/geometry';
@@ -66,7 +67,10 @@ export default function SheetPage({ params }: { params: Promise<{ id: string }> 
         </div>
 
         <footer className="sheetFoot">
-          <span>Assertive Selection · Resumen de historial profesional</span>
+          <span className="sheetFootBrand">
+            <Image src="/assertive-mark.png" alt="" width={124} height={131} aria-hidden />
+            Assertive Selection · Resumen de historial profesional
+          </span>
           <span>Generado el {formatDate(data.generatedOn)}</span>
         </footer>
       </article>

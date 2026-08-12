@@ -98,8 +98,24 @@ siempre.
   estará ahí para explicarlo.
 - Se respeta `prefers-reduced-motion`.
 
-## Restricción pendiente
+## Identidad visual
 
-Assertive tiene identidad visual propia (logo y colores corporativos) que el usuario proveerá. Hasta
-entonces la paleta de `DESIGN.md` es provisional y debe poder reemplazarse por tokens sin tocar
-componentes.
+Entregada por el usuario el 2026-08-12: `public/assertive-logo.png` (logo completo) y
+`public/assertive-mark.png` (la marca sola, recortada del mismo archivo).
+
+Los dos colores están medidos del archivo, no elegidos a ojo:
+
+| | Hex | OKLCH | Uso |
+|---|---|---|---|
+| Marino | `#0C2B6B` | `oklch(30% 0.118 262)` | Acento: todo lo interactivo, texto de énfasis |
+| Cian | `#40C8F8` | `oklch(78% 0.132 226)` | Relleno: barra de progreso, extremo claro de la escalera |
+
+**El cian no se usa como texto**: da 1.94:1 sobre blanco. Es relleno o nada.
+
+Sobre el azul: en la primera pasada lo descarté por ser el reflejo por defecto de la categoría
+(reclutamiento tiende a blanco con azul). Ahora no es un reflejo, es la marca de la empresa, y esa
+razón manda sobre la anterior. Lo que sigue vigente del análisis original es el resto: nada de
+avatares circulares, tarjetas de candidato ni las cuatro anti-referencias.
+
+El arco verde→rojo sigue reservado a la escala de desempeño, que viene de la base de datos y
+significa algo; el acento de marca no lo invade.

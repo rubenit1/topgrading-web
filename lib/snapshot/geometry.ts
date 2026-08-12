@@ -236,8 +236,8 @@ function luminance(hex: string): number | null {
 
 const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
-export const INK_DARK = 'oklch(24% 0.015 295)';
-export const INK_LIGHT = 'oklch(99% 0.003 295)';
+export const INK_DARK = 'oklch(22% 0.02 262)';
+export const INK_LIGHT = 'oklch(99% 0.004 262)';
 
 /** Luminance of the two inks above, so the ratio is measured and not guessed. */
 const DARK_LUMINANCE = 0.0405;

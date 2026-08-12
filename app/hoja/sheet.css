@@ -58,6 +58,19 @@
 }
 
 /* El pie va en la hoja porque quien la recibe no tiene a quién preguntarle qué es esto */
+/* La marca en el pie, no en el encabezado: arriba manda el nombre del candidato, que es lo que
+   la gerencia busca al abrir la hoja. Assertive firma abajo, como un membrete. */
+.sheetFootBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.sheetFootBrand img {
+  width: auto;
+  height: 1.25rem;
+}
+
 .sheetFoot {
   margin-top: var(--space-xl);
   padding-top: var(--space-sm);
