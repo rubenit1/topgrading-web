@@ -1,0 +1,388 @@
+/* Móvil primero: el candidato llena esto de pie, con una mano, en el teléfono. Todo objetivo
+   táctil pasa de 44px y la columna nunca compite con el pulgar. */
+
+.wizard {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: var(--space-md) var(--space-md) var(--space-3xl);
+}
+
+.header {
+  padding-bottom: var(--space-md);
+}
+
+.brand {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.process {
+  margin: var(--space-2xs) 0 0;
+  font-size: 0.9375rem;
+  font-weight: 550;
+}
+
+.company {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* ── progreso ─────────────────────────────────────────────────────────────── */
+
+.progress {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-sm) 0;
+  background: var(--canvas);
+}
+
+.progressTrack {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--accent);
+  transition: width var(--duration) var(--ease-out);
+}
+
+.progressLabel {
+  margin: var(--space-2xs) 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* ── pasos ────────────────────────────────────────────────────────────────── */
+
+.main {
+  padding-top: var(--space-md);
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.stepTitle {
+  margin: 0;
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+}
+
+.stepLead {
+  margin: 0;
+  color: var(--text-muted);
+  max-width: 60ch;
+}
+
+.stepNote {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  max-width: 62ch;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-sm);
+}
+
+/* Un campo de mes trae su propio ancho mínimo (el selector nativo) y en una rejilla desborda la
+   columna en vez de encogerse: a 390px el segundo campo quedaba cortado por el borde. */
+.pair :global(input) {
+  min-width: 0;
+}
+
+@media (max-width: 26rem) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── consentimiento ───────────────────────────────────────────────────────── */
+
+.explain {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.explain dt {
+  font-weight: 600;
+}
+
+.explain dd {
+  margin: var(--space-2xs) 0 0;
+  color: var(--text-muted);
+  max-width: 62ch;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+}
+
+/* ── formación ────────────────────────────────────────────────────────────── */
+
+.levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.level {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.levelName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0 var(--space-2xs);
+  font-weight: 600;
+}
+
+.required,
+.optional {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0.125rem var(--space-2xs);
+  border-radius: var(--radius-sm);
+}
+
+.required {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.optional {
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+}
+
+/* ── opciones ─────────────────────────────────────────────────────────────── */
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choicesLabel {
+  padding: 0;
+  margin-bottom: var(--space-xs);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Toda la fila es el objetivo táctil, no sólo el círculo del radio */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 2.75rem;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.choice:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.choice input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.choice span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.ratingCode {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.choiceError {
+  font-size: 0.75rem;
+  color: var(--danger);
+}
+
+/* ── datos del jefe ───────────────────────────────────────────────────────── */
+
+.torc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.torcTitle {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.torcNote {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+/* ── revisión ─────────────────────────────────────────────────────────────── */
+
+.blockers {
+  padding: var(--space-md);
+  background: var(--warning-soft);
+  border-radius: var(--radius);
+}
+
+.blockersTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-xs);
+  font-weight: 600;
+}
+
+.blockers ul {
+  margin: 0;
+  padding-left: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  font-size: 0.9375rem;
+}
+
+.summaryTitle {
+  margin: var(--space-sm) 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.summary {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.summaryRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 3rem;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.summaryRow:hover {
+  border-color: var(--accent);
+}
+
+.summaryMain {
+  font-weight: 550;
+}
+
+.summaryAside {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.summaryEmpty {
+  padding: var(--space-sm) 0;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.addJob {
+  align-self: flex-start;
+}
+
+/* ── acciones ─────────────────────────────────────────────────────────────── */
+
+.actions {
+  display: flex;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.actions button {
+  min-height: 2.75rem;
+}
+
+.grow {
+  flex: 1;
+}
+
+.wide {
+  width: 100%;
+}

@@ -1,0 +1,26 @@
+.page {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: var(--space-2xl) var(--space-md);
+}
+
+.title {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+
+.lead {
+  color: var(--text);
+  max-width: 60ch;
+}
+
+.muted {
+  color: var(--text-muted);
+  max-width: 60ch;
+}
+
+.back {
+  display: inline-block;
+  margin-top: var(--space-lg);
+  color: var(--accent);
+}

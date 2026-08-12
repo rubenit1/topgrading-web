@@ -22,7 +22,6 @@ import {
   plotLeft,
   plotWidth,
   readableInk,
-  xOf,
   yOf,
   yearTicks,
   yearsTop,

@@ -6,7 +6,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -41,10 +40,12 @@ const SessionContext = createContext<SessionState | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const renewalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** When the current access token dies. Drives the renewal below. */
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
 
   const adopt = useCallback((session: Session): SessionUser => {
     setAccessToken(session.accessToken);
+    setExpiresAt(Date.now() + session.expiresInSeconds * 1000);
 
     const next: SessionUser = {
       fullName: session.fullName,
@@ -52,28 +53,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       mustChangePassword: session.mustChangePassword,
     };
     setUser(next);
-    scheduleRenewal(session.expiresInSeconds);
     return next;
   }, []);
 
   const drop = useCallback(() => {
     setAccessToken(null);
     setUser(null);
-    if (renewalTimer.current) clearTimeout(renewalTimer.current);
+    setExpiresAt(null);
   }, []);
 
   /**
    * Renew a minute before expiry rather than waiting for a 401. The retry on 401 is the safety
    * net; leaning on it would make one request in every session visibly slower.
+   *
+   * An effect keyed on the expiry rather than a timer set inside adopt: a timer created in a
+   * function that is recreated every render captures whichever adopt existed when it was
+   * scheduled, and that stale closure is the kind of bug that only shows up an hour in.
    */
-  function scheduleRenewal(expiresInSeconds: number) {
-    if (renewalTimer.current) clearTimeout(renewalTimer.current);
+  useEffect(() => {
+    if (expiresAt === null) return;
 
-    const delay = Math.max(expiresInSeconds - 60, 30) * 1000;
-    renewalTimer.current = setTimeout(() => {
+    const delay = Math.max(expiresAt - Date.now() - 60_000, 30_000);
+    const timer = setTimeout(() => {
       auth.refresh().then(adopt).catch(drop);
     }, delay);
-  }
+
+    return () => clearTimeout(timer);
+  }, [expiresAt, adopt, drop]);
 
   // The token only ever lives in memory, so a reload starts with nothing. The refresh cookie is
   // what carries the session across it.
@@ -106,7 +112,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
       setRefreshHandler(null);
-      if (renewalTimer.current) clearTimeout(renewalTimer.current);
     };
   }, [adopt, drop]);
 
