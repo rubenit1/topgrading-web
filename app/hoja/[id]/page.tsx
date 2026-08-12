@@ -9,6 +9,7 @@ import { formatDate, isEmpty } from '@/lib/snapshot/geometry';
 import { SnapshotChart } from '@/components/snapshot/SnapshotChart';
 import { SnapshotHeading } from '@/components/snapshot/SnapshotHeading';
 import { SnapshotLegend } from '@/components/snapshot/SnapshotLegend';
+import { SheetChronology } from '@/components/snapshot/SheetChronology';
 import { ChartSkeleton, EmptyHistory, SnapshotUnavailable } from '@/components/snapshot/SnapshotStates';
 
 /**
@@ -63,7 +64,12 @@ export default function SheetPage({ params }: { params: Promise<{ id: string }> 
 
           {isEmpty(data) ? <EmptyHistory /> : <SnapshotChart snapshot={data} />}
 
-          {!isEmpty(data) && <SnapshotLegend snapshot={data} />}
+          {!isEmpty(data) && (
+            <>
+              <SheetChronology snapshot={data} />
+              <SnapshotLegend snapshot={data} />
+            </>
+          )}
         </div>
 
         <footer className="sheetFoot">
