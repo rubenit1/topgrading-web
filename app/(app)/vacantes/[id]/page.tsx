@@ -5,12 +5,7 @@ import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { BarChart3, Mail, UserPlus } from 'lucide-react';
-import {
-  getVacancy,
-  getVacancyCompetencies,
-  setVacancyOpen,
-  vacancyKeys,
-} from '@/lib/api/vacancy';
+import { getVacancy, setVacancyOpen, vacancyKeys } from '@/lib/api/vacancy';
 import { applicationKeys, listApplicationsByVacancy } from '@/lib/api/application';
 import { candidateKeys, enrolCandidate, resendCredentials } from '@/lib/api/candidate';
 import { ApiError } from '@/lib/api/client';
@@ -26,6 +21,7 @@ import {
   TableSkeleton,
   TextInput,
 } from '@/components/ui/Ui';
+import { EvaluationScope } from '@/components/vacancy/EvaluationScope';
 import styles from './page.module.css';
 
 /** The most the client will look at on one sheet, and what the API accepts. */
@@ -43,12 +39,9 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
 
   const [selected, setSelected] = useState<number[]>([]);
   const [enrolling, setEnrolling] = useState(false);
+  const [confirmingClose, setConfirmingClose] = useState(false);
 
   const vacancy = useQuery({ queryKey: vacancyKeys.one(vacancyId), queryFn: () => getVacancy(vacancyId) });
-  const competencies = useQuery({
-    queryKey: vacancyKeys.competencies(vacancyId),
-    queryFn: () => getVacancyCompetencies(vacancyId),
-  });
   const applications = useQuery({
     queryKey: applicationKeys.byVacancy(vacancyId),
     queryFn: () => listApplicationsByVacancy(vacancyId),
@@ -56,7 +49,10 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
 
   const toggleOpen = useMutation({
     mutationFn: (open: boolean) => setVacancyOpen(vacancyId, open),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vacancy'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['vacancy'] });
+      setConfirmingClose(false);
+    },
   });
 
   if (vacancy.isError) return <ErrorNote>No se encontró la vacante.</ErrorNote>;
@@ -82,34 +78,72 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
         title={data.positionName}
         subtitle={
           <>
-            {data.clientName} · {data.templateName} · {competencies.data?.length ?? data.competencyCount}{' '}
-            competencias · a cargo de {data.recruiterName}
+            {data.clientName} · {data.templateName} · {data.competencyCount} competencias · a cargo
+            de {data.recruiterName}
           </>
         }
         actions={
-          <>
-            <Button onClick={() => setEnrolling((value) => !value)}>
-              <UserPlus size={16} aria-hidden />
-              Inscribir candidato
-            </Button>
+          data.open ? (
+            <>
+              <Button
+                onClick={() => setEnrolling((value) => !value)}
+                aria-expanded={enrolling}
+              >
+                <UserPlus size={16} aria-hidden />
+                Inscribir candidato
+              </Button>
+              {/* Cerrar es reversible con el botón que ocupa su mismo lugar, así que no va en rojo:
+                  un rojo que no significa peligro enseña a ignorar el rojo que sí. Lo que sí hace
+                  falta es decir qué se apaga, porque apaga tres cosas. */}
+              <Button onClick={() => setConfirmingClose(true)}>Cerrar proceso</Button>
+            </>
+          ) : (
             <Button
-              variant={data.open ? 'danger' : 'secondary'}
+              variant="primary"
               loading={toggleOpen.isPending}
-              onClick={() => toggleOpen.mutate(!data.open)}
+              onClick={() => toggleOpen.mutate(true)}
             >
-              {data.open ? 'Cerrar proceso' : 'Reabrir proceso'}
+              Reabrir proceso
             </Button>
-          </>
+          )
         }
       />
 
+      {confirmingClose && data.open && (
+        <div className={styles.confirm} role="group" aria-label="Confirmar cierre del proceso">
+          <p className={styles.confirmText}>
+            Al cerrar, este proceso queda solo para consultar: no se podrá inscribir a nadie,
+            evaluar ni reenviar accesos. Se puede reabrir después.
+          </p>
+          <div className={styles.confirmActions}>
+            <Button variant="ghost" onClick={() => setConfirmingClose(false)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              loading={toggleOpen.isPending}
+              onClick={() => toggleOpen.mutate(false)}
+            >
+              Cerrar proceso
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {toggleOpen.isError && (
+        <ErrorNote>
+          No se pudo cambiar el estado del proceso. Sigue como estaba; intentá de nuevo.
+        </ErrorNote>
+      )}
+
       {!data.open && (
         <p className={styles.closedNote}>
-          Este proceso está cerrado. Los historiales siguen disponibles para consultar.
+          Este proceso está cerrado: se puede consultar y comparar historiales, pero no inscribir a
+          nadie, evaluar ni reenviar accesos. Reabrilo para retomarlo.
         </p>
       )}
 
-      {enrolling && <EnrolForm vacancyId={vacancyId} onDone={() => setEnrolling(false)} />}
+      {enrolling && data.open && <EnrolForm vacancyId={vacancyId} onDone={() => setEnrolling(false)} />}
 
       <section aria-labelledby="terna">
         <div className={styles.sectionHead}>
@@ -146,14 +180,27 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
 
         {applications.isPending && <TableSkeleton columns={5} />}
 
+        {/* Sin esta rama la pantalla quedaba muda al fallar la consulta: `isPending` en falso y
+            `data` en undefined no dibujan ni tabla, ni vacío, ni error. */}
+        {applications.isError && (
+          <ErrorNote>
+            No se pudo cargar la lista de candidatos.{' '}
+            <button type="button" className={styles.retry} onClick={() => applications.refetch()}>
+              Reintentar
+            </button>
+          </ErrorNote>
+        )}
+
         {applications.data?.length === 0 && (
           <EmptyState
             title="Todavía no hay nadie en este proceso"
             body="Al inscribir a una persona se le crea la cuenta y se le envían las credenciales para que llene su historial profesional."
             action={
-              <Button variant="primary" onClick={() => setEnrolling(true)}>
-                Inscribir al primero
-              </Button>
+              data.open ? (
+                <Button variant="primary" onClick={() => setEnrolling(true)}>
+                  Inscribir al primero
+                </Button>
+              ) : undefined
             }
           />
         )}
@@ -179,13 +226,17 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
                 return (
                   <tr key={application.id}>
                     <td className={styles.pick}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        disabled={!submitted || (!checked && selected.length >= MAX_COMPARED)}
-                        onChange={() => toggleSelection(application.id)}
-                        aria-label={`Comparar a ${application.candidateName}`}
-                      />
+                      {/* La etiqueta existe para el área de clic: la casilla nativa mide ~13 px y
+                          WCAG 2.2 AA (2.5.8) pide 24. */}
+                      <label className={styles.pickTarget}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={!submitted || (!checked && selected.length >= MAX_COMPARED)}
+                          onChange={() => toggleSelection(application.id)}
+                          aria-label={`Comparar a ${application.candidateName}`}
+                        />
+                      </label>
                     </td>
                     <td>
                       <span className={styles.name}>{application.candidateName}</span>
@@ -205,15 +256,21 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
                       )}
                     </td>
                     <td className={styles.rowActions}>
-                      {submitted && (
-                        <Link href={`/evaluacion/${application.id}`} className={styles.action}>
-                          Evaluar
+                      <div className={styles.rowActionsInner}>
+                        {submitted && data.open && (
+                          <Link href={`/evaluacion/${application.id}`} className={styles.action}>
+                            Evaluar
+                          </Link>
+                        )}
+                        <Link href={`/snapshot/${application.id}`} className={styles.action}>
+                          Ver historial
                         </Link>
-                      )}
-                      <Link href={`/snapshot/${application.id}`} className={styles.action}>
-                        Ver historial
-                      </Link>
-                      <ResendButton candidateId={application.candidateId} />
+                        {/* Quien ya envió su historial no necesita volver a entrar, y en un proceso
+                            cerrado no entra nadie. */}
+                        {!submitted && data.open && (
+                          <ResendButton candidateId={application.candidateId} />
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -229,29 +286,64 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
           </p>
         )}
       </section>
+
+      {/* Debajo de la terna: el trabajo diario de esta pantalla es la lista de candidatos. La
+          configuración se abre sola cuando todavía no hay nadie, que es cuando se configura. */}
+      <EvaluationScope
+        vacancyId={vacancyId}
+        templateName={data.templateName}
+        open={data.open}
+        hasApplications={applications.data && applications.data.length > 0}
+      />
     </>
   );
 }
 
+/**
+ * El reenvío tiene límite del lado del servidor, así que el caso frecuente no es el fallo de red:
+ * es "ya se reenvió demasiadas veces". Sin `onError` ese era justo el que se tragaba, y la
+ * reclutadora se quedaba creyendo que el correo salió.
+ */
 function ResendButton({ candidateId }: { candidateId: number }) {
   const [sent, setSent] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
   const resend = useMutation({
     mutationFn: () => resendCredentials(candidateId),
-    onSuccess: () => setSent(true),
+    onSuccess: () => {
+      setFailure(null);
+      setSent(true);
+    },
+    onError: (error) => {
+      setFailure(
+        error instanceof ApiError && error.is(ErrorCode.businessRule)
+          ? 'No se reenvió: ya se mandó el acceso varias veces. Probá más tarde.'
+          : 'No se reenvió el acceso. Intentá de nuevo.',
+      );
+    },
   });
 
   return (
-    <Button
-      variant="ghost"
-      loading={resend.isPending}
-      disabled={sent}
-      onClick={() => resend.mutate()}
-      title="Reenviar el correo con las credenciales"
-    >
-      <Mail size={14} aria-hidden />
-      {sent ? 'Enviado' : 'Reenviar acceso'}
-    </Button>
+    <>
+      <Button
+        variant="ghost"
+        loading={resend.isPending}
+        disabled={sent}
+        onClick={() => {
+          setFailure(null);
+          resend.mutate();
+        }}
+        title="Reenviar el correo con las credenciales"
+      >
+        <Mail size={14} aria-hidden />
+        {sent ? 'Enviado' : 'Reenviar acceso'}
+      </Button>
+      {failure && (
+        <span className={styles.rowError} role="alert">
+          {failure}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -289,6 +381,12 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
     onError: (error) => {
       if (error instanceof ApiError && error.is(ErrorCode.duplicate)) {
         setFailure('Esta persona ya está inscrita en esta vacante.');
+        return;
+      }
+      // 42201 llega cuando la vacante se cerró desde otra sesión: la base es compartida y el
+      // botón que abrió este formulario pudo dejar de existir mientras se escribía.
+      if (error instanceof ApiError && error.is(ErrorCode.businessRule)) {
+        setFailure('Esta vacante se cerró. Reabrila para poder inscribir a alguien.');
         return;
       }
       setFailure('No se pudo inscribir. Revisá los datos e intentá de nuevo.');
@@ -345,7 +443,11 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
       </div>
 
       {failure && <ErrorNote>{failure}</ErrorNote>}
-      {result && <p className={styles.ok}>{result}</p>}
+      {result && (
+        <p className={styles.ok} role="status">
+          {result}
+        </p>
+      )}
 
       <div className={styles.formActions}>
         <Button type="button" variant="ghost" onClick={onDone}>

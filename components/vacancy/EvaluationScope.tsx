@@ -1,0 +1,548 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Search } from 'lucide-react';
+import {
+  getCultureQuestions,
+  getVacancyCompetencies,
+  setCultureQuestions,
+  setVacancyCompetencies,
+  vacancyKeys,
+} from '@/lib/api/vacancy';
+import { catalogKeys, listCompetencies } from '@/lib/api/catalog';
+import { ApiError } from '@/lib/api/client';
+import { ErrorCode } from '@/lib/api/problem';
+import { Button, ErrorNote, TextInput } from '@/components/ui/Ui';
+import styles from './EvaluationScope.module.css';
+
+/** The Snapshot layout has room for three, and that is where the cap comes from. */
+const MAX_CULTURE_QUESTIONS = 3;
+
+/** The server refuses anything longer. */
+const MAX_QUESTION_LENGTH = 500;
+
+/**
+ * What a vacancy evaluates: its competencies and its culture questions.
+ *
+ * Both were copied from the position template when the process opened and are independent from it
+ * since — editing here never rewrites the template, and that is the one thing about this model
+ * nobody had ever told the recruiter.
+ *
+ * Two separate saves on purpose: they are two endpoints, and a single button that fires both can
+ * fail halfway and leave nobody knowing which half landed.
+ */
+export function EvaluationScope({
+  vacancyId,
+  templateName,
+  open,
+  hasApplications,
+}: {
+  vacancyId: number;
+  templateName: string;
+  open: boolean;
+  /** Undefined while the shortlist is still loading. */
+  hasApplications: boolean | undefined;
+}) {
+  return (
+    <section aria-labelledby="alcance" className={styles.section}>
+      <div className={styles.head}>
+        <h2 id="alcance" className={styles.title}>
+          Qué se evalúa
+        </h2>
+        <p className={styles.subtitle}>
+          Se copiaron de la plantilla <strong>{templateName}</strong> al abrir el proceso. Cambiarlas
+          aquí no toca la plantilla.
+        </p>
+      </div>
+
+      <Competencies vacancyId={vacancyId} open={open} hasApplications={hasApplications} />
+      <CultureQuestions vacancyId={vacancyId} open={open} />
+    </section>
+  );
+}
+
+/* ── competencias ─────────────────────────────────────────────────────────── */
+
+function Competencies({
+  vacancyId,
+  open,
+  hasApplications,
+}: {
+  vacancyId: number;
+  open: boolean;
+  hasApplications: boolean | undefined;
+}) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState<boolean | null>(null);
+  const [selection, setSelection] = useState<Set<number> | null>(null);
+  const [term, setTerm] = useState('');
+  const [saved, setSaved] = useState<string | null>(null);
+
+  const chosen = useQuery({
+    queryKey: vacancyKeys.competencies(vacancyId),
+    queryFn: () => getVacancyCompetencies(vacancyId),
+  });
+
+  // A vacancy with nobody in it yet is being configured right now, so the section opens itself.
+  // `editing` stays null until the recruiter decides, and `hasApplications` settles when the
+  // shortlist lands — no effect needed.
+  const isEditing = open && (editing ?? hasApplications === false);
+
+  const catalog = useQuery({
+    queryKey: catalogKeys.competencies(false),
+    queryFn: () => listCompetencies(false),
+    enabled: isEditing,
+  });
+
+  const baseline = useMemo(
+    () => new Set((chosen.data ?? []).map((item) => item.competencyId)),
+    [chosen.data],
+  );
+  const scored = useMemo(
+    () =>
+      new Set((chosen.data ?? []).filter((item) => item.scored).map((item) => item.competencyId)),
+    [chosen.data],
+  );
+
+  const current = selection ?? baseline;
+  const dirty =
+    current.size !== baseline.size || [...current].some((id) => !baseline.has(id));
+
+  const save = useMutation({
+    mutationFn: () => setVacancyCompetencies(vacancyId, [...current]),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: vacancyKeys.competencies(vacancyId) });
+      queryClient.invalidateQueries({ queryKey: vacancyKeys.one(vacancyId) });
+      setSaved(
+        current.size === 1
+          ? 'Listo. Esta vacante evalúa 1 competencia.'
+          : `Listo. Esta vacante evalúa ${current.size} competencias.`,
+      );
+      setSelection(null);
+      setEditing(false);
+    },
+  });
+
+  function toggle(competencyId: number) {
+    setSelection((value) => {
+      const next = new Set(value ?? baseline);
+      if (next.has(competencyId)) next.delete(competencyId);
+      else next.add(competencyId);
+      return next;
+    });
+    setSaved(null);
+  }
+
+  function cancel() {
+    setSelection(null);
+    setEditing(false);
+    setTerm('');
+    save.reset();
+  }
+
+  if (chosen.isPending) return <ListSkeleton />;
+
+  if (chosen.isError) {
+    return (
+      <ErrorNote>
+        No se pudo cargar lo que evalúa esta vacante.{' '}
+        <button type="button" className={styles.retry} onClick={() => chosen.refetch()}>
+          Reintentar
+        </button>
+      </ErrorNote>
+    );
+  }
+
+  const total = isEditing ? current.size : (chosen.data?.length ?? 0);
+
+  return (
+    <div className={styles.block}>
+      <div className={styles.blockHead}>
+        <p className={styles.count} data-numeric>
+          {total === 1 ? '1 competencia' : `${total} competencias`}
+        </p>
+
+        {open && !isEditing && (
+          <Button onClick={() => setEditing(true)}>Editar competencias</Button>
+        )}
+
+        {isEditing && (
+          <label className={styles.search}>
+            <Search size={15} aria-hidden className={styles.searchIcon} />
+            <span className="sr-only">Buscar competencia</span>
+            <TextInput
+              type="search"
+              value={term}
+              placeholder="Buscar competencia"
+              onChange={(event) => setTerm(event.target.value)}
+              className={styles.searchInput}
+            />
+          </label>
+        )}
+      </div>
+
+      {saved && !isEditing && (
+        <p className={styles.ok} role="status">
+          {saved}
+        </p>
+      )}
+
+      {isEditing ? (
+        <EditableList
+          catalog={catalog}
+          selected={current}
+          scored={scored}
+          term={term}
+          onToggle={toggle}
+        />
+      ) : (
+        <ReadableList items={chosen.data ?? []} />
+      )}
+
+      {save.isError && <ErrorNote>{competencyFailure(save.error)}</ErrorNote>}
+
+      {isEditing && (
+        <div className={styles.actions}>
+          {current.size === 0 && (
+            <p className={styles.blocker}>
+              Una vacante tiene que evaluar al menos una competencia.
+            </p>
+          )}
+          <Button variant="ghost" onClick={cancel}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            loading={save.isPending}
+            disabled={!dirty || current.size === 0}
+            onClick={() => save.mutate()}
+          >
+            Guardar competencias
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The scored guard is enforced by disabling those checkboxes, so a 42201 here means somebody
+ * scored one of them while this list was open. Saying that is the whole point: "no se pudo
+ * guardar" would send the recruiter looking for a mistake she did not make.
+ */
+function competencyFailure(error: unknown): string {
+  if (error instanceof ApiError && error.is(ErrorCode.businessRule)) {
+    return 'Mientras editabas, alguien calificó una de las competencias que estabas quitando. Ya no se puede quitar: recargá la lista y volvé a intentar.';
+  }
+  if (error instanceof ApiError && error.is(ErrorCode.notFound)) {
+    return 'Alguna de las competencias elegidas ya no está en el catálogo. Recargá la lista.';
+  }
+  return 'No se pudieron guardar las competencias. Nada cambió; intentá de nuevo.';
+}
+
+function ReadableList({
+  items,
+}: {
+  items: { competencyId: number; number: number; name: string; categoryName: string; scored: boolean }[];
+}) {
+  const groups = groupByCategory(items);
+
+  return (
+    <div className={styles.groups}>
+      {groups.map(([category, list]) => (
+        <div key={category} className={styles.group}>
+          <p className={styles.groupName}>
+            {category} <span className={styles.groupCount} data-numeric>{list.length}</span>
+          </p>
+          <ul className={styles.items}>
+            {list.map((item) => (
+              <li key={item.competencyId} className={styles.item}>
+                <span className={styles.number} data-numeric>
+                  {item.number}
+                </span>
+                {item.name}
+                {item.scored && <span className={styles.scoredTag}>ya calificada</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function EditableList({
+  catalog,
+  selected,
+  scored,
+  term,
+  onToggle,
+}: {
+  catalog: ReturnType<typeof useQuery<Awaited<ReturnType<typeof listCompetencies>>>>;
+  selected: Set<number>;
+  scored: Set<number>;
+  term: string;
+  onToggle: (competencyId: number) => void;
+}) {
+  if (catalog.isPending) return <ListSkeleton />;
+
+  if (catalog.isError) {
+    return (
+      <ErrorNote>
+        No se pudo cargar el catálogo de competencias.{' '}
+        <button type="button" className={styles.retry} onClick={() => catalog.refetch()}>
+          Reintentar
+        </button>
+      </ErrorNote>
+    );
+  }
+
+  const needle = term.trim().toLowerCase();
+  const groups = groupByCategory(catalog.data ?? []);
+
+  const visible = groups
+    .map(([category, list]) => {
+      const matches = needle
+        ? list.filter(
+            (item) =>
+              item.name.toLowerCase().includes(needle) || String(item.number).includes(needle),
+          )
+        : list;
+      return [category, list, matches] as const;
+    })
+    .filter(([, , matches]) => matches.length > 0);
+
+  if (visible.length === 0) {
+    return <p className={styles.blocker}>Ninguna competencia coincide con «{term.trim()}».</p>;
+  }
+
+  return (
+    <div className={styles.groups}>
+      {visible.map(([category, list, matches]) => {
+        const chosenHere = list.filter((item) => selected.has(item.id)).length;
+
+        return (
+          <fieldset key={category} className={styles.group}>
+            <legend className={styles.groupName}>
+              {category}{' '}
+              <span className={styles.groupCount} data-numeric>
+                {chosenHere} de {list.length}
+              </span>
+            </legend>
+            <ul className={styles.items}>
+              {matches.map((item) => {
+                const locked = scored.has(item.id);
+
+                return (
+                  <li key={item.id}>
+                    <label className={styles.choice} data-locked={locked || undefined}>
+                      <input
+                        type="checkbox"
+                        checked={selected.has(item.id)}
+                        disabled={locked}
+                        onChange={() => onToggle(item.id)}
+                      />
+                      <span className={styles.number} data-numeric>
+                        {item.number}
+                      </span>
+                      <span>{item.name}</span>
+                      {/* Se explica en palabras, no con un ícono: es una razón, no una insignia. */}
+                      {locked && <span className={styles.scoredTag}>ya calificada</span>}
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </fieldset>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ── preguntas de cultura ─────────────────────────────────────────────────── */
+
+/**
+ * Up to three, replaced as a set, and frozen for good once a candidate has answered them. The read
+ * endpoint carries no "frozen" flag, so that state cannot be shown in advance: the form stays
+ * editable and the server's refusal is what reveals it. Since the count is capped here, a 42201
+ * from this form means exactly that.
+ */
+function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolean }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [drafts, setDrafts] = useState<string[] | null>(null);
+  const [frozen, setFrozen] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const questions = useQuery({
+    queryKey: vacancyKeys.cultureQuestions(vacancyId),
+    queryFn: () => getCultureQuestions(vacancyId),
+  });
+
+  const baseline = useMemo(
+    () => (questions.data ?? []).map((question) => question.questionText),
+    [questions.data],
+  );
+  const current = drafts ?? baseline;
+
+  // Lo que realmente se manda: sin espacios y sin las vacías. La comparación tiene que hacerse
+  // sobre esto, o vaciar el tercer campo deja "Guardar" habilitado sin que nada haya cambiado.
+  const cleaned = useMemo(
+    () => current.map((text) => text.trim()).filter((text) => text.length > 0),
+    [current],
+  );
+
+  const save = useMutation({
+    mutationFn: () => setCultureQuestions(vacancyId, cleaned),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: vacancyKeys.cultureQuestions(vacancyId) });
+      setDrafts(null);
+      setEditing(false);
+      setSaved(true);
+    },
+    onError: (error) => {
+      // Dejar el formulario abierto bajo el aviso de "ya no se pueden cambiar" invita a apretar
+      // Guardar otra vez para recibir la misma negativa. Se cierra y se dice por qué.
+      if (error instanceof ApiError && error.is(ErrorCode.businessRule)) {
+        setFrozen(true);
+        setEditing(false);
+        setDrafts(null);
+      }
+    },
+  });
+
+  const dirty =
+    cleaned.length !== baseline.length || cleaned.some((text, index) => text !== baseline[index]);
+
+  const tooLong = cleaned.some((text) => text.length > MAX_QUESTION_LENGTH);
+
+  function edit(index: number, value: string) {
+    const next = [...(drafts ?? baseline)];
+    while (next.length <= index) next.push('');
+    next[index] = value;
+    setDrafts(next);
+    setSaved(false);
+  }
+
+  if (questions.isPending) return <ListSkeleton rows={2} />;
+
+  return (
+    <div className={styles.block}>
+      <div className={styles.blockHead}>
+        <p className={styles.count}>
+          {baseline.length === 0
+            ? 'Sin preguntas de cultura'
+            : baseline.length === 1
+              ? '1 pregunta de cultura'
+              : `${baseline.length} preguntas de cultura`}
+        </p>
+        {open && !editing && !frozen && (
+          <Button onClick={() => setEditing(true)}>
+            {baseline.length === 0 ? 'Agregar preguntas' : 'Editar preguntas'}
+          </Button>
+        )}
+      </div>
+
+      {saved && !editing && (
+        <p className={styles.ok} role="status">
+          Listo. Se guardaron las preguntas de cultura.
+        </p>
+      )}
+
+      {frozen && (
+        <p className={styles.blocker}>
+          Estas preguntas ya no se pueden cambiar: un candidato las respondió y sus respuestas
+          apuntan a ellas.
+        </p>
+      )}
+
+      {!editing &&
+        (baseline.length === 0 ? (
+          <p className={styles.emptyNote}>
+            Esta vacante no tiene preguntas de cultura. Son opcionales, hasta tres.
+          </p>
+        ) : (
+          <ol className={styles.questions}>
+            {baseline.map((text, index) => (
+              <li key={index} className={styles.question}>
+                {text}
+              </li>
+            ))}
+          </ol>
+        ))}
+
+      {editing && (
+        <div className={styles.questionForm}>
+          {Array.from({ length: MAX_CULTURE_QUESTIONS }).map((_, index) => (
+            <label key={index} className={styles.questionField}>
+              <span className={styles.questionLabel}>Pregunta {index + 1}</span>
+              <TextInput
+                value={current[index] ?? ''}
+                maxLength={MAX_QUESTION_LENGTH}
+                placeholder={index === 0 ? '¿Qué tipo de ambiente de trabajo te hace rendir?' : ''}
+                onChange={(event) => edit(index, event.target.value)}
+              />
+            </label>
+          ))}
+          <p className={styles.hint}>
+            Las que se dejen en blanco no se guardan. Se pueden cambiar hasta que el primer
+            candidato las responda.
+          </p>
+        </div>
+      )}
+
+      {save.isError && !frozen && (
+        <ErrorNote>No se pudieron guardar las preguntas. Nada cambió; intentá de nuevo.</ErrorNote>
+      )}
+
+      {editing && (
+        <div className={styles.actions}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setDrafts(null);
+              setEditing(false);
+              save.reset();
+            }}
+          >
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            loading={save.isPending}
+            disabled={!dirty || tooLong}
+            onClick={() => save.mutate()}
+          >
+            Guardar preguntas
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── compartido ───────────────────────────────────────────────────────────── */
+
+function groupByCategory<T extends { categoryName: string }>(items: T[]): [string, T[]][] {
+  const groups = new Map<string, T[]>();
+
+  for (const item of items) {
+    const list = groups.get(item.categoryName);
+    if (list) list.push(item);
+    else groups.set(item.categoryName, [item]);
+  }
+
+  return [...groups];
+}
+
+function ListSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className={styles.skeleton} role="status" aria-label="Cargando">
+      {Array.from({ length: rows }).map((_, row) => (
+        <span key={row} className={styles.skeletonRow} />
+      ))}
+    </div>
+  );
+}

@@ -74,6 +74,13 @@ export const setVacancyOpen = (id: number, open: boolean) =>
 export const getVacancyCompetencies = (id: number) =>
   api.get<VacancyCompetency[]>(`/vacancy/${id}/competencies`);
 
+/**
+ * Replaces the whole set. At least one is required, there is no upper cap, and a competency that
+ * already carries a score cannot be dropped — the server answers `42201` if it is.
+ */
+export const setVacancyCompetencies = (id: number, competencyIds: number[]) =>
+  api.put<{ message: string }>(`/vacancy/${id}/competencies`, { competencyIds });
+
 export const getCultureQuestions = (id: number) =>
   api.get<CultureQuestion[]>(`/vacancy/${id}/culturequestions`);
 

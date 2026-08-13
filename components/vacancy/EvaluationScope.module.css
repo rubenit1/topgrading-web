@@ -1,0 +1,271 @@
+.section {
+  margin-top: var(--space-2xl);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border);
+}
+
+.head {
+  margin-bottom: var(--space-lg);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.subtitle {
+  margin: var(--space-2xs) 0 0;
+  max-width: 68ch;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.block {
+  margin-bottom: var(--space-xl);
+}
+
+.blockHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-sm);
+}
+
+.count {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
+
+/* ── buscador ─────────────────────────────────────────────────────────────── */
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 16rem;
+}
+
+.searchIcon {
+  position: absolute;
+  left: var(--space-sm);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.searchInput {
+  padding-left: calc(var(--space-sm) * 2 + 15px);
+}
+
+/* ── listas ───────────────────────────────────────────────────────────────── */
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+/* fieldset trae borde y padding propios del navegador; aquí el agrupamiento lo hace el título. */
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.groupName {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-xs);
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.groupCount {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-faint);
+}
+
+/* Dos columnas llenadas por filas: el orden visual y el de tabulación coinciden, cosa que
+   `columns` no garantiza. */
+.items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+  gap: var(--space-2xs) var(--space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 1.75rem;
+}
+
+.number {
+  min-width: 1.75rem;
+  font-size: 0.8125rem;
+  color: var(--text-faint);
+}
+
+.scoredTag {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+/* ── elección ─────────────────────────────────────────────────────────────── */
+
+/* La etiqueta es el objetivo: 24 px de alto por WCAG 2.2 AA (2.5.8), y toda la fila es clicable
+   porque apuntarle a una casilla de 17 px cincuenta veces seguidas es trabajo de más. */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 1.75rem;
+  padding: var(--space-2xs) var(--space-2xs);
+  margin-left: calc(var(--space-2xs) * -1);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.choice:hover {
+  background: var(--surface-sunken);
+}
+
+.choice input {
+  inline-size: 1.0625rem;
+  block-size: 1.0625rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+
+.choice[data-locked] {
+  cursor: default;
+  color: var(--text-muted);
+}
+
+.choice[data-locked]:hover {
+  background: none;
+}
+
+.choice[data-locked] input {
+  cursor: not-allowed;
+}
+
+/* ── preguntas de cultura ─────────────────────────────────────────────────── */
+
+.questions {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.question {
+  margin-bottom: var(--space-2xs);
+  max-width: 72ch;
+}
+
+.emptyNote {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--text-muted);
+}
+
+.questionForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  max-width: 46rem;
+}
+
+.questionField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.questionLabel {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* ── estados ──────────────────────────────────────────────────────────────── */
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
+}
+
+.blocker {
+  margin: var(--space-sm) 0 0;
+  margin-right: auto;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.ok {
+  margin: 0 0 var(--space-sm);
+  font-size: 0.875rem;
+  color: var(--text);
+}
+
+.retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.skeletonRow {
+  display: block;
+  height: 0.75rem;
+  max-width: 28rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  animation: shimmer 1.4s var(--ease-out) infinite;
+}
+
+@keyframes shimmer {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
