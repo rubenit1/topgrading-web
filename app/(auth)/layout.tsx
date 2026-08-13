@@ -1,6 +1,11 @@
 import Image from 'next/image';
 import styles from './layout.module.css';
 
+// Server Component: process.env se resuelve aquí en cada render, no se inlinea en el build
+// como pasaría con NEXT_PUBLIC_*. force-dynamic evita que Next congele este valor al
+// prerenderizar la ruta como estática (mismo defecto que ya pagamos con la URL de la API).
+export const dynamic = 'force-dynamic';
+
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <main className={styles.shell}>
@@ -17,6 +22,21 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <p className={styles.tagline}>Plataforma Topgrading</p>
         </header>
         {children}
+        <footer className={styles.footer}>
+          <p className={styles.helpLine}>
+            {/* TODO(contact): falta el dato real de contacto de la propietaria de Assertive (correo o teléfono). Configurar SUPPORT_EMAIL cuando exista. */}
+            {process.env.SUPPORT_EMAIL ? (
+              <>
+                ¿No puede ingresar? Escriba a{' '}
+                <a href={`mailto:${process.env.SUPPORT_EMAIL}`} className={styles.helpLink}>
+                  {process.env.SUPPORT_EMAIL}
+                </a>
+              </>
+            ) : (
+              '¿No puede ingresar? Contacte a la persona de Assertive que le creó su cuenta.'
+            )}
+          </p>
+        </footer>
       </div>
     </main>
   );

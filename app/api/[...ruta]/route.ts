@@ -17,14 +17,50 @@ import type { NextRequest } from 'next/server';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Cabeceras que no se reenvían: las recalcula fetch, o pertenecen al salto anterior. */
+/**
+ * Cabeceras que no se reenvían: las recalcula fetch, pertenecen al salto anterior, o —el grupo
+ * de reenvío— las escribe el cliente y no se pueden creer. Este proxy pone la suya más abajo.
+ */
 const NO_REENVIAR = new Set([
   'host',
   'connection',
   'content-length',
   'transfer-encoding',
   'accept-encoding',
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+  'x-forwarded-port',
+  'forwarded',
+  'x-real-ip',
+  'x-client-ip',
 ]);
+
+/**
+ * La IP real de quien pide, para que el limitador de la API pueda separar a una persona de otra.
+ *
+ * Sin esto la API ve siempre la IP de este contenedor y su limitador degenera en un solo cubo
+ * compartido: comprobado en producción, once intentos fallidos de cualquiera devolvían 429 a
+ * todo `/auth/*`, y un login con credenciales correctas quedaba bloqueado por los errores de otro.
+ *
+ * Se toma la ÚLTIMA entrada de la cadena, no la primera. Las anteriores pudo escribirlas quien
+ * llamó; la última la agregó la infraestructura que tenemos delante, que es la única que vio el
+ * socket de verdad. Vale igual si el proveedor añade a la cadena o si la reemplaza entera.
+ */
+function ipDelCliente(request: NextRequest): string | null {
+  const cadena = request.headers.get('x-forwarded-for');
+  if (!cadena) return null;
+
+  const ultima = cadena.split(',').at(-1)?.trim();
+  if (!ultima) return null;
+
+  // App Service entrega `ip:puerto`. En IPv6 los dos puntos son parte de la dirección, así que
+  // sólo se recorta cuando hay exactamente uno, o cuando viene entre corchetes.
+  const conCorchetes = ultima.match(/^\[(.+)\](?::\d+)?$/);
+  if (conCorchetes) return conCorchetes[1];
+
+  return ultima.split(':').length === 2 ? ultima.split(':')[0] : ultima;
+}
 
 async function proxy(request: NextRequest, ruta: string[]): Promise<Response> {
   const origen = process.env.API_ORIGIN;
@@ -41,6 +77,11 @@ async function proxy(request: NextRequest, ruta: string[]): Promise<Response> {
   request.headers.forEach((valor, nombre) => {
     if (!NO_REENVIAR.has(nombre.toLowerCase())) cabeceras.set(nombre, valor);
   });
+
+  // Cadena de un solo salto: la API está configurada con `ForwardLimit = 1` y sólo confía en este
+  // proxy, así que lo que llegue aquí es exactamente lo que ella va a leer como IP del cliente.
+  const ip = ipDelCliente(request);
+  if (ip) cabeceras.set('x-forwarded-for', ip);
 
   // Sólo se reenvía cuerpo si de verdad hay uno. Un POST sin cuerpo —como `/auth/refresh`, que
   // lleva su credencial en la cookie— reenviado con un cuerpo vacío hacía que la petición se

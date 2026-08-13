@@ -59,7 +59,7 @@ export default function ChangePasswordPage() {
 
   return (
     <>
-      <h2 style={{ fontSize: '1.0625rem' }}>Cambiar contraseña</h2>
+      <h1 className={styles.title}>Cambiar contraseña</h1>
       {user.mustChangePassword && (
         <p className={styles.hint} style={{ marginTop: 0, marginBottom: '1.25rem' }}>
           Su contraseña fue generada por el sistema. Debe cambiarla antes de continuar.
@@ -72,10 +72,14 @@ export default function ChangePasswordPage() {
           <input
             type="password"
             autoComplete="current-password"
+            aria-invalid={errors.currentPassword ? 'true' : undefined}
+            aria-describedby={errors.currentPassword ? 'current-password-error' : undefined}
             {...register('currentPassword', { required: 'Escriba su contraseña actual.' })}
           />
           {errors.currentPassword && (
-            <span className={styles.fieldError}>{errors.currentPassword.message}</span>
+            <span id="current-password-error" className={styles.fieldError}>
+              {errors.currentPassword.message}
+            </span>
           )}
         </label>
 
@@ -84,6 +88,8 @@ export default function ChangePasswordPage() {
           <input
             type="password"
             autoComplete="new-password"
+            aria-invalid={errors.newPassword ? 'true' : undefined}
+            aria-describedby={errors.newPassword ? 'new-password-error' : undefined}
             {...register('newPassword', {
               required: 'Escriba la contraseña nueva.',
               // The real policy lives in the API and answers 40004 with the reason; this only
@@ -92,7 +98,9 @@ export default function ChangePasswordPage() {
             })}
           />
           {errors.newPassword && (
-            <span className={styles.fieldError}>{errors.newPassword.message}</span>
+            <span id="new-password-error" className={styles.fieldError}>
+              {errors.newPassword.message}
+            </span>
           )}
         </label>
 
@@ -101,13 +109,17 @@ export default function ChangePasswordPage() {
           <input
             type="password"
             autoComplete="new-password"
+            aria-invalid={errors.confirmation ? 'true' : undefined}
+            aria-describedby={errors.confirmation ? 'confirmation-error' : undefined}
             {...register('confirmation', {
               required: 'Repita la contraseña nueva.',
               validate: (value) => value === watch('newPassword') || 'Las contraseñas no coinciden.',
             })}
           />
           {errors.confirmation && (
-            <span className={styles.fieldError}>{errors.confirmation.message}</span>
+            <span id="confirmation-error" className={styles.fieldError}>
+              {errors.confirmation.message}
+            </span>
           )}
         </label>
 

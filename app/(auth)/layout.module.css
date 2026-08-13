@@ -15,18 +15,40 @@
   padding: 2rem;
 }
 
+/* La marca va centrada y el formulario alineado a la izquierda: el logo se lee como identidad de
+   la tarjeta, y los campos siguen leyéndose en columna desde el mismo borde. */
 .header {
   margin-bottom: 1.75rem;
+  text-align: center;
 }
 
 .brand {
+  display: block;
   width: auto;
   height: 2.5rem;
-  margin-bottom: var(--space-xs);
+  margin: 0 auto var(--space-xs);
 }
 
 .tagline {
   margin: 0;
   color: var(--text-muted);
   font-size: 0.875rem;
+}
+
+.footer {
+  margin-top: var(--space-xl);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--border);
+}
+
+.helpLine {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.helpLink {
+  color: var(--text-faint);
+  text-decoration: underline;
 }

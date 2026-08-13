@@ -1,6 +1,47 @@
+.title {
+  margin: 0 0 1.25rem;
+  font-size: 1.125rem;
+}
+
 .field {
   display: block;
   margin-bottom: 1.125rem;
+}
+
+/*
+  El campo de contraseña es una rejilla para que el enlace de recuperación se pinte arriba a la
+  derecha aunque en el documento vaya después del campo. Así el orden de tabulación sigue siendo
+  correo → contraseña → mostrar → recuperar, sin el salto al enlace en medio.
+*/
+.passwordField {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: var(--space-sm);
+  margin-bottom: 1.125rem;
+}
+
+.passwordField > .label {
+  grid-area: 1 / 1;
+}
+
+.passwordField > .recover {
+  grid-area: 1 / 2;
+}
+
+.passwordField > .passwordBox {
+  grid-area: 2 / 1 / 3 / 3;
+}
+
+.passwordField > .fieldError {
+  grid-area: 3 / 1 / 4 / 3;
+}
+
+.recover {
+  margin-bottom: 0.375rem;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .label {
@@ -11,7 +52,10 @@
   color: var(--text-muted);
 }
 
-.field input {
+/* Los dos contenedores de campo comparten el aspecto del control: el de contraseña sólo difiere
+   en la colocación, no en el estilo. */
+.field input,
+.passwordField input {
   width: 100%;
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--border);
@@ -20,7 +64,8 @@
   color: var(--text);
 }
 
-.field input[aria-invalid='true'] {
+.field input[aria-invalid='true'],
+.passwordField input[aria-invalid='true'] {
   border-color: var(--danger);
 }
 
@@ -31,12 +76,57 @@
   color: var(--danger);
 }
 
+.passwordBox {
+  position: relative;
+}
+
+/* Deja libre la esquina donde vive el botón, o el texto pasa por debajo */
+.passwordInput {
+  padding-right: 4.75rem;
+}
+
+.reveal {
+  position: absolute;
+  top: 50%;
+  right: 0.375rem;
+  transform: translateY(-50%);
+  padding: 0.25rem 0.375rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reveal:hover {
+  color: var(--text);
+}
+
 .error {
   margin: 0 0 1rem;
   padding: 0.625rem 0.75rem;
   border-radius: var(--radius);
-  background: var(--danger-surface);
+  background: var(--danger-soft);
   color: var(--danger);
+  font-size: 0.875rem;
+}
+
+/* El foco se le mueve por código para que el lector lo anuncie; el anillo de la regla global
+   sobraría, porque no es un control con el que se pueda hacer nada. */
+.error:focus-visible {
+  outline: none;
+}
+
+/* Confirmación en el marino de la marca, no en verde: el arco verde→rojo está reservado a la
+   escala de desempeño. Contraste medido de --accent sobre --accent-soft: 12.2:1. */
+.notice {
+  margin: 0 0 1.25rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 0.875rem;
 }
 

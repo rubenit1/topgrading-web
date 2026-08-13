@@ -72,7 +72,21 @@ const nextConfig: NextConfig = {
   // entero. Azure exige contenedor de todos modos por Chromium (ver ARQUITECTURA §12).
   output: 'standalone',
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      {
+        // El enlace de recuperación lleva el token en la query string, así que esta URL completa
+        // es una credencial de un solo uso. `strict-origin-when-cross-origin` la manda entera en
+        // el `Referer` de cualquier petición del mismo origen: hoy no hay subrecursos externos
+        // que la reciban, pero basta una fuente o un pixel de analítica en el futuro para que se
+        // filtre. `no-referrer` cierra esa puerta antes de que se abra, y es lo que OWASP pide
+        // literalmente para la página de restablecimiento.
+        //
+        // Va después de la regla general a propósito: en Next gana la última coincidencia.
+        source: '/restablecer',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
+    ];
   },
 };
 

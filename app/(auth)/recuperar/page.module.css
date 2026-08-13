@@ -1,0 +1,36 @@
+.title {
+  font-size: 1.0625rem;
+  margin-bottom: var(--space-xs);
+}
+
+.intro {
+  margin: 0 0 var(--space-lg);
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.confirmation p {
+  margin: 0 0 var(--space-md);
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.confirmation p:last-of-type {
+  margin-bottom: var(--space-lg);
+}
+
+/* La frase que dice que el correo no va a llegar: es el dato que evita que la persona
+   se quede esperando, así que se lee con el color del texto, no con el apagado. */
+.plainly {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.actions {
+  font-size: 0.875rem;
+}
+
+.confirmation:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}

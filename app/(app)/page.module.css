@@ -26,7 +26,7 @@
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: var(--gap);
+  gap: var(--space-md);
 }
 
 .card {

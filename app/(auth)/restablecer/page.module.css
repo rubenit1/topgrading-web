@@ -1,0 +1,25 @@
+.title {
+  font-size: 1.0625rem;
+  margin-bottom: var(--space-xs);
+}
+
+.intro {
+  margin: 0 0 var(--space-lg);
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.notice p {
+  margin: 0 0 var(--space-lg);
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.actions {
+  font-size: 0.875rem;
+}
+
+.notice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
