@@ -60,6 +60,11 @@ jobs:
           publish-profile: ${{ secrets.AZURE_PUBLISH_PROFILE }}
           package: paquete
 
+      # El zip deploy no siempre reinicia el proceso Node: quedó sirviendo rutas nuevas junto con
+      # un layout viejo —una pantalla recién agregada daba 404 y no aparecía en el menú— hasta que
+      # se reinició a mano. Mientras no haya OIDC para usar `az` desde aquí, si algo recién
+      # agregado no aparece tras desplegar:
+      #     az webapp restart -g topgrading-rg -n topgrading-web-gt
       - name: Comprobar que quedó vivo
         run: |
           for i in $(seq 1 20); do
