@@ -1,15 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { useSession } from '@/lib/auth/session';
 import {
   dashboardKeys,
   flagLabels,
   getFlagged,
   getIndicators,
 } from '@/lib/api/dashboard';
+import { applicationKeys, listApplications } from '@/lib/api/application';
 import {
   Button,
   EmptyState,
@@ -21,69 +24,253 @@ import {
 } from '@/components/ui/Ui';
 import styles from './page.module.css';
 
-export default function DashboardPage() {
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+function formatRelativeTime(dateStr: string | null | undefined, prefix = 'hace'): string {
+  if (!dateStr) return '—';
+  const now = Date.now();
+  const date = new Date(dateStr).getTime();
+  const diffDays = Math.floor(Math.max(0, now - date) / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return `${prefix} hoy`;
+  if (diffDays === 1) return `${prefix} 1 día`;
+  return `${prefix} ${diffDays} días`;
+}
+
+function DashboardContent() {
+  const { user } = useSession();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const isAll = searchParams.get('scope') === 'all';
+  const recruiterId = isAll ? null : (user?.id ?? null);
+
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
-  const indicators = useQuery({ queryKey: dashboardKeys.indicators, queryFn: getIndicators });
-  const flagged = useQuery({
-    queryKey: dashboardKeys.flagged(page, pageSize),
-    queryFn: () => getFlagged(page, pageSize),
+  function toggleScope() {
+    const next = new URLSearchParams(searchParams.toString());
+    if (isAll) {
+      next.delete('scope');
+    } else {
+      next.set('scope', 'all');
+    }
+    router.replace(`${pathname}${next.toString() ? `?${next.toString()}` : ''}`);
+  }
+
+  const indicators = useQuery({
+    queryKey: dashboardKeys.indicators(recruiterId),
+    queryFn: () => getIndicators(recruiterId),
   });
 
-  const totalCount = flagged.data?.[0]?.totalCount ?? 0;
+  const awaitingEvaluation = useQuery({
+    queryKey: applicationKeys.list({
+      recruiterId,
+      submitted: true,
+      statusCode: 'INTERVIEWING',
+      pageSize: 100,
+    }),
+    queryFn: () =>
+      listApplications({
+        recruiterId,
+        submitted: true,
+        statusCode: 'INTERVIEWING',
+        pageSize: 100,
+      }),
+  });
+
+  const unsubmitted = useQuery({
+    queryKey: applicationKeys.list({
+      recruiterId,
+      submitted: false,
+      pageSize: 100,
+    }),
+    queryFn: () =>
+      listApplications({
+        recruiterId,
+        submitted: false,
+        pageSize: 100,
+      }),
+  });
+
+  const delayedApplications = useMemo(() => {
+    const list = unsubmitted.data ?? [];
+    const now = Date.now();
+    return list.filter((app) => now - new Date(app.createdAt).getTime() >= SEVEN_DAYS_MS);
+  }, [unsubmitted.data]);
+
+  const flagged = useQuery({
+    queryKey: dashboardKeys.flagged(page, pageSize, recruiterId),
+    queryFn: () => getFlagged(page, pageSize, recruiterId),
+  });
+
+  const totalFlaggedCount = flagged.data?.[0]?.totalCount ?? 0;
+  const firstName = user?.fullName ? user.fullName.split(' ')[0] : 'reclutadora';
+
+  const contextProse = indicators.data
+    ? `${indicators.data.awaitingEvaluation} esperan evaluación · ${indicators.data.awaitingForm} sin enviar · ${indicators.data.openVacancies} vacantes abiertas`
+    : 'Cargando indicadores…';
 
   return (
     <>
       <PageHeader
-        title="Tablero"
-        subtitle="Atención prioritaria del día e historiales con inconsistencias detectadas."
+        title={`Buenos días, ${firstName}`}
+        subtitle={contextProse}
+        actions={
+          <Button variant="ghost" onClick={toggleScope}>
+            {isAll ? 'Ver solo mis procesos' : 'Ver todo el equipo'}
+          </Button>
+        }
       />
 
-      <section aria-labelledby="atencion" className={styles.actionSection}>
-        <h2 id="atencion" className={styles.sectionTitle}>
-          Qué requiere atención hoy
-        </h2>
+      {indicators.isError && (
+        <ErrorNote onRetry={() => indicators.refetch()}>
+          No se pudieron cargar los indicadores del tablero.
+        </ErrorNote>
+      )}
 
-        {indicators.isError && <ErrorNote>No se pudieron cargar los indicadores.</ErrorNote>}
-
-        <div className={styles.cards}>
-          <ActionCard
-            label="Esperando al candidato"
-            value={indicators.data?.awaitingForm}
-            loading={indicators.isPending}
-            hint="Invitaciones enviadas pendientes de respuesta"
-            href="/vacantes"
-          />
-          <ActionCard
-            label="Esperando evaluación"
-            value={indicators.data?.awaitingEvaluation}
-            loading={indicators.isPending}
-            hint="Historiales recibidos listos para evaluar"
-            href="/vacantes"
-          />
-          <ActionCard
-            label="Historiales con inconsistencias"
-            value={indicators.data?.flagged}
-            loading={indicators.isPending}
-            hint="Señales para profundizar en entrevista"
-            href="#banderas"
-          />
+      {/* ── 1. ESPERAN TU EVALUACIÓN ────────────────────────────────────── */}
+      <section aria-labelledby="eval-title" className={styles.section}>
+        <div className={styles.sectionHead}>
+          <h2 id="eval-title" className={styles.sectionTitle}>
+            Esperan tu evaluación
+          </h2>
+          <span className={styles.sectionCount} data-numeric>
+            {awaitingEvaluation.data?.length ?? 0}
+          </span>
         </div>
+
+        {awaitingEvaluation.isPending && <TableSkeleton columns={5} rows={3} />}
+
+        {awaitingEvaluation.isError && (
+          <ErrorNote onRetry={() => awaitingEvaluation.refetch()}>
+            No se pudieron cargar las postulaciones esperando evaluación.
+          </ErrorNote>
+        )}
+
+        {awaitingEvaluation.data && awaitingEvaluation.data.length === 0 && (
+          <EmptyState
+            title="Al día"
+            body={
+              isAll
+                ? 'No hay postulaciones esperando evaluación en el equipo.'
+                : 'No hay postulaciones esperando tu evaluación.'
+            }
+          />
+        )}
+
+        {awaitingEvaluation.data && awaitingEvaluation.data.length > 0 && (
+          <TableShell>
+            <thead>
+              <tr>
+                <th scope="col">Candidato</th>
+                <th scope="col">Vacante</th>
+                <th scope="col">Cliente</th>
+                <th scope="col">Enviado</th>
+                <th scope="col">
+                  <span className="sr-only">Acciones</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {awaitingEvaluation.data.map((row) => (
+                <tr key={row.id} className={styles.rowLink}>
+                  <td>
+                    <Link href={`/evaluacion/${row.id}`} className={styles.cellLink}>
+                      {row.candidateName}
+                    </Link>
+                  </td>
+                  <td>{row.positionName}</td>
+                  <td>{row.clientName}</td>
+                  <td data-numeric>{formatRelativeTime(row.submittedAt, 'envió')}</td>
+                  <td className={styles.rowArrow} aria-hidden>
+                    <ArrowRight size={15} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </TableShell>
+        )}
       </section>
 
-      <section id="banderas" aria-labelledby="banderas-title" className={styles.tableSection}>
-        <div className={styles.tableHeader}>
-          <div>
-            <h2 id="banderas-title" className={styles.sectionTitle}>
-              <AlertTriangle size={18} aria-hidden /> Historiales con inconsistencias
-            </h2>
-            <p className={styles.note}>
-              Brechas y traslapes son señal, no veredicto: son las preguntas que conviene hacer en la
-              entrevista.
-            </p>
-          </div>
+      {/* ── 2. SE ESTÁN TARDANDO ────────────────────────────────────────── */}
+      <section aria-labelledby="delay-title" className={styles.section}>
+        <div className={styles.sectionHead}>
+          <h2 id="delay-title" className={styles.sectionTitle}>
+            Se están tardando
+          </h2>
+          <span className={styles.sectionCount} data-numeric>
+            {delayedApplications.length}
+          </span>
         </div>
+        <p className={styles.sectionDescription}>
+          Candidatos con más de 7 días sin enviar el formulario.
+        </p>
+
+        {unsubmitted.isPending && <TableSkeleton columns={5} rows={3} />}
+
+        {unsubmitted.isError && (
+          <ErrorNote onRetry={() => unsubmitted.refetch()}>
+            No se pudieron cargar los candidatos demorados.
+          </ErrorNote>
+        )}
+
+        {unsubmitted.data && delayedApplications.length === 0 && (
+          <EmptyState
+            title="Sin retrasos"
+            body="Ningún candidato lleva más de una semana con el formulario pendiente."
+          />
+        )}
+
+        {unsubmitted.data && delayedApplications.length > 0 && (
+          <TableShell>
+            <thead>
+              <tr>
+                <th scope="col">Candidato</th>
+                <th scope="col">Vacante</th>
+                <th scope="col">Cliente</th>
+                <th scope="col">Invitado</th>
+                <th scope="col">
+                  <span className="sr-only">Acciones</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {delayedApplications.map((row) => (
+                <tr key={row.id} className={styles.rowLink}>
+                  <td>
+                    <Link href={`/vacantes/${row.vacancyId}`} className={styles.cellLink}>
+                      {row.candidateName}
+                    </Link>
+                  </td>
+                  <td>{row.positionName}</td>
+                  <td>{row.clientName}</td>
+                  <td data-numeric>{formatRelativeTime(row.createdAt, 'invitado')}</td>
+                  <td className={styles.rowArrow} aria-hidden>
+                    <ArrowRight size={15} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </TableShell>
+        )}
+      </section>
+
+      {/* ── 3. CONVIENE REVISAR EN LA ENTREVISTA ────────────────────────── */}
+      <section aria-labelledby="flagged-title" className={styles.section}>
+        <div className={styles.sectionHead}>
+          <h2 id="flagged-title" className={styles.sectionTitle}>
+            Conviene revisar en la entrevista
+          </h2>
+          <span className={styles.sectionCount} data-numeric>
+            {flagged.data && flagged.data.length > 0
+              ? `${Math.min(flagged.data.length, pageSize)} de ${totalFlaggedCount}`
+              : totalFlaggedCount}
+          </span>
+        </div>
+        <p className={styles.sectionDescription}>
+          Brechas y traslapes son señal, no veredicto: son las preguntas que conviene hacer en la entrevista.
+        </p>
 
         {flagged.isPending && <TableSkeleton columns={6} rows={5} />}
 
@@ -128,7 +315,7 @@ export default function DashboardPage() {
                     <td>
                       <StatusTag code={row.statusCode} name={row.statusName} />
                     </td>
-                    <td>
+                    <td className={styles.signals}>
                       {row.flagCodes.map((code) => flagLabels[code] ?? code).join(' · ')}
                     </td>
                     <td className={styles.rowArrow} aria-hidden>
@@ -142,7 +329,7 @@ export default function DashboardPage() {
             <div className={styles.pagination}>
               <span className={styles.paginationText} data-numeric>
                 Página {page} · Mostrando {(page - 1) * pageSize + 1}–
-                {Math.min(page * pageSize, totalCount)} de {totalCount}
+                {Math.min(page * pageSize, totalFlaggedCount)} de {totalFlaggedCount}
               </span>
               <div className={styles.paginationButtons}>
                 <Button
@@ -154,7 +341,7 @@ export default function DashboardPage() {
                 </Button>
                 <Button
                   variant="ghost"
-                  disabled={page * pageSize >= totalCount}
+                  disabled={page * pageSize >= totalFlaggedCount}
                   onClick={() => setPage((p) => p + 1)}
                 >
                   Siguiente
@@ -168,34 +355,10 @@ export default function DashboardPage() {
   );
 }
 
-function ActionCard({
-  label,
-  value,
-  loading,
-  hint,
-  href,
-}: {
-  label: string;
-  value: number | undefined;
-  loading: boolean;
-  hint?: string;
-  href?: string;
-}) {
-  const content = (
-    <>
-      <span className={styles.cardValue} data-numeric>
-        {loading ? '—' : (value ?? '—')}
-      </span>
-      <span className={styles.cardLabel}>{label}</span>
-      {hint && <span className={styles.cardHint}>{hint}</span>}
-    </>
-  );
-
-  if (!href) return <div className={styles.card}>{content}</div>;
-
+export default function DashboardPage() {
   return (
-    <Link href={href} className={`${styles.card} ${styles.cardLink}`}>
-      {content}
-    </Link>
+    <Suspense fallback={<TableSkeleton columns={5} rows={4} />}>
+      <DashboardContent />
+    </Suspense>
   );
 }

@@ -31,17 +31,31 @@ export type FlaggedApplication = {
 };
 
 export const dashboardKeys = {
-  indicators: ['dashboard', 'indicators'] as const,
-  pipeline: ['dashboard', 'pipeline'] as const,
-  flagged: (page: number, pageSize: number) => ['dashboard', 'flagged', page, pageSize] as const,
+  indicators: (recruiterId?: number | null) => ['dashboard', 'indicators', recruiterId] as const,
+  pipeline: (recruiterId?: number | null) => ['dashboard', 'pipeline', recruiterId] as const,
+  flagged: (page: number, pageSize: number, recruiterId?: number | null) =>
+    ['dashboard', 'flagged', page, pageSize, recruiterId] as const,
 };
 
-export const getIndicators = () => api.get<DashboardIndicators>('/dashboard');
+export const getIndicators = (recruiterId?: number | null) => {
+  const query = new URLSearchParams();
+  if (recruiterId != null) query.set('recruiterId', String(recruiterId));
+  const qStr = query.toString();
+  return api.get<DashboardIndicators>(`/dashboard${qStr ? `?${qStr}` : ''}`);
+};
 
-export const getPipeline = () => api.get<PipelineStage[]>('/dashboard/pipeline');
+export const getPipeline = (recruiterId?: number | null) => {
+  const query = new URLSearchParams();
+  if (recruiterId != null) query.set('recruiterId', String(recruiterId));
+  const qStr = query.toString();
+  return api.get<PipelineStage[]>(`/dashboard/pipeline${qStr ? `?${qStr}` : ''}`);
+};
 
-export const getFlagged = (page = 1, pageSize = 20) =>
-  api.get<FlaggedApplication[]>(`/dashboard/flagged?page=${page}&pageSize=${pageSize}`);
+export const getFlagged = (page = 1, pageSize = 20, recruiterId?: number | null) => {
+  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  if (recruiterId != null) query.set('recruiterId', String(recruiterId));
+  return api.get<FlaggedApplication[]>(`/dashboard/flagged?${query}`);
+};
 
 /** What each automatic flag means, in the recruiter's words rather than the code's. */
 export const flagLabels: Record<string, string> = {
