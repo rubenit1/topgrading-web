@@ -38,6 +38,10 @@
   --accent: var(--brand-navy);
   --accent-hover: oklch(24% 0.11 262);
   --accent-soft: oklch(95.5% 0.03 240);
+
+  /* El wizard del candidato se llena con una mano, en un teléfono. DESIGN.md pide 44px (2.75rem), más
+     estricto que los 24px de WCAG 2.5.8. Es un token para que no haya que acordarse. */
+  --tap-min: 2.75rem;
   --accent-contrast: oklch(99% 0.004 262);
 
   --danger: oklch(48% 0.16 25);

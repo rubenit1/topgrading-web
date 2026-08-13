@@ -67,8 +67,8 @@ export function ConsentStep({
       <p className={styles.stepNote}>
         Sus datos se usan únicamente para este proceso de selección y se comparten con la empresa
         que contrata. Puede pedir que se corrijan o se eliminen escribiéndole a la persona que le
-        envió la invitación. Sus respuestas quedan guardadas conforme las escribe, y una vez que
-        envíe el formulario ya no podrá modificarlo.
+        envió la invitación. Guardamos cada página cuando pulsa Continuar, y una vez que envíe el
+        formulario ya no podrá modificarlo.
       </p>
 
       <label className={styles.check}>

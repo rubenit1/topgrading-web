@@ -17,7 +17,10 @@ import {
   Button,
   ErrorNote,
   Field,
+  LoadFailure,
   PageHeader,
+  RowAction,
+  RowActions,
   StatusTag,
   TableShell,
   TableSkeleton,
@@ -49,7 +52,16 @@ export default function CandidatoPage({ params }: { params: Promise<{ id: string
   });
 
   if (candidate.isPending) return <TableSkeleton columns={4} />;
-  if (candidate.isError) return <ErrorNote>No se encontró a esta persona.</ErrorNote>;
+  if (candidate.isError) {
+    return (
+      <LoadFailure
+        error={candidate.error}
+        missingText="No se encontró a esta persona en la base de datos."
+        backHref="/candidatos"
+        backLabel="Volver a la lista de candidatos"
+      />
+    );
+  }
 
   const data = candidate.data;
 
@@ -86,7 +98,7 @@ export default function CandidatoPage({ params }: { params: Promise<{ id: string
                   <th scope="col">Vacante</th>
                   <th scope="col">Estado</th>
                   <th scope="col">Señales</th>
-                  <th scope="col" />
+                  <th scope="col" aria-label="Acciones" />
                 </tr>
               </thead>
               <tbody>
@@ -102,15 +114,17 @@ export default function CandidatoPage({ params }: { params: Promise<{ id: string
                     <td className={styles.muted}>
                       {p.flagCount > 0 ? `${p.flagCount}` : '—'}
                     </td>
-                    <td className={styles.acciones}>
-                      {p.submittedAt && (
-                        <Link href={`/evaluacion/${p.id}`} className={styles.accion}>
-                          Evaluar
-                        </Link>
-                      )}
-                      <Link href={`/snapshot/${p.id}`} className={styles.accion}>
-                        Ver historial
-                      </Link>
+                    <td>
+                      <RowActions>
+                        {p.submittedAt && (
+                          <RowAction href={`/evaluacion/${p.id}`} primary>
+                            Evaluar
+                          </RowAction>
+                        )}
+                        <RowAction href={`/snapshot/${p.id}`}>
+                          Ver historial
+                        </RowAction>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}
@@ -189,7 +203,12 @@ function ContactForm({
         })}
       >
         <Field label="Nombre" error={errors.fullName?.message}>
-          <TextInput {...register('fullName', { required: 'El nombre no puede quedar vacío.' })} />
+          {(fieldProps) => (
+            <TextInput
+              {...fieldProps}
+              {...register('fullName', { required: 'El nombre no puede quedar vacío.' })}
+            />
+          )}
         </Field>
 
         <Field
@@ -197,13 +216,16 @@ function ContactForm({
           hint="Quien controla el correo controla la cuenta: cambiarlo cierra todas sus sesiones y queda registrado."
           error={errors.email?.message}
         >
-          <TextInput
-            type="email"
-            {...register('email', {
-              required: 'El correo no puede quedar vacío.',
-              pattern: { value: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, message: 'Ese correo no es válido.' },
-            })}
-          />
+          {(fieldProps) => (
+            <TextInput
+              {...fieldProps}
+              type="email"
+              {...register('email', {
+                required: 'El correo no puede quedar vacío.',
+                pattern: { value: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, message: 'Ese correo no es válido.' },
+              })}
+            />
+          )}
         </Field>
 
         {failure && <ErrorNote>{failure}</ErrorNote>}

@@ -24,33 +24,27 @@ describe('useAutosave Hook', () => {
     const saveMock = vi.fn().mockResolvedValue(true);
     const { result } = renderHook(() => useAutosave(saveMock, 500));
 
-    // Schedule save with val 1
     act(() => {
       result.current.schedule('val 1');
     });
 
-    // Immediately it should show saving state
     expect(result.current.state).toBe('saving');
     expect(saveMock).not.toHaveBeenCalled();
 
-    // Fast-forward time slightly, but not past delay
     act(() => {
       vi.advanceTimersByTime(300);
     });
     expect(saveMock).not.toHaveBeenCalled();
 
-    // Schedule save with val 2 (should reset timer)
     act(() => {
       result.current.schedule('val 2');
     });
 
-    // Advance past original 500ms limit, but not new limit
     act(() => {
-      vi.advanceTimersByTime(300); // 600ms total elapsed, but only 300ms from last schedule
+      vi.advanceTimersByTime(300);
     });
     expect(saveMock).not.toHaveBeenCalled();
 
-    // Advance past remaining debounce delay
     await act(async () => {
       vi.advanceTimersByTime(200);
     });
@@ -60,7 +54,7 @@ describe('useAutosave Hook', () => {
     expect(result.current.state).toBe('saved');
   });
 
-  test('should set state to failed if save rejects', async () => {
+  test('should retry failed save up to 3 times before setting state to failed', async () => {
     const saveMock = vi.fn().mockRejectedValue(new Error('Network error'));
     const { result } = renderHook(() => useAutosave(saveMock, 500));
 
@@ -69,10 +63,56 @@ describe('useAutosave Hook', () => {
     });
 
     await act(async () => {
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500); // 1st attempt fails, enqueues retry after 1000ms
+    });
+    expect(saveMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      vi.advanceTimersByTime(1000); // 2nd attempt fails, enqueues retry after 2000ms
+    });
+    expect(saveMock).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      vi.advanceTimersByTime(2000); // 3rd attempt fails, enqueues retry after 4000ms
+    });
+    expect(saveMock).toHaveBeenCalledTimes(3);
+
+    await act(async () => {
+      vi.advanceTimersByTime(4000); // 4th attempt fails, exceeds 3 retries
+    });
+    expect(saveMock).toHaveBeenCalledTimes(4);
+    expect(result.current.state).toBe('failed');
+  });
+
+  test('should enforce maxWait cap when schedule is called continuously', async () => {
+    const saveMock = vi.fn().mockResolvedValue(true);
+    const { result } = renderHook(() =>
+      useAutosave(saveMock, { delay: 500, maxWait: 1200 }),
+    );
+
+    act(() => {
+      result.current.schedule('v1');
     });
 
-    expect(result.current.state).toBe('failed');
+    act(() => {
+      vi.advanceTimersByTime(400);
+      result.current.schedule('v2');
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(400);
+      result.current.schedule('v3');
+    });
+
+    // Total elapsed = 800ms. Still within maxWait (1200ms). Save not called yet.
+    expect(saveMock).not.toHaveBeenCalled();
+
+    // Advance to maxWait (another 400ms = 1200ms total)
+    await act(async () => {
+      vi.advanceTimersByTime(400);
+    });
+
+    expect(saveMock).toHaveBeenCalledWith('v3');
   });
 
   test('should flush pending save on unmount', async () => {
@@ -85,12 +125,10 @@ describe('useAutosave Hook', () => {
 
     expect(saveMock).not.toHaveBeenCalled();
 
-    // Unmount before delay
     await act(async () => {
       unmount();
     });
 
-    // Should flush immediately during unmount cleanup
     expect(saveMock).toHaveBeenCalledWith('last-minute-value');
     expect(saveMock).toHaveBeenCalledTimes(1);
   });

@@ -7,6 +7,11 @@
   padding: var(--space-md) var(--space-md) var(--space-3xl);
 }
 
+/* Regla única de objetivo táctil mínimo (44px) para todos los controles del wizard */
+.wizard :is(button, input, select, textarea, [role='radio'], label.choice) {
+  min-height: var(--tap-min);
+}
+
 .header {
   padding-bottom: var(--space-md);
 }

@@ -1,8 +1,12 @@
 'use client';
 
+import React, { useEffect, useId, useRef, useState } from 'react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import type { UseQueryResult } from '@tanstack/react-query';
 import Link from 'next/link';
-import { ChevronLeft } from 'lucide-react';
+import { AlertTriangle, Check, ChevronLeft, Loader2 } from 'lucide-react';
+import { ApiError } from '../../lib/api/client';
+import type { SaveState } from '../../lib/useAutosave';
 import styles from './Ui.module.css';
 
 /**
@@ -42,17 +46,44 @@ type FieldProps = {
   label: string;
   hint?: string;
   error?: string;
-  children: ReactNode;
+  children:
+    | ((props: {
+        id: string;
+        'aria-describedby': string | undefined;
+        'aria-invalid': 'true' | undefined;
+      }) => ReactNode)
+    | ReactNode;
 };
 
 export function Field({ label, hint, error, children }: FieldProps) {
+  const id = useId();
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
+
   return (
-    <label className={styles.field} data-error={error ? 'true' : undefined}>
-      <span className={styles.fieldLabel}>{label}</span>
-      {hint && <span className={styles.fieldHint}>{hint}</span>}
-      {children}
-      {error && <span className={styles.fieldError}>{error}</span>}
-    </label>
+    <div className={styles.field} data-error={error ? 'true' : undefined}>
+      <label className={styles.fieldLabel} htmlFor={id}>
+        {label}
+      </label>
+      {hint && (
+        <span className={styles.fieldHint} id={hintId}>
+          {hint}
+        </span>
+      )}
+      {typeof children === 'function'
+        ? children({
+            id,
+            'aria-describedby': describedBy,
+            'aria-invalid': error ? 'true' : undefined,
+          })
+        : children}
+      {error && (
+        <span className={styles.fieldError} id={errorId} role="alert">
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -90,12 +121,261 @@ export function EmptyState({
   );
 }
 
-export function ErrorNote({ children }: { children: ReactNode }) {
+export function ErrorNote({
+  children,
+  onRetry,
+  retryLabel = 'Reintentar',
+}: {
+  children: ReactNode;
+  onRetry?: () => void;
+  retryLabel?: string;
+}) {
   return (
     <p className={styles.errorNote} role="alert">
       {children}
+      {onRetry && (
+        <>
+          {' '}
+          <button type="button" className={styles.retry} onClick={onRetry}>
+            {retryLabel}
+          </button>
+        </>
+      )}
     </p>
   );
+}
+
+export function LoadFailure({
+  error,
+  missingText,
+  backHref,
+  backLabel,
+}: {
+  error: unknown;
+  missingText: string;
+  backHref: string;
+  backLabel: string;
+}) {
+  const missing = error instanceof ApiError && error.status === 404;
+
+  return (
+    <>
+      <ErrorNote>
+        {missing
+          ? missingText
+          : 'No se pudo cargar. Puede ser un problema momentáneo del servidor.'}
+      </ErrorNote>
+      <p className={styles.backNote}>
+        <Link href={backHref}>{backLabel}</Link>
+      </p>
+    </>
+  );
+}
+
+export function InlineConfirm({
+  trigger,
+  consequence,
+  confirmLabel,
+  onConfirm,
+  pending = false,
+}: {
+  trigger: (open: () => void) => ReactNode;
+  consequence: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  pending?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open) panel.current?.focus();
+  }, [open]);
+
+  if (!open) return <>{trigger(() => setOpen(true))}</>;
+
+  return (
+    <div
+      className={styles.confirm}
+      role="group"
+      aria-label="Confirmar"
+      ref={panel}
+      tabIndex={-1}
+    >
+      <p className={styles.confirmText}>{consequence}</p>
+      <div className={styles.confirmActions}>
+        <Button variant="ghost" onClick={() => setOpen(false)}>
+          Cancelar
+        </Button>
+        <Button variant="primary" loading={pending} onClick={onConfirm}>
+          {confirmLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function RowActions({ children }: { children: ReactNode }) {
+  return (
+    <div className={styles.rowActions}>
+      <div className={styles.rowActionsInner}>{children}</div>
+    </div>
+  );
+}
+
+export function RowAction({
+  href,
+  onClick,
+  primary = false,
+  children,
+}: {
+  href?: string;
+  onClick?: () => void;
+  primary?: boolean;
+  children: ReactNode;
+}) {
+  const className = [styles.rowAction, primary && styles.rowActionPrimary].filter(Boolean).join(' ');
+
+  if (href) {
+    return (
+      <Link href={href} className={className}>
+        {children}
+      </Link>
+    );
+  }
+
+  return (
+    <button type="button" onClick={onClick} className={className}>
+      {children}
+    </button>
+  );
+}
+
+/**
+ * Live region container for auto-save status. Rendered always in DOM with role="status"
+ * and aria-live="polite", keeping the live region mounted when state === 'idle'.
+ */
+export function SaveIndicator({ state }: { state: SaveState }) {
+  return (
+    <span
+      className={[
+        styles.saveState,
+        state === 'failed' && styles.saveFailed,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      role="status"
+      aria-live="polite"
+    >
+      {state === 'saving' && (
+        <>
+          <Loader2 size={14} aria-hidden className={styles.spin} />
+          Guardando…
+        </>
+      )}
+      {state === 'saved' && (
+        <>
+          <Check size={14} aria-hidden />
+          Guardado
+        </>
+      )}
+      {state === 'failed' && (
+        <>
+          <AlertTriangle size={14} aria-hidden />
+          No se guardó. Revisá tu conexión.
+        </>
+      )}
+    </span>
+  );
+}
+
+const MONTHS = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+];
+
+export function MonthField({
+  label,
+  hint,
+  error,
+  value,
+  onChange,
+  disabled = false,
+  minYear = 1970,
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  value: string | null;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  minYear?: number;
+}) {
+  const [year, month] = (value ?? '-').split('-');
+  const thisYear = new Date().getFullYear();
+  const years = Array.from({ length: thisYear - minYear + 1 }, (_, i) => thisYear - i);
+
+  return (
+    <Field label={label} hint={hint} error={error}>
+      {(fieldProps) => (
+        <div className={styles.monthPair}>
+          <Select
+            {...fieldProps}
+            value={month ?? ''}
+            disabled={disabled}
+            aria-label={`${label}: mes`}
+            onChange={(e) => onChange(`${year || String(thisYear)}-${e.target.value}`)}
+          >
+            <option value="">Mes</option>
+            {MONTHS.map((name, i) => (
+              <option key={name} value={String(i + 1).padStart(2, '0')}>
+                {name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            value={year ?? ''}
+            disabled={disabled}
+            aria-label={`${label}: año`}
+            onChange={(e) => onChange(`${e.target.value}-${month || '01'}`)}
+          >
+            <option value="">Año</option>
+            {years.map((y) => (
+              <option key={y} value={String(y)}>
+                {y}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
+    </Field>
+  );
+}
+
+export function QueryState<T>({
+  query,
+  skeleton,
+  empty,
+  errorText,
+  isEmpty = (data: T) => Array.isArray(data) && data.length === 0,
+  children,
+}: {
+  query: UseQueryResult<T>;
+  skeleton?: ReactNode;
+  empty?: ReactNode;
+  errorText: string;
+  isEmpty?: (data: T) => boolean;
+  children: (data: T) => ReactNode;
+}) {
+  if (query.isPending) return <>{skeleton ?? <TableSkeleton />}</>;
+
+  if (query.isError) {
+    return <ErrorNote onRetry={() => query.refetch()}>{errorText}</ErrorNote>;
+  }
+
+  if (empty && isEmpty(query.data as T)) return <>{empty}</>;
+
+  return <>{children(query.data as T)}</>;
 }
 
 /**

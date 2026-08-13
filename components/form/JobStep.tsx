@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { formKeys, getFormCatalog, saveJob, type FormJob } from '@/lib/api/form';
 import { ApiError } from '@/lib/api/client';
-import { Button, ErrorNote, Field, TextInput } from '@/components/ui/Ui';
+import { Button, ErrorNote, Field, MonthField, TextInput } from '@/components/ui/Ui';
 import { readableInk } from '@/lib/snapshot/geometry';
 import styles from './Wizard.module.css';
 
@@ -66,6 +66,9 @@ export function JobStep({
     register,
     handleSubmit,
     watch,
+    // Lo piden los dos `<Controller>` de los meses: `MonthField` es un control compuesto y no se
+    // puede registrar con `register`.
+    control,
     formState: { errors },
   } = useForm<Values>({
     defaultValues: {
@@ -145,27 +148,38 @@ export function JobStep({
         </Field>
 
         <div className={styles.pair}>
-          <Field label="Desde" error={errors.startMonth?.message}>
-            <TextInput
-              type="month"
-              {...register('startMonth', { required: 'Indique el mes de inicio.' })}
-            />
-          </Field>
+          <Controller
+            control={control}
+            name="startMonth"
+            rules={{ required: 'Indique el mes de inicio.' }}
+            render={({ field }) => (
+              <MonthField
+                label="Desde"
+                error={errors.startMonth?.message}
+                value={field.value ?? ''}
+                onChange={field.onChange}
+              />
+            )}
+          />
 
-          <Field
-            label="Hasta"
-            hint={stillThere ? 'Sigue trabajando ahí' : undefined}
-            error={errors.endMonth?.message}
-          >
-            <TextInput
-              type="month"
-              disabled={stillThere}
-              {...register('endMonth', {
-                validate: (value) =>
-                  stillThere || value !== '' || 'Indique el mes en que salió.',
-              })}
-            />
-          </Field>
+          <Controller
+            control={control}
+            name="endMonth"
+            rules={{
+              validate: (value) =>
+                stillThere || (value && value !== '') || 'Indique el mes en que salió.',
+            }}
+            render={({ field }) => (
+              <MonthField
+                label="Hasta"
+                hint={stillThere ? 'Sigue trabajando ahí' : undefined}
+                error={errors.endMonth?.message}
+                value={field.value ?? ''}
+                disabled={stillThere}
+                onChange={field.onChange}
+              />
+            )}
+          />
         </div>
 
         <Field

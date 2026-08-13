@@ -54,4 +54,12 @@ describe('custom properties', () => {
 
     expect([...new Set(dangling)]).toEqual([]);
   });
+
+  it('defines --tap-min token and enforces touch target size in wizard', () => {
+    const globalsCss = readFileSync(join(ROOT, 'app', 'globals.css'), 'utf8');
+    expect(globalsCss).toContain('--tap-min:');
+
+    const wizardCss = readFileSync(join(ROOT, 'components', 'form', 'Wizard.module.css'), 'utf8');
+    expect(wizardCss).toContain('var(--tap-min)');
+  });
 });

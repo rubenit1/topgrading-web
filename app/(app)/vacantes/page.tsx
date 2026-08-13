@@ -21,6 +21,9 @@ import {
   ErrorNote,
   Field,
   PageHeader,
+  QueryState,
+  RowAction,
+  RowActions,
   Select,
   TableShell,
   TableSkeleton,
@@ -78,54 +81,63 @@ export default function VacanciesPage() {
         ))}
       </div>
 
-      {vacancies.isPending && <TableSkeleton columns={5} />}
-
-      {vacancies.isError && <ErrorNote>No se pudieron cargar las vacantes.</ErrorNote>}
-
-      {vacancies.data?.length === 0 && (
-        <EmptyState
-          title={filter === 'open' ? 'No hay vacantes abiertas' : 'No hay vacantes que mostrar'}
-          body="Una vacante define el puesto, la empresa que contrata y las competencias que se van a evaluar. Es el punto de partida de todo el proceso."
-          action={
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              Crear la primera
-            </Button>
-          }
-        />
-      )}
-
-      {vacancies.data && vacancies.data.length > 0 && (
-        <TableShell>
-          <thead>
-            <tr>
-              <th scope="col">Puesto</th>
-              <th scope="col">Empresa</th>
-              <th scope="col">Perfil</th>
-              <th scope="col">Reclutadora</th>
-              <th scope="col">Candidatos</th>
-            </tr>
-          </thead>
-          <tbody>
-            {vacancies.data.map((vacancy) => (
-              <tr key={vacancy.id}>
-                <td>
-                  <Link href={`/vacantes/${vacancy.id}`} className={styles.rowLink}>
-                    {vacancy.positionName}
-                  </Link>
-                  {!vacancy.open && <span className={styles.closed}>cerrada</span>}
-                </td>
-                <td>{vacancy.clientName}</td>
-                <td className={styles.muted}>
-                  {vacancy.templateName}
-                  <span className={styles.count}> · {vacancy.competencyCount} competencias</span>
-                </td>
-                <td className={styles.muted}>{vacancy.recruiterName}</td>
-                <td data-numeric>{vacancy.applicationCount}</td>
+      <QueryState
+        query={vacancies}
+        skeleton={<TableSkeleton columns={5} />}
+        errorText="No se pudieron cargar las vacantes."
+        empty={
+          <EmptyState
+            title={filter === 'open' ? 'No hay vacantes abiertas' : 'No hay vacantes que mostrar'}
+            body="Una vacante define el puesto, la empresa que contrata y las competencias que se van a evaluar. Es el punto de partida de todo el proceso."
+            action={
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                Crear la primera
+              </Button>
+            }
+          />
+        }
+      >
+        {(data) => (
+          <TableShell>
+            <thead>
+              <tr>
+                <th scope="col">Puesto</th>
+                <th scope="col">Empresa</th>
+                <th scope="col">Perfil</th>
+                <th scope="col">Reclutadora</th>
+                <th scope="col">Candidatos</th>
+                <th scope="col" aria-label="Acciones" />
               </tr>
-            ))}
-          </tbody>
-        </TableShell>
-      )}
+            </thead>
+            <tbody>
+              {data.map((vacancy) => (
+                <tr key={vacancy.id}>
+                  <td>
+                    <Link href={`/vacantes/${vacancy.id}`} className={styles.rowLink}>
+                      {vacancy.positionName}
+                    </Link>
+                    {!vacancy.open && <span className={styles.closed}>cerrada</span>}
+                  </td>
+                  <td>{vacancy.clientName}</td>
+                  <td className={styles.muted}>
+                    {vacancy.templateName}
+                    <span className={styles.count}> · {vacancy.competencyCount} competencias</span>
+                  </td>
+                  <td className={styles.muted}>{vacancy.recruiterName}</td>
+                  <td data-numeric>{vacancy.applicationCount}</td>
+                  <td>
+                    <RowActions>
+                      <RowAction href={`/vacantes/${vacancy.id}`} primary>
+                        Ver vacante
+                      </RowAction>
+                    </RowActions>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </TableShell>
+        )}
+      </QueryState>
     </>
   );
 }
@@ -182,24 +194,29 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
     >
       <div className={styles.formGrid}>
         <Field label="Puesto" error={errors.positionName?.message}>
-          <TextInput
-            autoFocus
-            placeholder="Gerente de Operaciones"
-            {...register('positionName', { required: 'Escribí el nombre del puesto.' })}
-          />
+          {(fieldProps) => (
+            <TextInput
+              {...fieldProps}
+              autoFocus
+              placeholder="Gerente de Operaciones"
+              {...register('positionName', { required: 'Escribí el nombre del puesto.' })}
+            />
+          )}
         </Field>
 
         <Field label="Empresa" error={errors.clientId?.message}>
-          <Select {...register('clientId', { required: 'Elegí la empresa que contrata.' })}>
-            <option value="">Elegir…</option>
-            {clients.data
-              ?.filter((client) => client.active)
-              .map((client) => (
-                <option key={client.id} value={client.id}>
-                  {client.name}
-                </option>
-              ))}
-          </Select>
+          {(fieldProps) => (
+            <Select {...fieldProps} {...register('clientId', { required: 'Elegí la empresa que contrata.' })}>
+              <option value="">Elegir…</option>
+              {clients.data
+                ?.filter((client) => client.active)
+                .map((client) => (
+                  <option key={client.id} value={client.id}>
+                    {client.name}
+                  </option>
+                ))}
+            </Select>
+          )}
         </Field>
 
         <Field
@@ -207,25 +224,32 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
           hint="Se copia al crear la vacante y después no cambia, aunque se edite la plantilla."
           error={errors.positionTemplateId?.message}
         >
-          <Select {...register('positionTemplateId', { required: 'Elegí el perfil.' })}>
-            <option value="">Elegir…</option>
-            {templateOptions.map((template) => (
-              <option key={template.id} value={template.id}>
-                {template.name} ({template.competencyCount})
-              </option>
-            ))}
-          </Select>
+          {(fieldProps) => (
+            <Select
+              {...fieldProps}
+              {...register('positionTemplateId', { required: 'Elegí el perfil.' })}
+            >
+              <option value="">Elegir…</option>
+              {templateOptions.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name} ({template.competencyCount})
+                </option>
+              ))}
+            </Select>
+          )}
         </Field>
 
         <Field label="Reclutadora a cargo" error={errors.recruiterId?.message}>
-          <Select {...register('recruiterId', { required: 'Elegí quién lleva el proceso.' })}>
-            <option value="">Elegir…</option>
-            {recruiters.data?.map((recruiter) => (
-              <option key={recruiter.id} value={recruiter.id}>
-                {recruiter.fullName}
-              </option>
-            ))}
-          </Select>
+          {(fieldProps) => (
+            <Select {...fieldProps} {...register('recruiterId', { required: 'Elegí quién lleva el proceso.' })}>
+              <option value="">Elegir…</option>
+              {recruiters.data?.map((recruiter) => (
+                <option key={recruiter.id} value={recruiter.id}>
+                  {recruiter.fullName}
+                </option>
+              ))}
+            </Select>
+          )}
         </Field>
       </div>
 

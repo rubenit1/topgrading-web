@@ -46,17 +46,7 @@
   gap: var(--space-xs);
 }
 
-/* Un botón dentro del aviso de error: hereda su color y se comporta como el enlace que aparenta. */
-.retry {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-}
+
 
 .sectionHead {
   display: flex;

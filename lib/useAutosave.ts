@@ -5,61 +5,85 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
 
 /**
- * Saves a while after the recruiter stops typing.
- *
- * She records this during the interview, with the candidate in front of her. A screen full of
- * "guardar" buttons means one of them eventually does not get pressed, and the notes of a
- * conversation that will not happen again are gone. Every endpoint behind this is an idempotent
- * upsert, so repeating a save is a no-op rather than a duplicate.
+ * Saves a while after the user stops typing, with retries, maxWait cap, beforeunload/pagehide handlers,
+ * and optional local storage mirror.
  */
-export function useAutosave<T>(save: (value: T) => Promise<unknown>, delay = 1200) {
+export function useAutosave<T>(
+  save: (value: T) => Promise<unknown>,
+  options: number | { delay?: number; maxWait?: number; storageKey?: string } = 1200,
+) {
+  const delay = typeof options === 'number' ? options : (options.delay ?? 1200);
+  const maxWait = typeof options === 'number' ? 5000 : (options.maxWait ?? 5000);
+  const storageKey = typeof options === 'object' ? options.storageKey : undefined;
+
   const [state, setState] = useState<SaveState>('idle');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<T | null>(null);
+  const firstScheduled = useRef<number | null>(null);
+  const attempts = useRef(0);
   const saveRef = useRef(save);
 
-  // Kept in a ref so a re-render never leaves a scheduled save calling last render's closure.
   useEffect(() => {
     saveRef.current = save;
   }, [save]);
 
   const flush = useCallback(async () => {
     if (pending.current === null) return;
-
     const value = pending.current;
-    pending.current = null;
     setState('saving');
 
     try {
       await saveRef.current(value);
+      if (pending.current === value) pending.current = null;
+      attempts.current = 0;
+      firstScheduled.current = null;
+      if (storageKey && typeof window !== 'undefined') {
+        localStorage.removeItem(storageKey);
+      }
       setState('saved');
     } catch {
-      // The value stays in the field, so nothing is lost on screen; the indicator says it did
-      // not reach the server, which is what she needs to know before closing the tab.
+      attempts.current += 1;
+      if (attempts.current <= 3) {
+        timer.current = setTimeout(flush, 500 * Math.pow(2, attempts.current));
+        return;
+      }
       setState('failed');
     }
-  }, []);
+  }, [storageKey]);
 
   const schedule = useCallback(
     (value: T) => {
       pending.current = value;
       setState('saving');
+      if (storageKey && typeof window !== 'undefined') {
+        localStorage.setItem(storageKey, JSON.stringify(value));
+      }
+      if (firstScheduled.current === null) firstScheduled.current = Date.now();
 
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(flush, delay);
+      const waited = Date.now() - firstScheduled.current;
+      timer.current = setTimeout(flush, Math.min(delay, Math.max(0, maxWait - waited)));
     },
-    [delay, flush],
+    [delay, maxWait, flush, storageKey],
   );
 
-  // A save in flight must survive leaving the page: without this, the last thing typed before
-  // navigating away is the thing that gets lost.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const onLeave = () => {
+      if (pending.current !== null) void flush();
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', onLeave);
+      window.addEventListener('pagehide', onLeave);
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('beforeunload', onLeave);
+        window.removeEventListener('pagehide', onLeave);
+      }
       if (timer.current) clearTimeout(timer.current);
       void flush();
-    },
-    [flush],
-  );
+    };
+  }, [flush]);
 
   return { state, schedule, flush };
 }

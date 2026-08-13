@@ -234,16 +234,7 @@
   color: var(--text);
 }
 
-.retry {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-}
+
 
 .skeleton {
   display: flex;
