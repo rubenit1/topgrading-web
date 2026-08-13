@@ -101,7 +101,11 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   });
 
   // An expired access token is ordinary — they last minutes by design. Renew and replay once.
-  if (response.status === 401 && !retrying) {
+  //
+  // Nunca para las rutas de autenticación. `/auth/refresh` responde 401 cuando no hay sesión, y
+  // reintentarlo dispara un refresh que espera al refresh en curso: se espera a sí mismo y la
+  // aplicación se queda cargando para siempre. Es lo que pasaba al abrir la página sin sesión.
+  if (response.status === 401 && !retrying && !path.startsWith('/auth/')) {
     const renewed = await ensureFreshToken();
     if (renewed) {
       setAccessToken(renewed.accessToken);
