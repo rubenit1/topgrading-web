@@ -1,0 +1,103 @@
+/* Los roles se explican arriba en una franja, no en tarjetas: son tres frases de referencia, no
+   objetos que se manipulan. */
+.roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: var(--space-md) var(--space-xl);
+  margin-bottom: var(--space-xl);
+  padding-bottom: var(--space-lg);
+  border-bottom: 1px solid var(--border);
+}
+
+.role {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  color: var(--text-muted);
+}
+
+.role svg {
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+
+.role strong {
+  display: block;
+  color: var(--text);
+  font-size: 0.9375rem;
+}
+
+.role span {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.form {
+  margin-bottom: var(--space-lg);
+  padding: var(--space-lg);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--space-md);
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+  margin-top: var(--space-lg);
+}
+
+.ok {
+  margin: 0 0 var(--space-sm);
+  max-width: 66ch;
+}
+
+.warn {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--warning-soft);
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+  max-width: 66ch;
+}
+
+.nombre {
+  font-weight: 550;
+}
+
+.tuCuenta,
+.pendiente {
+  margin-left: var(--space-xs);
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+.pendiente {
+  color: var(--text-muted);
+}
+
+.inactivo {
+  opacity: 0.55;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.acciones {
+  display: flex;
+  gap: var(--space-xs);
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.aviso {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}

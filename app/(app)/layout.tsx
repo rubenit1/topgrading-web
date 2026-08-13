@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Briefcase, Users, BookOpen, LogOut } from 'lucide-react';
+import { LayoutDashboard, Briefcase, Users, BookOpen, LogOut, ShieldCheck } from 'lucide-react';
 import { RequireRole } from '@/components/auth/RequireRole';
 import { useSession, isAdmin } from '@/lib/auth/session';
 import styles from './layout.module.css';
@@ -13,6 +13,7 @@ const nav = [
   { href: '/vacantes', label: 'Vacantes', icon: Briefcase, adminOnly: false },
   { href: '/candidatos', label: 'Candidatos', icon: Users, adminOnly: false },
   { href: '/catalogos', label: 'Catálogos', icon: BookOpen, adminOnly: true },
+  { href: '/usuarios', label: 'Usuarios', icon: ShieldCheck, adminOnly: true },
 ];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {

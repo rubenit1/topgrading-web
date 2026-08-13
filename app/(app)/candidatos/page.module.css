@@ -19,6 +19,13 @@
 
 .name {
   font-weight: 550;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.name:hover {
+  color: var(--accent);
+  text-decoration: underline;
 }
 
 .inactive {

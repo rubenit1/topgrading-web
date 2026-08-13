@@ -24,7 +24,14 @@ export type EnrolResult = {
 export const candidateKeys = {
   search: (term: string) => ['candidate', 'search', term] as const,
   one: (id: number) => ['candidate', id] as const,
+  processes: (id: number) => ['candidate', id, 'applications'] as const,
 };
+
+/** Los procesos de una persona. Persiste entre vacantes; cada proceso arranca de cero. */
+export const listCandidateApplications = (candidateId: number) =>
+  api.get<import('./application').Application[]>(
+    `/application?candidateId=${candidateId}&pageSize=100`,
+  );
 
 export function searchCandidates(term: string) {
   const query = new URLSearchParams({ pageSize: '50' });

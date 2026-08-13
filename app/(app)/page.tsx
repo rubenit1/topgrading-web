@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ArrowRight } from 'lucide-react';
 import {
   dashboardKeys,
   flagLabels,
@@ -32,6 +33,7 @@ export default function DashboardPage() {
             label="Esperando al candidato"
             value={indicators.data?.awaitingForm}
             loading={indicators.isPending}
+            href="/vacantes"
           />
           <Card
             label="Esperando evaluación"
@@ -42,6 +44,7 @@ export default function DashboardPage() {
             label="Vacantes abiertas"
             value={indicators.data?.openVacancies}
             loading={indicators.isPending}
+            href="/vacantes"
           />
           <Card
             label="Con inconsistencias"
@@ -91,17 +94,27 @@ export default function DashboardPage() {
                   <th scope="col">Cliente</th>
                   <th scope="col">Estado</th>
                   <th scope="col">Señales</th>
+                  <th scope="col" />
                 </tr>
               </thead>
               <tbody>
                 {flagged.data.map((row) => (
-                  <tr key={row.applicationId}>
-                    <td>{row.candidateName}</td>
+                  // La fila entera lleva al historial: una señal sin poder mirar el historial es
+                  // una alarma sin nada que hacer con ella.
+                  <tr key={row.applicationId} className={styles.rowLink}>
+                    <td>
+                      <Link href={`/snapshot/${row.applicationId}`} className={styles.cellLink}>
+                        {row.candidateName}
+                      </Link>
+                    </td>
                     <td>{row.positionName}</td>
                     <td>{row.clientName}</td>
                     <td>{row.statusName}</td>
                     <td>
                       {row.flagCodes.map((code) => flagLabels[code] ?? code).join(' · ')}
+                    </td>
+                    <td className={styles.rowArrow} aria-hidden>
+                      <ArrowRight size={15} />
                     </td>
                   </tr>
                 ))}
@@ -114,19 +127,37 @@ export default function DashboardPage() {
   );
 }
 
+/**
+ * Un indicador lleva a alguna parte sólo si existe la pantalla que lo explica. Los que no —el
+ * promedio de competencias, el pipeline— se quedan quietos: un número que parece un botón y no
+ * hace nada enseña a desconfiar de los que sí.
+ */
 function Card({
   label,
   value,
   loading,
+  hint,
+  href,
 }: {
   label: string;
   value: number | undefined;
   loading: boolean;
+  hint?: string;
+  href?: string;
 }) {
-  return (
-    <div className={styles.card}>
+  const contenido = (
+    <>
       <span className={styles.cardValue}>{loading ? '—' : (value ?? '—')}</span>
       <span className={styles.cardLabel}>{label}</span>
-    </div>
+      {hint && <span className={styles.cardHint}>{hint}</span>}
+    </>
+  );
+
+  if (!href) return <div className={styles.card}>{contenido}</div>;
+
+  return (
+    <Link href={href} className={`${styles.card} ${styles.cardLink}`}>
+      {contenido}
+    </Link>
   );
 }

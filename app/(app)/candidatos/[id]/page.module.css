@@ -1,0 +1,85 @@
+.columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: var(--space-2xl);
+  align-items: start;
+}
+
+@media (max-width: 60rem) {
+  .columnas {
+    grid-template-columns: 1fr;
+    gap: var(--space-xl);
+  }
+}
+
+.titulo {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: var(--space-sm);
+}
+
+.puesto {
+  display: block;
+  font-weight: 550;
+}
+
+.cliente {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.acciones {
+  display: flex;
+  gap: var(--space-sm);
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.accion {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.accion:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.vacio {
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+/* El contacto es una edición delicada, así que va aparte y con aire, no mezclado en la tabla */
+.contacto {
+  padding: var(--space-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  align-items: flex-start;
+}
+
+.formulario > label {
+  width: 100%;
+}
+
+.ok {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}

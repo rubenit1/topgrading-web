@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { candidateKeys, searchCandidates } from '@/lib/api/candidate';
@@ -78,7 +79,9 @@ export default function CandidatesPage() {
             {candidates.data.map((candidate) => (
               <tr key={candidate.id}>
                 <td>
-                  <span className={styles.name}>{candidate.fullName}</span>
+                  <Link href={`/candidatos/${candidate.id}`} className={styles.name}>
+                    {candidate.fullName}
+                  </Link>
                   {!candidate.active && <span className={styles.inactive}>inactivo</span>}
                 </td>
                 <td data-numeric className={styles.muted}>
