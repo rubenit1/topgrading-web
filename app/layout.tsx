@@ -12,9 +12,14 @@ import './globals.css';
  */
 import { Providers } from '@/components/providers/Providers';
 
+/**
+ * El nombre del método no aparece en ningún texto que vea un tercero, por decisión legal. Ojo con
+ * el título: `page.pdf()` lo copia a los metadatos del documento, así que también viaja dentro de
+ * la lámina que se le manda por correo al cliente, aunque no se lea en la hoja.
+ */
 export const metadata: Metadata = {
-  title: 'Topgrading — Assertive Selection',
-  description: 'Plataforma de selección por metodología Topgrading',
+  title: 'Assertive Selection · Portal de Selección de Talento',
+  description: 'Plataforma de selección de talento de Assertive Selection',
   // Candidates fill the form on their phone; nothing here should be indexed either way.
   robots: { index: false, follow: false },
 };
