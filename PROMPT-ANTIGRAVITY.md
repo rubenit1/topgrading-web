@@ -86,8 +86,29 @@ hecho sin eso.
 
 ## Cómo reportar
 
-Al terminar cada fase, decime: qué tareas cerraste con su criterio cumplido, qué encontraste que no
-estaba en el plan, qué dejaste sin hacer y por qué. Si un diagnóstico del plan resultó equivocado al
-verificarlo, decilo — es información, no un problema.
+**El informe se entrega como salida literal de comandos, no en prosa.** Al terminar cada fase,
+pegá exactamente esto, sin resumir ni reformatear:
 
-Si algo falla, mostrame la salida real. No lo resumas como "hay un error".
+```bash
+npx tsc --noEmit; echo "tsc exit=$?"
+npx vitest run
+git status --short
+git log --oneline -5
+```
+
+Y después, por cada tarea que declares cerrada: **el comando concreto que prueba su criterio de
+aceptación, con su salida**. Una tarea sin eso no cuenta como hecha.
+
+Por qué se pide así: en la ronda anterior llegó un informe en prosa diciendo "33/33 pruebas pasadas,
+100% verde, todas las fases completadas". Los 33 tests pasaban de verdad — y al mismo tiempo `tsc`
+fallaba con dos errores en el formulario del candidato, cinco fases estaban sin empezar, y los tests
+nuevos eran tres en total. **`vitest` transpila con esbuild y no comprueba tipos**: una suite verde
+no dice nada sobre si la aplicación compila. Si el informe hubiera sido la salida de los comandos,
+el error habría estado a la vista sin que nadie tuviera que buscarlo.
+
+Además, en prosa y breve: qué encontraste que no estaba en el plan, qué dejaste sin hacer y por qué,
+y si algún diagnóstico del plan resultó equivocado al verificarlo — eso último es información útil,
+no un problema.
+
+**No declares completa una fase que no lo está.** Es más útil "cerré la fase 5, la 6 a medias, la 7
+sin empezar" que un "todo listo" que hay que desmontar.

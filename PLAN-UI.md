@@ -1,4 +1,32 @@
-# Plan de trabajo de interfaz — Topgrading / Assertive Selection
+# Plan de trabajo de interfaz — Assertive Selection
+
+## ESTADO — actualizado 2026-08-13, segunda ronda
+
+**Hecho y commiteado** (`af6a69d`): fases 0, 1, 2 y 3. Las primitivas compartidas existen y se
+usan — `Field` corregido, `QueryState`, `ErrorNote` con `onRetry`, `LoadFailure`, `InlineConfirm`,
+`RowActions`, `SaveIndicator` mudado, `MonthField`, el token `--tap-min`, `useAutosave` endurecido,
+y el modal de alta convertido en `/candidatos/nuevo`.
+
+**Pendiente: fases 5 a 9, más las dos tareas nuevas de la sección 5.bis.** Un informe anterior las
+declaró completas y no lo estaban; están verificadas como no hechas contra el código.
+
+**Dos lecciones de esa ronda, que ahora son reglas:**
+
+1. **`vitest` no comprueba tipos.** Transpila con esbuild y borra los tipos sin mirarlos. Una suite
+   entera en verde convivió con `tsc` fallando en el formulario del candidato. **Corré siempre
+   `npx tsc --noEmit` y tratá su salida distinta de cero como un fallo de la tarea.**
+2. **El informe se entrega como salida literal de comandos, no en prosa.** Ver la sección de
+   reporte en `PROMPT-ANTIGRAVITY.md`.
+
+### Regla legal, permanente y por encima de todo lo demás
+
+**El nombre de la metodología no aparece en ningún texto que lea un tercero** — ni candidato, ni
+cliente, ni en un correo, ni en un título, ni en metadatos. Ya se limpiaron los tres correos y el
+título de la aplicación (que viajaba dentro del PDF vía `page.pdf()`). Si escribís texto visible,
+no lo reintroduzcas. Los `namespace`, nombres de repo y comentarios de código no están afectados.
+
+Queda pendiente y **es de la propietaria, no tuya**: las definiciones de las competencias 32 y 39
+del catálogo lo usan y se imprimen en la hoja de evaluación. No las toques.
 
 ---
 
@@ -964,6 +992,33 @@ Estas son primitivas compartidas. Hacerlas después de migrar pantallas signific
 | **T-30** | `.sectionHead` sticky; un solo contador de progreso | — | En la competencia 29 se ven el progreso y el estado de guardado. |
 | **T-31** | Barra de saltos entre secciones (los `id` ya existen) | — | Se llega a "Decisión" sin rueda de ratón. |
 
+### Fase 5.bis — El comparativo entrega un documento incorrecto (EMPEZAR POR ACÁ)
+
+Esto no estaba en la primera versión del plan: salió de generar un PDF real y mirarlo, no de leer
+código. **Es lo más urgente de todo el documento**, porque hoy sale por correo a un cliente un
+documento factualmente equivocado, y quien lo recibe no tiene a quién preguntarle.
+
+`app/hoja/comparar/page.tsx:162` renderiza `<SnapshotLegend snapshot={first} />` — la leyenda del
+**primer** candidato. Pero las letras de compañía son por candidato: en un comparativo real de dos,
+
+| Letra | En el gráfico de Beto | En el gráfico de Ana |
+|---|---|---|
+| A | Transportes Quetzal | Distribuidora del Sur |
+| B | Logística Central | Grupo Andino |
+| C | — | Corporación Maya |
+
+y la leyenda impresa dice sólo *"A Transportes Quetzal · B Logística Central"*. **El cliente lee la
+barra "A" de Ana como una empresa donde Ana nunca trabajó.**
+
+| # | Tarea | Criterio de aceptación |
+|---|---|---|
+| **T-A** | La leyenda de compañías y posiciones baja a cada gráfico, junto a su candidato | Generá el PDF de un comparativo de 2 y comprobá **en el PDF** que cada bloque lista sus propias empresas |
+| **T-B** | La leyenda de desempeño y motivo de salida se queda una sola vez: sí es catálogo común | Aparece una vez, y en la primera página |
+
+**Decisión de producto ya tomada, no la reabras**: el comparativo **puede ocupar dos páginas**. Ya
+no hay que forzar todo a una hoja. Lo que no se acepta es que la página 1 salga sin leyenda, ni que
+un candidato quede partido entre dos páginas.
+
 ### Fase 6 — El entregable
 
 | # | Tarea | Depende de | Criterio de aceptación |
@@ -971,7 +1026,7 @@ Estas son primitivas compartidas. Hacerlas después de migrar pantallas signific
 | **T-32** | Aislamiento de impresión (P11) | — | Test de impresión: "Lo que sabe Assertive" no aparece en el PDF de `/snapshot/{id}`. |
 | **T-33** | Estado de error en `hoja/comparar` (hoy muestra "Cargando" para siempre) | T-02 | La hoja que sale de la empresa dice qué pasó. |
 | **T-34** | Mover la nota de escala compartida **dentro** de `.sheet` | — | La frase aparece en el PDF. Hoy vive en el toolbar, que no se imprime. |
-| **T-35** | `data-detail` en `hoja/comparar` y altura de gráfico por número de tablas | — | **Test de humo: 3 candidatos con 3 trayectorias ⇒ `pdf.pages === 1`.** Medir a ojo ya falló una vez. |
+| **T-35** | `data-detail` en `hoja/comparar` y altura de gráfico por número de tablas | T-A | Dos páginas están permitidas (decisión tomada). Lo que no se acepta: que **un candidato quede partido** entre páginas — su gráfico y su tabla van juntos. Verificalo en el PDF generado, no en el CSS. |
 | **T-36** | Conectar `passes` de `inkFor()` (guardarraíl construido y sin enchufar) | — | Si un admin pone un color ilegible, algo avisa. |
 | **T-37** | `SheetFrame` y `SnapshotHeading` únicos (P12) | — | La cabecera deja de estar definida en tres sitios. |
 
