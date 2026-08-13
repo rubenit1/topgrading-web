@@ -101,10 +101,7 @@ export default function DashboardPage() {
                     <td>{row.clientName}</td>
                     <td>{row.statusName}</td>
                     <td>
-                      {row.flagCodes
-                        .split(', ')
-                        .map((code) => flagLabels[code] ?? code)
-                        .join(' · ')}
+                      {row.flagCodes.map((code) => flagLabels[code] ?? code).join(' · ')}
                     </td>
                   </tr>
                 ))}

@@ -25,7 +25,8 @@ export type FlaggedApplication = {
   statusName: string;
   submittedAt: string | null;
   flagCount: number;
-  flagCodes: string;
+  /** Arreglo, no cadena: la API dejó de mandar 'A, B' cuando se corrigió el catálogo. */
+  flagCodes: string[];
   totalCount: number;
 };
 
