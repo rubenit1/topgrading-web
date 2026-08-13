@@ -97,7 +97,17 @@
   }
 
   .table td {
-    padding: 0.12cm var(--space-sm);
+    padding: 0.09cm var(--space-sm);
+  }
+
+  .table th {
+    padding-bottom: 0.06cm;
+  }
+
+  /* El puesto se queda debajo de la empresa: en línea, cuando la celda es angosta, el separador
+     cae al inicio del renglón siguiente y parece una viñeta. */
+  .position {
+    line-height: 1.35;
   }
 
   .title {

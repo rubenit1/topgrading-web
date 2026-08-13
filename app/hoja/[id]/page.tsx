@@ -113,6 +113,7 @@ export default function SheetPage({ params }: { params: Promise<{ id: string }> 
         className="sheet"
         // Lo lee el impresor del servidor: sin esta señal se imprime antes de que lleguen las
         // escalas y las leyendas salen vacías.
+        data-detail={withDetail ? 'true' : 'false'}
         data-sheet-ready={legendReady ? 'true' : 'false'}
         data-sheet-name={data.header.candidateName}
       >

@@ -179,15 +179,18 @@
      proporción por el viewBox, así que encoge sin deformarse ni perder nitidez— y el resto del
      aire se recorta. Con dos páginas la primera quedaba medio vacía y el detalle viajaba solo. */
   .sheetBody {
-    gap: 0.45cm;
+    gap: 0.32cm;
   }
 
   /* Sólo el gráfico se dimensiona por altura. El eje de años compartido es un SVG de 26
      unidades: con esta misma regla se inflaba a 8.6cm de aire con una línea en medio, empujaba
      los gráficos a la página siguiente y quedaba separado de lo que rotula — que es justo lo
      que hace legible el comparativo apilado. */
-  [data-chart='snapshot'] {
-    height: 8.6cm;
+  /* Anidado bajo .sheet a propósito: el módulo del gráfico declara `width: 100%` con la misma
+     especificidad, y ganaba por orden de carga. Durante un rato estuve ajustando esta altura sin
+     que tuviera ningún efecto — el gráfico medía 1280px de ancho y 13.8cm de alto. */
+  .sheet [data-chart='snapshot'] {
+    height: 9.6cm;
     width: auto;
     max-width: 100%;
     margin: 0 auto;
@@ -196,9 +199,23 @@
     min-width: 0;
   }
 
-  [data-chart='years'] {
+  .sheet [data-chart='years'] {
     height: auto;
     width: 100%;
+  }
+
+  /* Con la trayectoria escrita hay que repartir: el gráfico cede alto para que quepan las dos
+     cosas y las leyendas en la misma hoja. */
+  /* Con la trayectoria escrita hay que repartir el alto, y el reparto tiene un costo visible: el
+     ancho del gráfico sale de su proporción, así que cederle alto lo angosta. Este es el máximo
+     que deja entrar todo en la hoja — medido, no estimado. */
+  .sheet[data-detail='true'] [data-chart='snapshot'] {
+    height: 5.7cm;
+  }
+
+  /* El encabezado no necesita el aire que tiene en pantalla. */
+  .sheet header {
+    padding-bottom: 0.2cm;
   }
 
   /* ── Comparativo ────────────────────────────────────────────────────────────
@@ -217,13 +234,13 @@
     --chart-height: 6.4cm;
   }
 
-  .sheetComparison [data-chart='snapshot'] {
+  .sheet.sheetComparison [data-chart='snapshot'] {
     height: var(--chart-height);
     width: auto;
     margin: 0 auto;
   }
 
-  .sheetComparison [data-chart='years'] {
+  .sheet.sheetComparison [data-chart='years'] {
     /* 26 / 402: la proporción entre el alto del eje y el del gráfico en unidades del viewBox. */
     height: calc(var(--chart-height) * 26 / 402);
     width: auto;
