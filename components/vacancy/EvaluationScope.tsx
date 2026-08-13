@@ -395,21 +395,22 @@ function EditableList({
 
 /**
  * Up to three, replaced as a set, and frozen for good once a candidate has answered them. The read
- * endpoint carries no "frozen" flag, so that state cannot be shown in advance: the form stays
- * editable and the server's refusal is what reveals it. Since the count is capped here, a 42201
- * from this form means exactly that.
+ * endpoint returns `frozen: true` when answers exist in application_culture_answer, so the form is
+ * locked upfront and the edit button is disabled/hidden from the start.
  */
 function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolean }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [drafts, setDrafts] = useState<string[] | null>(null);
-  const [frozen, setFrozen] = useState(false);
+  const [localFrozen, setLocalFrozen] = useState(false);
   const [saved, setSaved] = useState(false);
 
   const questions = useQuery({
     queryKey: vacancyKeys.cultureQuestions(vacancyId),
     queryFn: () => getCultureQuestions(vacancyId),
   });
+
+  const isFrozen = localFrozen || (questions.data ?? []).some((q) => q.frozen);
 
   const baseline = useMemo(
     () => (questions.data ?? []).map((question) => question.questionText),
@@ -436,7 +437,7 @@ function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolea
       // Dejar el formulario abierto bajo el aviso de "ya no se pueden cambiar" invita a apretar
       // Guardar otra vez para recibir la misma negativa. Se cierra y se dice por qué.
       if (error instanceof ApiError && error.is(ErrorCode.businessRule)) {
-        setFrozen(true);
+        setLocalFrozen(true);
         setEditing(false);
         setDrafts(null);
       }
@@ -488,7 +489,7 @@ function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolea
               ? '1 pregunta de cultura'
               : `${baseline.length} preguntas de cultura`}
         </p>
-        {open && !editing && !frozen && questions.isSuccess && (
+        {open && !editing && !isFrozen && questions.isSuccess && (
           <Button
             onClick={() => {
               setSaved(false);
@@ -506,7 +507,7 @@ function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolea
         </p>
       )}
 
-      {frozen && (
+      {isFrozen && (
         <p className={styles.blocker}>
           Estas preguntas ya no se pueden cambiar: un candidato las respondió y sus respuestas
           apuntan a ellas.
@@ -548,7 +549,7 @@ function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolea
         </div>
       )}
 
-      {save.isError && !frozen && (
+      {save.isError && !isFrozen && (
         <ErrorNote>
           {save.error instanceof ApiError && save.error.is(ErrorCode.vacancyClosed)
             ? 'Esta vacante se cerró mientras editabas. Un proceso cerrado ya no cambia sus preguntas.'
