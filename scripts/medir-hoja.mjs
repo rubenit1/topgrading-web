@@ -14,6 +14,8 @@
  *   node scripts/medir-hoja.mjs "$(token de una reclutadora)" [id]
  */
 
+import { chromium } from 'playwright-core';
+
 const token = process.argv[2];
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 971, height: 900 } });
