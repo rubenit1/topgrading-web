@@ -24,7 +24,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         {children}
         <footer className={styles.footer}>
           <p className={styles.helpLine}>
-            {/* TODO(contact): falta el dato real de contacto de la propietaria de Assertive (correo o teléfono). Configurar SUPPORT_EMAIL cuando exista. */}
+            {/* No hay buzón de soporte y es una decisión, no un pendiente (2026-08-13): Assertive
+                es una sola empresa y el contacto es la persona que creó la cuenta, así que el texto
+                de respaldo es exacto. `SUPPORT_EMAIL` queda disponible por si algún día existe uno;
+                si se define, esta línea lo usa sola. */}
             {process.env.SUPPORT_EMAIL ? (
               <>
                 ¿No puede ingresar? Escriba a{' '}
