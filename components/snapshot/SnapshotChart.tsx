@@ -55,6 +55,7 @@ export function SnapshotChart({ snapshot, showYears = true, rowLabel }: Props) {
       <svg
         viewBox={`0 0 ${CHART.width} ${height}`}
         className={styles.svg}
+        data-chart="snapshot"
         role="img"
         aria-label={chartSummary(snapshot, rowLabel)}
         onMouseLeave={() => setHovered(null)}
@@ -367,6 +368,7 @@ export function YearAxisStrip({ timeline }: { timeline: SnapshotSheet['timeline'
     <svg
       viewBox={`0 0 ${CHART.width} 26`}
       className={styles.svg}
+      data-chart="years"
       role="img"
       aria-label={`Línea de tiempo de ${timeline.years[0]} a ${timeline.years[timeline.years.length - 1]}`}
     >

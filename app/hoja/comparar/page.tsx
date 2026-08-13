@@ -4,8 +4,9 @@ import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import Image from 'next/image';
-import { Printer } from 'lucide-react';
-import { getComparison, snapshotKeys, toSheet } from '@/lib/api/snapshot';
+import { Download, Printer } from 'lucide-react';
+import { downloadComparisonPdf, getComparison, snapshotKeys, toSheet } from '@/lib/api/snapshot';
+import { readAccessToken } from '@/lib/api/client';
 import { formatDate } from '@/lib/snapshot/geometry';
 import { SnapshotChart, YearAxisStrip } from '@/components/snapshot/SnapshotChart';
 import { SnapshotLegend, useLegendReady } from '@/components/snapshot/SnapshotLegend';
@@ -27,7 +28,15 @@ function ComparisonSheet() {
    * reclutadora decide a quién desarrollar y a quién dejar solo en el gráfico, según lo que esté
    * contando en ese envío.
    */
-  const [detailed, setDetailed] = useState<number[]>([]);
+  const [detailed, setDetailed] = useState<number[]>(() => {
+    // El impresor del servidor pasa aquí a quién desarrollar; sin esto la lámina exportada
+    // ignoraría la elección que hizo la reclutadora en pantalla.
+    const raw = params.get('detalle') ?? '';
+    return raw
+      .split(',')
+      .map((value) => Number(value.trim()))
+      .filter((value) => Number.isInteger(value) && value > 0);
+  });
   const legendReady = useLegendReady();
   const ids = (params.get('ids') ?? '')
     .split(',')
@@ -41,9 +50,17 @@ function ComparisonSheet() {
     retry: false,
   });
 
-  if (comparison.isPending || comparison.isError) {
+  if (comparison.isPending) {
     return (
       <div className="sheet">
+        <ChartSkeleton />
+      </div>
+    );
+  }
+
+  if (comparison.isError) {
+    return (
+      <div className="sheet" data-sheet-ready="error">
         <ChartSkeleton />
       </div>
     );
@@ -84,18 +101,36 @@ function ComparisonSheet() {
             })}
           </fieldset>
         </div>
-        <button
-          type="button"
-          className="sheetPrint"
-          disabled={!legendReady}
-          onClick={() => window.print()}
-        >
-          <Printer size={16} aria-hidden />
-          {legendReady ? 'Imprimir o guardar como PDF' : 'Preparando la hoja…'}
-        </button>
+        <div className="sheetToolbarActions">
+          <button
+            type="button"
+            className="sheetSecondary"
+            disabled={!legendReady}
+            onClick={() => window.print()}
+          >
+            <Printer size={16} aria-hidden />
+            Imprimir
+          </button>
+          <button
+            type="button"
+            className="sheetPrint"
+            disabled={!legendReady}
+            onClick={() => {
+              const token = readAccessToken();
+              if (token) void downloadComparisonPdf(ids, detailed, token);
+            }}
+          >
+            <Download size={16} aria-hidden />
+            {legendReady ? 'Descargar PDF' : 'Preparando la hoja…'}
+          </button>
+        </div>
       </div>
 
-      <article className="sheet">
+      <article
+        className="sheet sheetComparison"
+        data-sheet-ready={legendReady ? 'true' : 'false'}
+        data-sheet-name={first.header.positionName}
+      >
         <div className="sheetBody">
           <header className={styles.heading}>
             <p className={styles.kicker}>Comparativo de candidatos</p>

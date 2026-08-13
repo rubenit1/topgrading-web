@@ -182,11 +182,54 @@
     gap: 0.45cm;
   }
 
-  .sheetBody svg {
+  /* Sólo el gráfico se dimensiona por altura. El eje de años compartido es un SVG de 26
+     unidades: con esta misma regla se inflaba a 8.6cm de aire con una línea en medio, empujaba
+     los gráficos a la página siguiente y quedaba separado de lo que rotula — que es justo lo
+     que hace legible el comparativo apilado. */
+  [data-chart='snapshot'] {
     height: 8.6cm;
     width: auto;
     max-width: 100%;
     margin: 0 auto;
+    /* El ancho mínimo existe para que el gráfico no se vuelva un adorno en un teléfono. Al
+       imprimir estorba: pelea con el alto en centímetros y descoloca el gráfico respecto del eje. */
+    min-width: 0;
+  }
+
+  [data-chart='years'] {
+    height: auto;
+    width: 100%;
+  }
+
+  /* ── Comparativo ────────────────────────────────────────────────────────────
+     El eje y los gráficos DEBEN medir lo mismo de ancho: leer hacia abajo por una columna
+     significa "el mismo año", y es lo único que hace funcionar la lámina apilada. Al dar altura
+     con `width: auto`, cada SVG deriva su ancho de su propia proporción — y como el eje es de 26
+     unidades de alto y el gráfico de 402, con la misma altura quedaban de anchos distintos y los
+     años dejaban de coincidir con los bloques.
+
+     Por eso las dos alturas salen de la misma base, en la proporción de sus viewBox: así el ancho
+     resultante es idéntico y las columnas se alinean. */
+  .sheetComparison {
+    /* Lo más alto que permite meter dos candidatos y sus leyendas en la hoja. Más alto es más
+       ancho —el ancho sale de la proporción del viewBox— y más ancho es texto más legible, así
+       que este número es el máximo, no una preferencia estética. */
+    --chart-height: 6.4cm;
+  }
+
+  .sheetComparison [data-chart='snapshot'] {
+    height: var(--chart-height);
+    width: auto;
+    margin: 0 auto;
+  }
+
+  .sheetComparison [data-chart='years'] {
+    /* 26 / 402: la proporción entre el alto del eje y el del gráfico en unidades del viewBox. */
+    height: calc(var(--chart-height) * 26 / 402);
+    width: auto;
+    margin: 0 auto;
+    /* Pegado a la primera fila, nunca solo al final de una página. */
+    break-after: avoid;
   }
 
   .sheetFoot {

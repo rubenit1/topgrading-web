@@ -141,3 +141,30 @@ export async function downloadSheetPdf(
   link.click();
   URL.revokeObjectURL(url);
 }
+
+/** La lámina comparativa como PDF. `detailed` son los candidatos que van con su trayectoria. */
+export async function downloadComparisonPdf(
+  ids: number[],
+  detailed: number[],
+  accessToken: string,
+): Promise<void> {
+  const query = new URLSearchParams({ ids: ids.join(','), detalle: detailed.join(',') });
+  const response = await fetch(`/descargar/comparar?${query}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    credentials: 'same-origin',
+  });
+
+  if (!response.ok) throw new Error('No se pudo generar el PDF');
+
+  const blob = await response.blob();
+  const name =
+    response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ??
+    'Comparativo.pdf';
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
