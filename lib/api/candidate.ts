@@ -57,3 +57,15 @@ export const updateCandidateContact = (id: number, body: { fullName: string; ema
 
 export const changeApplicationStatus = (applicationId: number, statusCode: string) =>
   api.put<{ message: string }>(`/application/${applicationId}/status`, { statusCode });
+
+export type CreateCandidateResult = {
+  candidateId: number;
+  credentialsSent: boolean;
+  message: string;
+};
+
+export const createCandidate = (body: {
+  nationalId: string;
+  fullName: string;
+  email: string;
+}) => api.post<CreateCandidateResult>('/candidate/create', body);

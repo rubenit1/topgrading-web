@@ -1,13 +1,13 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { BarChart3, Mail, UserPlus } from 'lucide-react';
 import { getVacancy, setVacancyOpen, vacancyKeys } from '@/lib/api/vacancy';
 import { applicationKeys, listApplicationsByVacancy, PAGE_SIZE } from '@/lib/api/application';
-import { candidateKeys, enrolCandidate, resendCredentials } from '@/lib/api/candidate';
+import { candidateKeys, enrolCandidate, resendCredentials, searchCandidates } from '@/lib/api/candidate';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
 import { validateNationalId } from '@/lib/validation/nationalId';
@@ -476,13 +476,29 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
   const queryClient = useQueryClient();
   const [failure, setFailure] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showDropdown, setShowDropdown] = useState(false);
 
   const {
     register,
     handleSubmit,
+    setValue,
+    clearErrors,
     reset,
     formState: { errors },
   } = useForm<EnrolValues>();
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchQuery(searchTerm), 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  const existingCandidates = useQuery({
+    queryKey: candidateKeys.search(searchQuery),
+    queryFn: () => searchCandidates(searchQuery),
+    enabled: searchQuery.trim().length >= 2,
+  });
 
   const enrol = useMutation({
     mutationFn: enrolCandidate,
@@ -495,6 +511,8 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
           : 'Listo. Ya tenía cuenta en la plataforma, así que entra con la contraseña que ya usa.',
       );
       reset();
+      setSearchTerm('');
+      setShowDropdown(false);
     },
     onError: (error) => {
       if (error instanceof ApiError && error.is(ErrorCode.duplicate)) {
@@ -515,6 +533,15 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
     },
   });
 
+  const handleSelectCandidate = (candidate: { nationalId: string; fullName: string; email: string }) => {
+    setValue('nationalId', candidate.nationalId);
+    setValue('fullName', candidate.fullName);
+    setValue('email', candidate.email);
+    clearErrors(['nationalId', 'fullName', 'email']);
+    setShowDropdown(false);
+    setSearchTerm('');
+  };
+
   return (
     <form
       className={styles.form}
@@ -524,6 +551,38 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
         return enrol.mutateAsync({ ...values, vacancyId });
       })}
     >
+      <div className={styles.searchBox}>
+        <Field label="Buscar en banco de talentos (opcional)" hint="Escribí nombre o DPI para autocompletar a un candidato ya registrado.">
+          <TextInput
+            type="search"
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setShowDropdown(true);
+            }}
+            placeholder="Buscar por nombre, DPI o correo para autocompletar..."
+            autoComplete="off"
+          />
+        </Field>
+
+        {showDropdown && existingCandidates.data && existingCandidates.data.length > 0 && (
+          <div className={styles.dropdown} role="listbox">
+            {existingCandidates.data.map((c) => (
+              <div
+                key={c.id}
+                className={styles.dropdownItem}
+                role="option"
+                aria-selected={false}
+                onClick={() => handleSelectCandidate(c)}
+              >
+                <span className={styles.dropdownName}>{c.fullName}</span>
+                <span className={styles.dropdownMeta}>DPI: {c.nationalId} · {c.email}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className={styles.formGrid}>
         <Field
           label="DPI"

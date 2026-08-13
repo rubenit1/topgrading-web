@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { candidateKeys, searchCandidates } from '@/lib/api/candidate';
-import { EmptyState, ErrorNote, PageHeader, TableShell, TableSkeleton, TextInput } from '@/components/ui/Ui';
+import { Button, EmptyState, ErrorNote, PageHeader, TableShell, TableSkeleton, TextInput } from '@/components/ui/Ui';
+import { CreateCandidateModal } from './CreateCandidateModal';
 import styles from './page.module.css';
 
 /**
@@ -18,6 +19,7 @@ import styles from './page.module.css';
 export default function CandidatesPage() {
   const [term, setTerm] = useState('');
   const [query, setQuery] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
 
   // Debounced: the DPI is 13 digits, and one request per keystroke would be thirteen searches
   // for one lookup.
@@ -36,7 +38,15 @@ export default function CandidatesPage() {
       <PageHeader
         title="Candidatos"
         subtitle="Una persona vive una sola vez en la base, aunque participe en varios procesos. Cada proceso arranca de cero: su historial se llena de nuevo."
+        actions={
+          <Button variant="primary" onClick={() => setCreateOpen(true)}>
+            <Plus size={16} aria-hidden />
+            Nuevo candidato
+          </Button>
+        }
       />
+
+      {createOpen && <CreateCandidateModal onDone={() => setCreateOpen(false)} />}
 
       <div className={styles.searchRow}>
         <Search size={18} aria-hidden className={styles.searchIcon} />
