@@ -42,12 +42,22 @@ async function proxy(request: NextRequest, ruta: string[]): Promise<Response> {
     if (!NO_REENVIAR.has(nombre.toLowerCase())) cabeceras.set(nombre, valor);
   });
 
+  // Sólo se reenvía cuerpo si de verdad hay uno. Un POST sin cuerpo —como `/auth/refresh`, que
+  // lleva su credencial en la cookie— reenviado con un cuerpo vacío hacía que la petición se
+  // quedara colgada 39 segundos y terminara en 500: la aplicación se veía "cargando" para
+  // siempre porque la sesión nunca resolvía. Directo contra la API eran 0.4 s.
+  const crudo =
+    request.method === 'GET' || request.method === 'HEAD' ? null : await request.arrayBuffer();
+
   const respuesta = await fetch(destino, {
     method: request.method,
     headers: cabeceras,
-    body: request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.blob(),
+    body: crudo && crudo.byteLength > 0 ? crudo : undefined,
     redirect: 'manual',
     cache: 'no-store',
+    // Un límite explícito: si la API no contesta, es mejor un error rápido que una pantalla
+    // cargando sin fin.
+    signal: AbortSignal.timeout(30_000),
   });
 
   const salida = new Headers(respuesta.headers);
