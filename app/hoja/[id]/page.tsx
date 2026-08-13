@@ -3,8 +3,9 @@
 import { use, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Image from 'next/image';
-import { Printer } from 'lucide-react';
-import { getSnapshot, snapshotKeys, toSheet } from '@/lib/api/snapshot';
+import { Download, Printer } from 'lucide-react';
+import { downloadSheetPdf, getSnapshot, snapshotKeys, toSheet } from '@/lib/api/snapshot';
+import { readAccessToken } from '@/lib/api/client';
 import { formatDate, isEmpty } from '@/lib/snapshot/geometry';
 import { SnapshotChart } from '@/components/snapshot/SnapshotChart';
 import { SnapshotHeading } from '@/components/snapshot/SnapshotHeading';
@@ -23,7 +24,12 @@ export default function SheetPage({ params }: { params: Promise<{ id: string }> 
    * La trayectoria escrita hace legible la hoja para quien no conoce el método, pero suma una
    * página. Se puede quitar cuando lo que hace falta es el gráfico solo.
    */
-  const [withDetail, setWithDetail] = useState(true);
+  const [downloading, setDownloading] = useState(false);
+  const [withDetail, setWithDetail] = useState(
+    () =>
+      typeof window === 'undefined' ||
+      (window as unknown as Record<string, unknown>).__EXPORT_WITH_DETAIL__ !== false,
+  );
   const legendReady = useLegendReady();
 
   const snapshot = useQuery({
@@ -42,7 +48,9 @@ export default function SheetPage({ params }: { params: Promise<{ id: string }> 
 
   if (snapshot.isError) {
     return (
-      <div className="sheet">
+      // El impresor del servidor mira este atributo: sin él espera los 20 segundos completos
+      // para descubrir algo que la página ya sabe.
+      <div className="sheet" data-sheet-ready="error">
         <SnapshotUnavailable error={snapshot.error} applicationId={applicationId} lookUpCandidate={false} />
       </div>
     );
@@ -72,17 +80,42 @@ export default function SheetPage({ params }: { params: Promise<{ id: string }> 
           </label>
           <button
             type="button"
-            className="sheetPrint"
+            className="sheetSecondary"
             disabled={!legendReady}
             onClick={() => window.print()}
           >
             <Printer size={16} aria-hidden />
-            {legendReady ? 'Imprimir o guardar como PDF' : 'Preparando la hoja…'}
+            Imprimir
+          </button>
+          <button
+            type="button"
+            className="sheetPrint"
+            disabled={!legendReady || downloading}
+            onClick={async () => {
+              const token = readAccessToken();
+              if (!token) return;
+
+              setDownloading(true);
+              try {
+                await downloadSheetPdf(applicationId, { withDetail }, token);
+              } finally {
+                setDownloading(false);
+              }
+            }}
+          >
+            <Download size={16} aria-hidden />
+            {!legendReady ? 'Preparando la hoja…' : downloading ? 'Generando…' : 'Descargar PDF'}
           </button>
         </div>
       </div>
 
-      <article className="sheet">
+      <article
+        className="sheet"
+        // Lo lee el impresor del servidor: sin esta señal se imprime antes de que lleguen las
+        // escalas y las leyendas salen vacías.
+        data-sheet-ready={legendReady ? 'true' : 'false'}
+        data-sheet-name={data.header.candidateName}
+      >
         <div className="sheetBody">
           <SnapshotHeading header={data.header} generatedOn={data.generatedOn} />
 

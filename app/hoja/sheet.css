@@ -89,6 +89,30 @@
   flex-wrap: wrap;
 }
 
+.sheetSecondary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 550;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.sheetSecondary:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.sheetSecondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .sheetToggleHint {
   color: var(--text-faint);
 }

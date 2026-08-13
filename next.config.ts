@@ -64,6 +64,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Contenedor: la imagen sólo copia el servidor y sus dependencias reales, no node_modules
+  // entero. Azure exige contenedor de todos modos por Chromium (ver ARQUITECTURA §12).
+  output: 'standalone',
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${apiOrigin}/api/:path*` }];
   },

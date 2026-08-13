@@ -110,3 +110,34 @@ export function toSheet(snapshot: Snapshot): SnapshotSheet {
     header: { applicationId, candidateName, clientName, positionName },
   };
 }
+
+/**
+ * Pide el PDF impreso en el servidor y lo entrega como descarga.
+ *
+ * Va por `fetch` y no por un enlace directo porque el token de acceso viaja en la cabecera: un
+ * `<a href>` lo obligaría a ir en la URL, que es justo lo que la regla del proyecto prohíbe.
+ */
+export async function downloadSheetPdf(
+  applicationId: number,
+  options: { withDetail: boolean },
+  accessToken: string,
+): Promise<void> {
+  const response = await fetch(
+    `/descargar/${applicationId}?detalle=${options.withDetail ? '1' : '0'}`,
+    { headers: { Authorization: `Bearer ${accessToken}` }, credentials: 'same-origin' },
+  );
+
+  if (!response.ok) throw new Error('No se pudo generar el PDF');
+
+  const blob = await response.blob();
+  const name =
+    response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ??
+    `Snapshot ${applicationId}.pdf`;
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}

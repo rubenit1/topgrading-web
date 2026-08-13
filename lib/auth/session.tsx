@@ -89,6 +89,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
+    // Impresión en servidor: el navegador headless inyecta el token de quien pidió el PDF antes
+    // de que cargue la página. En ese modo no se refresca nada — rotar la cookie aquí dejaría a
+    // la reclutadora con un token viejo y la API leería su siguiente refresh como robo.
+    const injected = (window as unknown as Record<string, unknown>).__EXPORT_ACCESS_TOKEN__;
+
+    if (typeof injected === 'string') {
+      setAccessToken(injected);
+      setUser({ fullName: '', role: 'RECRUITER', mustChangePassword: false });
+      setLoading(false);
+      return;
+    }
+
     setRefreshHandler(async () => {
       try {
         const session = await auth.refresh();

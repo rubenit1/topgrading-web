@@ -18,6 +18,14 @@ export function hasAccessToken(): boolean {
   return accessToken !== null;
 }
 
+/**
+ * El token, para el único caso que no puede usar `api.*`: la descarga del PDF, que necesita
+ * leer la respuesta como binario y su nombre de archivo. No lo usa nada más.
+ */
+export function readAccessToken(): string | null {
+  return accessToken;
+}
+
 type RefreshResult = { accessToken: string } | null;
 
 /** Set by the session provider, which owns what a successful refresh means. */
