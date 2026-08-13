@@ -26,6 +26,19 @@ import styles from './page.module.css';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * Estados en los que ya se decidió. Lo que no está acá y tiene el formulario enviado, espera
+ * evaluación.
+ *
+ * "Esperar evaluación" es que el formulario llegó y nadie cerró la decisión: son DOS estados,
+ * `COMPLETED` e `INTERVIEWING`, y así lo cuenta `fn_dashboard_indicators`. Pedir sólo
+ * `INTERVIEWING` dejaba fuera a quien acaba de enviar y nadie ha tocado —lo primero que esta cola
+ * debería mostrar— y hacía que el resumen dijera "2 esperan evaluación" sobre una sección vacía.
+ * Dos fuentes del mismo número siempre terminan contradiciéndose; se arregla compartiendo la
+ * definición, no ajustando el texto.
+ */
+const DECIDED = ['ACCEPTED', 'REJECTED'];
+
 function formatRelativeTime(dateStr: string | null | undefined, prefix = 'hace'): string {
   if (!dateStr) return '—';
   const now = Date.now();
@@ -64,19 +77,11 @@ function DashboardContent() {
   });
 
   const awaitingEvaluation = useQuery({
-    queryKey: applicationKeys.list({
-      recruiterId,
-      submitted: true,
-      statusCode: 'INTERVIEWING',
-      pageSize: 100,
-    }),
-    queryFn: () =>
-      listApplications({
-        recruiterId,
-        submitted: true,
-        statusCode: 'INTERVIEWING',
-        pageSize: 100,
-      }),
+    queryKey: applicationKeys.list({ recruiterId, submitted: true, pageSize: 100 }),
+    queryFn: () => listApplications({ recruiterId, submitted: true, pageSize: 100 }),
+    // El endpoint acepta un estado, no una lista, así que los decididos se descartan acá. El orden
+    // que manda el servidor —lo que lleva más esperando, primero— se conserva.
+    select: (rows) => rows.filter((row) => !DECIDED.includes(row.statusCode)),
   });
 
   const unsubmitted = useQuery({
