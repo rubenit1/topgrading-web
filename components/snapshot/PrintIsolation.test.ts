@@ -55,4 +55,22 @@ describe('Print Isolation Real Browser Test (P11 pattern - T-32)', () => {
     // despliegue por 34 milisegundos; en una máquina de desarrollo pasaba por poco. Un límite
     // holgado y explícito es la diferencia entre una prueba y una moneda al aire.
   }, 60_000);
+
+  /**
+   * Ata el fixture al componente real.
+   *
+   * La prueba de arriba monta su propio HTML con `class="internal"` escrito a mano, así que
+   * demuestra que la regla CSS funciona — no que la página se la aplique a esa sección. El modo
+   * de fallo que dejaba vivo es el más probable de los dos: alguien renombra la clase en el
+   * componente, el CSS y el fixture quedan intactos, la prueba sigue verde y la sección interna
+   * vuelve a imprimirse en la hoja que recibe el cliente.
+   */
+  it('la sección interna del componente real usa la clase que el print oculta', () => {
+    const root = join(import.meta.dirname, '..', '..');
+    const page = readFileSync(join(root, 'app', '(app)', 'snapshot', '[id]', 'page.tsx'), 'utf8');
+
+    const section = page.match(/<section[^>]*aria-labelledby="interno"[^>]*>/);
+    expect(section, 'no se encontró la sección con aria-labelledby="interno"').not.toBeNull();
+    expect(section![0]).toContain('styles.internal');
+  });
 });
