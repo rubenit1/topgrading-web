@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import Image from 'next/image';
@@ -9,6 +9,7 @@ import { getComparison, snapshotKeys, toSheet } from '@/lib/api/snapshot';
 import { formatDate } from '@/lib/snapshot/geometry';
 import { SnapshotChart, YearAxisStrip } from '@/components/snapshot/SnapshotChart';
 import { SnapshotLegend } from '@/components/snapshot/SnapshotLegend';
+import { SheetChronology } from '@/components/snapshot/SheetChronology';
 import { ChartSkeleton } from '@/components/snapshot/SnapshotStates';
 import styles from './page.module.css';
 
@@ -18,6 +19,15 @@ import styles from './page.module.css';
  */
 function ComparisonSheet() {
   const params = useSearchParams();
+  /**
+   * Quién lleva su trayectoria escrita en esta lámina.
+   *
+   * Por candidato y no para todos: quien recibe la hoja no entiende los códigos, así que el
+   * detalle escrito es lo que la hace legible — pero tres tablas ya no caben en una página. La
+   * reclutadora decide a quién desarrollar y a quién dejar solo en el gráfico, según lo que esté
+   * contando en ese envío.
+   */
+  const [detailed, setDetailed] = useState<number[]>([]);
   const ids = (params.get('ids') ?? '')
     .split(',')
     .map((value) => Number(value.trim()))
@@ -46,9 +56,33 @@ function ComparisonSheet() {
   return (
     <>
       <div className="sheetToolbar">
-        <p className="sheetToolbarNote">
-          Hoja comparativa para {first.header.clientName}. Todos los gráficos comparten escala.
-        </p>
+        <div className="sheetToolbarNote">
+          <p className="sheetToolbarLead">
+            Hoja comparativa para {first.header.clientName}. Todos los gráficos comparten escala.
+          </p>
+          <fieldset className="sheetPick">
+            <legend>Incluir la trayectoria escrita de:</legend>
+            {sheets.map((sheet) => {
+              const id = sheet.header.applicationId;
+              const on = detailed.includes(id);
+
+              return (
+                <label key={id}>
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={() =>
+                      setDetailed((current) =>
+                        on ? current.filter((value) => value !== id) : [...current, id],
+                      )
+                    }
+                  />
+                  {sheet.header.candidateName}
+                </label>
+              );
+            })}
+          </fieldset>
+        </div>
         <button type="button" className="sheetPrint" onClick={() => window.print()}>
           <Printer size={16} aria-hidden />
           Imprimir o guardar como PDF
@@ -78,6 +112,9 @@ function ComparisonSheet() {
             <section key={snapshot.header.applicationId} className={styles.row}>
               <h2 className={styles.rowName}>{snapshot.header.candidateName}</h2>
               <SnapshotChart snapshot={snapshot} showYears={false} />
+              {detailed.includes(snapshot.header.applicationId) && (
+                <SheetChronology snapshot={snapshot} />
+              )}
             </section>
           ))}
 

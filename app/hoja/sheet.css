@@ -33,6 +33,32 @@
   color: var(--text-muted);
 }
 
+.sheetToolbarLead {
+  margin: 0 0 var(--space-xs);
+}
+
+.sheetPick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sheetPick legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.sheetPick label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  cursor: pointer;
+}
+
 .sheetPrint {
   display: inline-flex;
   align-items: center;
