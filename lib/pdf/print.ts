@@ -37,10 +37,10 @@ export async function printSheet(
 
   try {
     browser = await chromium.launch({
-      // El contenedor trae Chromium instalado (imagen de Playwright de Microsoft); en desarrollo
-      // se usa el Chrome del sistema.
-      executablePath: process.env.CHROMIUM_PATH || undefined,
-      channel: process.env.CHROMIUM_PATH ? undefined : 'chrome',
+      // En el contenedor usa el Chromium que trae la imagen de Playwright; en desarrollo, el
+      // Chrome del sistema. La ruta no se fija a mano: cambia con cada versión de la imagen y
+      // una ruta equivocada sólo se descubre en producción.
+      channel: process.env.NODE_ENV === 'production' ? undefined : 'chrome',
       args: ['--no-sandbox', '--disable-dev-shm-usage'],
     });
 

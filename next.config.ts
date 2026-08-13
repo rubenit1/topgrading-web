@@ -1,7 +1,12 @@
 import type { NextConfig } from 'next';
 
 /**
- * The API is reached through this app, never directly from the browser.
+ * The API is reached through this app, never directly from the browser: `app/api/[...ruta]`
+ * proxies every call at request time.
+ *
+ * El proxy NO vive aquí. Un `rewrite` se resuelve al compilar y congela la dirección de la API en
+ * la imagen; leerla en cada petición es lo que permite que la misma imagen sirva en cualquier
+ * entorno y que la dirección sea una variable de verdad.
  *
  * That is the whole reason the refresh cookie can be `SameSite=Strict`: browser and API are the
  * same site because every `/api/*` call is proxied here. Point the browser at the API's own
@@ -9,7 +14,6 @@ import type { NextConfig } from 'next';
  *
  * See ARQUITECTURA.md §1.1 — this also means the hosting must serve both behind one domain.
  */
-const apiOrigin = process.env.API_ORIGIN ?? 'http://localhost:5080';
 
 // Sin esto la aplicación arranca en producción apuntando a localhost y todas las llamadas fallan
 // en silencio. Falla cerrada, pero tarde: mejor que no arranque.
@@ -67,9 +71,6 @@ const nextConfig: NextConfig = {
   // Contenedor: la imagen sólo copia el servidor y sus dependencias reales, no node_modules
   // entero. Azure exige contenedor de todos modos por Chromium (ver ARQUITECTURA §12).
   output: 'standalone',
-  async rewrites() {
-    return [{ source: '/api/:path*', destination: `${apiOrigin}/api/:path*` }];
-  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

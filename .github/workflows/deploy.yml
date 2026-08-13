@@ -1,0 +1,70 @@
+# Despliegue del frontend a Azure App Service (nativo, Node).
+#
+# Se publica la salida `standalone` de Next: sólo el servidor y las dependencias que realmente usa,
+# en vez de node_modules entero.
+#
+# Ninguna URL viaja en el paquete: `API_ORIGIN` se lee en cada petición desde la configuración de
+# la aplicación (ver app/api/[...ruta]/route.ts).
+
+name: Desplegar frontend
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+env:
+  APP: topgrading-web-gt
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx tsc --noEmit
+
+  publicar:
+    needs: pruebas
+    runs-on: ubuntu-latest
+    environment: produccion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      # `standalone` no copia ni `static` ni `public`: hay que ponerlos al lado del servidor o la
+      # aplicación arranca sin estilos ni imágenes.
+      - name: Armar el paquete
+        run: |
+          mkdir -p paquete
+          cp -R .next/standalone/. paquete/
+          mkdir -p paquete/.next
+          cp -R .next/static paquete/.next/static
+          cp -R public paquete/public
+
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.APP }}
+          publish-profile: ${{ secrets.AZURE_PUBLISH_PROFILE }}
+          package: paquete
+
+      - name: Comprobar que quedó vivo
+        run: |
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://${APP}.azurewebsites.net/ingresar" || true)
+            if [ "$code" = "200" ]; then echo "frontend OK"; exit 0; fi
+            sleep 12
+          done
+          echo "El frontend no respondió 200 tras el despliegue"; exit 1

@@ -1,9 +1,16 @@
 import type { Metadata } from 'next';
-import { Geist } from 'next/font/google';
+import { GeistSans } from 'geist/font/sans';
 import './globals.css';
-import { Providers } from '@/components/providers/Providers';
 
-const geist = Geist({ variable: '--font-sans', subsets: ['latin'] });
+/**
+ * La tipografía va autoalojada, no por `next/font/google`.
+ *
+ * Con Google, cada compilación en frío sale a internet a descargarla: con la caché de `.next`
+ * borrada el build pasó de 4 segundos a 3.8 minutos, reintentando contra un socket TLS que se
+ * caía. En el pipeline eso significa que un despliegue depende de que Google responda, y en el
+ * contenedor, de que la máquina que construye tenga salida a internet.
+ */
+import { Providers } from '@/components/providers/Providers';
 
 export const metadata: Metadata = {
   title: 'Topgrading — Assertive Selection',
@@ -15,7 +22,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="es">
-      <body className={geist.variable}>
+      <body className={GeistSans.variable}>
         <Providers>{children}</Providers>
       </body>
     </html>
