@@ -102,7 +102,12 @@ body {
 body {
   background: var(--canvas);
   color: var(--text);
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  /* El nombre de la familia directo, no a través de la variable del paquete.
+     Pedir un `var()` que no resuelve anula la declaración ENTERA y el navegador cae a su fuente
+     inicial: Times, con ese aire de máquina de escribir. Pasó dos veces en este proyecto (antes
+     con `--bg`), y ninguna avisa: sólo se ve. Con el nombre literal, si la fuente no cargara, la
+     lista de respaldo sigue siendo válida y cae a la del sistema, no a Times. */
+  font-family: 'GeistSans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
