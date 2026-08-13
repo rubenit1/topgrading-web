@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight } from 'lucide-react';
@@ -8,85 +9,100 @@ import {
   flagLabels,
   getFlagged,
   getIndicators,
-  getPipeline,
 } from '@/lib/api/dashboard';
+import {
+  Button,
+  EmptyState,
+  ErrorNote,
+  PageHeader,
+  StatusTag,
+  TableShell,
+  TableSkeleton,
+} from '@/components/ui/Ui';
 import styles from './page.module.css';
 
 export default function DashboardPage() {
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
+
   const indicators = useQuery({ queryKey: dashboardKeys.indicators, queryFn: getIndicators });
-  const pipeline = useQuery({ queryKey: dashboardKeys.pipeline, queryFn: getPipeline });
-  const flagged = useQuery({ queryKey: dashboardKeys.flagged(1, 20), queryFn: () => getFlagged() });
+  const flagged = useQuery({
+    queryKey: dashboardKeys.flagged(page, pageSize),
+    queryFn: () => getFlagged(page, pageSize),
+  });
+
+  const totalCount = flagged.data?.[0]?.totalCount ?? 0;
 
   return (
     <>
-      <h1 className={styles.title}>Tablero</h1>
+      <PageHeader
+        title="Tablero"
+        subtitle="Atención prioritaria del día e historiales con inconsistencias detectadas."
+      />
 
-      <section aria-labelledby="indicadores">
-        <h2 id="indicadores" className={styles.sectionTitle}>
-          Situación actual
+      <section aria-labelledby="atencion" className={styles.actionSection}>
+        <h2 id="atencion" className={styles.sectionTitle}>
+          Qué requiere atención hoy
         </h2>
 
-        {indicators.isError && <p className={styles.error}>No se pudieron cargar los indicadores.</p>}
+        {indicators.isError && <ErrorNote>No se pudieron cargar los indicadores.</ErrorNote>}
 
         <div className={styles.cards}>
-          <Card
+          <ActionCard
             label="Esperando al candidato"
             value={indicators.data?.awaitingForm}
             loading={indicators.isPending}
+            hint="Invitaciones enviadas pendientes de respuesta"
             href="/vacantes"
           />
-          <Card
+          <ActionCard
             label="Esperando evaluación"
             value={indicators.data?.awaitingEvaluation}
             loading={indicators.isPending}
-          />
-          <Card
-            label="Vacantes abiertas"
-            value={indicators.data?.openVacancies}
-            loading={indicators.isPending}
+            hint="Historiales recibidos listos para evaluar"
             href="/vacantes"
           />
-          <Card
-            label="Con inconsistencias"
+          <ActionCard
+            label="Historiales con inconsistencias"
             value={indicators.data?.flagged}
             loading={indicators.isPending}
+            hint="Señales para profundizar en entrevista"
+            href="#banderas"
           />
         </div>
       </section>
 
-      <section aria-labelledby="pipeline">
-        <h2 id="pipeline" className={styles.sectionTitle}>
-          Procesos por estado
-        </h2>
-
-        <div className={styles.pipeline}>
-          {pipeline.data?.map((stage) => (
-            <div key={stage.statusCode} className={styles.stage}>
-              <span className={styles.stageCount}>{stage.applicationCount}</span>
-              <span className={styles.stageName}>{stage.statusName}</span>
-            </div>
-          ))}
+      <section id="banderas" aria-labelledby="banderas-title" className={styles.tableSection}>
+        <div className={styles.tableHeader}>
+          <div>
+            <h2 id="banderas-title" className={styles.sectionTitle}>
+              <AlertTriangle size={18} aria-hidden /> Historiales con inconsistencias
+            </h2>
+            <p className={styles.note}>
+              Brechas y traslapes son señal, no veredicto: son las preguntas que conviene hacer en la
+              entrevista.
+            </p>
+          </div>
         </div>
-      </section>
 
-      <section aria-labelledby="banderas">
-        <h2 id="banderas" className={styles.sectionTitle}>
-          <AlertTriangle size={18} aria-hidden /> Historiales con inconsistencias
-        </h2>
-        <p className={styles.note}>
-          Brechas y traslapes son señal, no veredicto: son las preguntas que conviene hacer en la
-          entrevista.
-        </p>
+        {flagged.isPending && <TableSkeleton columns={6} rows={5} />}
 
-        {flagged.isPending && <p className={styles.note}>Cargando…</p>}
+        {flagged.isError && (
+          <ErrorNote onRetry={() => flagged.refetch()}>
+            No se pudieron cargar las inconsistencias.
+          </ErrorNote>
+        )}
 
-        {flagged.data?.length === 0 && (
-          <p className={styles.note}>Ningún historial enviado tiene inconsistencias.</p>
+        {flagged.data && flagged.data.length === 0 && (
+          <EmptyState
+            title="Sin inconsistencias registradas"
+            body="Ningún historial enviado tiene brechas o traslapes pendientes de revisión."
+          />
         )}
 
         {flagged.data && flagged.data.length > 0 && (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
+          <>
+            <TableShell>
               <thead>
                 <tr>
                   <th scope="col">Candidato</th>
@@ -94,13 +110,13 @@ export default function DashboardPage() {
                   <th scope="col">Cliente</th>
                   <th scope="col">Estado</th>
                   <th scope="col">Señales</th>
-                  <th scope="col" />
+                  <th scope="col">
+                    <span className="sr-only">Acciones</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {flagged.data.map((row) => (
-                  // La fila entera lleva al historial: una señal sin poder mirar el historial es
-                  // una alarma sin nada que hacer con ella.
                   <tr key={row.applicationId} className={styles.rowLink}>
                     <td>
                       <Link href={`/snapshot/${row.applicationId}`} className={styles.cellLink}>
@@ -109,7 +125,9 @@ export default function DashboardPage() {
                     </td>
                     <td>{row.positionName}</td>
                     <td>{row.clientName}</td>
-                    <td>{row.statusName}</td>
+                    <td>
+                      <StatusTag code={row.statusCode} name={row.statusName} />
+                    </td>
                     <td>
                       {row.flagCodes.map((code) => flagLabels[code] ?? code).join(' · ')}
                     </td>
@@ -119,20 +137,38 @@ export default function DashboardPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </TableShell>
+
+            <div className={styles.pagination}>
+              <span className={styles.paginationText} data-numeric>
+                Página {page} · Mostrando {(page - 1) * pageSize + 1}–
+                {Math.min(page * pageSize, totalCount)} de {totalCount}
+              </span>
+              <div className={styles.paginationButtons}>
+                <Button
+                  variant="ghost"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(p - 1, 1))}
+                >
+                  Anterior
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={page * pageSize >= totalCount}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Siguiente
+                </Button>
+              </div>
+            </div>
+          </>
         )}
       </section>
     </>
   );
 }
 
-/**
- * Un indicador lleva a alguna parte sólo si existe la pantalla que lo explica. Los que no —el
- * promedio de competencias, el pipeline— se quedan quietos: un número que parece un botón y no
- * hace nada enseña a desconfiar de los que sí.
- */
-function Card({
+function ActionCard({
   label,
   value,
   loading,
@@ -145,19 +181,21 @@ function Card({
   hint?: string;
   href?: string;
 }) {
-  const contenido = (
+  const content = (
     <>
-      <span className={styles.cardValue}>{loading ? '—' : (value ?? '—')}</span>
+      <span className={styles.cardValue} data-numeric>
+        {loading ? '—' : (value ?? '—')}
+      </span>
       <span className={styles.cardLabel}>{label}</span>
       {hint && <span className={styles.cardHint}>{hint}</span>}
     </>
   );
 
-  if (!href) return <div className={styles.card}>{contenido}</div>;
+  if (!href) return <div className={styles.card}>{content}</div>;
 
   return (
     <Link href={href} className={`${styles.card} ${styles.cardLink}`}>
-      {contenido}
+      {content}
     </Link>
   );
 }

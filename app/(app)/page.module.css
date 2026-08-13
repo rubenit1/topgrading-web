@@ -145,3 +145,31 @@
   color: var(--text-faint);
   width: 2rem;
 }
+
+.actionSection {
+  margin-bottom: var(--space-xl);
+}
+
+.tableSection {
+  margin-top: var(--space-xl);
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+  padding-top: var(--space-xs);
+}
+
+.paginationText {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.paginationButtons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}

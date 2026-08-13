@@ -112,6 +112,24 @@ export default function EvaluationPage({ params }: { params: Promise<{ applicati
         <Metric label="Examen" value={data.examScore != null ? `${data.examScore}/100` : '—'} />
       </div>
 
+      <nav className={styles.sectionJumpNav} aria-label="Saltar a sección">
+        <a href="#entrevista" className={styles.jumpLink}>
+          Entrevistas
+        </a>
+        <a href="#competencias" className={styles.jumpLink}>
+          Competencias
+        </a>
+        <a href="#preguntas" className={styles.jumpLink}>
+          Preguntas
+        </a>
+        <a href="#cultura" className={styles.jumpLink}>
+          Cultura
+        </a>
+        <a href="#decision" className={styles.jumpLink}>
+          Examen y decisión
+        </a>
+      </nav>
+
       {!editable && (
         <p className={styles.locked}>
           <Lock size={16} aria-hidden />

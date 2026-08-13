@@ -15,6 +15,7 @@ import {
   Button,
   EmptyState,
   ErrorNote,
+  InlineConfirm,
   PageHeader,
   TableSkeleton,
   TextInput,
@@ -131,11 +132,16 @@ function CompetencyRow({
   onToggle: () => void;
 }) {
   const queryClient = useQueryClient();
+  const [failure, setFailure] = useState<string | null>(null);
 
   const toggleActive = useMutation({
     mutationFn: () =>
       competency.active ? deactivateCompetency(competency.id) : reactivateCompetency(competency.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['competency'] }),
+    onSuccess: () => {
+      setFailure(null);
+      queryClient.invalidateQueries({ queryKey: ['competency'] });
+    },
+    onError: () => setFailure('No se pudo cambiar el estado de la competencia.'),
   });
 
   return (
@@ -166,16 +172,31 @@ function CompetencyRow({
           {competency.trainabilityName && (
             <span className={styles.trainability}>{competency.trainabilityName}</span>
           )}
-          <Button
-            variant={competency.active ? 'ghost' : 'secondary'}
-            loading={toggleActive.isPending}
-            onClick={() => toggleActive.mutate()}
-          >
-            {competency.active ? 'Dar de baja' : 'Reactivar'}
-          </Button>
+          {competency.active ? (
+            <InlineConfirm
+              trigger={(openConfirm) => (
+                <Button variant="ghost" onClick={openConfirm}>
+                  Dar de baja
+                </Button>
+              )}
+              consequence={`Dar de baja la competencia "${competency.name}". Las vacantes existentes conservarán su copia y se podrá reactivar después.`}
+              confirmLabel="Dar de baja"
+              pending={toggleActive.isPending}
+              onConfirm={() => toggleActive.mutate()}
+            />
+          ) : (
+            <Button
+              variant="secondary"
+              loading={toggleActive.isPending}
+              onClick={() => toggleActive.mutate()}
+            >
+              Reactivar
+            </Button>
+          )}
         </div>
       </div>
 
+      {failure && <ErrorNote>{failure}</ErrorNote>}
       {expanded && <QuestionList competencyId={competency.id} />}
     </li>
   );

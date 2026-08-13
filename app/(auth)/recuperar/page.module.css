@@ -34,3 +34,14 @@
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
+
+.submitFull {
+  width: 100%;
+  margin-top: var(--space-md);
+}
+
+.hint {
+  margin: 1.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}

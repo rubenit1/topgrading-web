@@ -13,11 +13,24 @@ import { ensureFreshToken, setAccessToken, setRefreshHandler } from '@/lib/api/c
 import * as auth from '@/lib/api/auth';
 import type { RoleCode, Session } from '@/lib/api/auth';
 
-type SessionUser = {
+export type SessionUser = {
+  id?: number;
   fullName: string;
   role: RoleCode;
   mustChangePassword: boolean;
 };
+
+function parseUserId(token: string): number | undefined {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return undefined;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    const rawId = payload.nameid ?? payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ?? payload.sub;
+    return rawId ? Number(rawId) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 type SessionState = {
   user: SessionUser | null;
@@ -48,6 +61,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setExpiresAt(Date.now() + session.expiresInSeconds * 1000);
 
     const next: SessionUser = {
+      id: parseUserId(session.accessToken),
       fullName: session.fullName,
       role: session.role,
       mustChangePassword: session.mustChangePassword,

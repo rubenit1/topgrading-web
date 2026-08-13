@@ -3,10 +3,15 @@
 import { useMemo, useState } from 'react';
 import { saveScores, type CompetencyScore } from '@/lib/api/evaluation';
 import { useAutosave } from '@/lib/useAutosave';
+import { ScaleInput } from '@/components/ui/Ui';
 import { SaveIndicator } from './SaveIndicator';
 import styles from './Evaluation.module.css';
 
-const SCALE = [1, 2, 3, 4, 5];
+const SCALE_OPTIONS = [1, 2, 3, 4, 5].map((n) => ({
+  value: n,
+  label: String(n),
+  hint: `${n} de 5`,
+}));
 
 /**
  * The competency sheet. An Executive profile is 29 of them, so this is the densest surface in
@@ -93,25 +98,13 @@ export function ScoreSheet({
                   </span>
                 </div>
 
-                <fieldset className={styles.scale} disabled={!editable}>
-                  <legend className="sr-only">Calificación de {competency.name}</legend>
-                  {SCALE.map((value) => {
-                    const active = local[competency.competencyId] === value;
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        className={active ? `${styles.scaleButton} ${styles.scaleActive}` : styles.scaleButton}
-                        aria-pressed={active}
-                        aria-label={`${value} de 5`}
-                        disabled={!editable}
-                        onClick={() => setScore(competency.competencyId, value)}
-                      >
-                        {value}
-                      </button>
-                    );
-                  })}
-                </fieldset>
+                <ScaleInput
+                  label={`Calificación de ${competency.name}`}
+                  options={SCALE_OPTIONS}
+                  value={local[competency.competencyId] ?? null}
+                  disabled={!editable}
+                  onChange={(val) => setScore(competency.competencyId, val)}
+                />
               </li>
             ))}
           </ul>

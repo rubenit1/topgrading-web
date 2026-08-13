@@ -82,3 +82,29 @@
   color: var(--text-muted);
   max-width: 62ch;
 }
+
+.sectionJumpNav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-xl);
+}
+
+.jumpLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.jumpLink:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

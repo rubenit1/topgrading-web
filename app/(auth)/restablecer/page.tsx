@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { resetPassword } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
-import form from '../ingresar/page.module.css';
+import { Button, ErrorNote, Field, PasswordInput, TableSkeleton } from '@/components/ui/Ui';
 import styles from './page.module.css';
 
 type ResetForm = { newPassword: string; confirmation: string };
@@ -70,7 +70,7 @@ function ResetPasswordForm() {
     }
   }
 
-  if (!token) return null;
+  if (!token) return <TableSkeleton columns={1} rows={2} />;
 
   if (expired) {
     return (
@@ -95,56 +95,39 @@ function ResetPasswordForm() {
       </p>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <label className={form.field}>
-          <span className={form.label}>Contraseña nueva</span>
-          <input
-            type="password"
-            autoComplete="new-password"
-            autoFocus
-            aria-invalid={errors.newPassword ? 'true' : undefined}
-            aria-describedby={errors.newPassword ? 'new-password-error' : undefined}
-            {...register('newPassword', {
-              required: 'Escriba la contraseña nueva.',
-              // La política real vive en la API y responde 40004 con la razón; esto sólo evita
-              // un viaje condenado de antemano.
-              minLength: { value: 12, message: 'Use al menos 12 caracteres.' },
-            })}
-          />
-          {errors.newPassword && (
-            <span id="new-password-error" className={form.fieldError}>
-              {errors.newPassword.message}
-            </span>
+        <Field label="Contraseña nueva" error={errors.newPassword?.message}>
+          {(fieldProps) => (
+            <PasswordInput
+              {...fieldProps}
+              autoComplete="new-password"
+              autoFocus
+              {...register('newPassword', {
+                required: 'Escriba la contraseña nueva.',
+                minLength: { value: 12, message: 'Use al menos 12 caracteres.' },
+              })}
+            />
           )}
-        </label>
+        </Field>
 
-        <label className={form.field}>
-          <span className={form.label}>Repita la contraseña nueva</span>
-          <input
-            type="password"
-            autoComplete="new-password"
-            aria-invalid={errors.confirmation ? 'true' : undefined}
-            aria-describedby={errors.confirmation ? 'confirmation-error' : undefined}
-            {...register('confirmation', {
-              required: 'Repita la contraseña nueva.',
-              validate: (value) => value === watch('newPassword') || 'Las contraseñas no coinciden.',
-            })}
-          />
-          {errors.confirmation && (
-            <span id="confirmation-error" className={form.fieldError}>
-              {errors.confirmation.message}
-            </span>
+        <Field label="Repita la contraseña nueva" error={errors.confirmation?.message}>
+          {(fieldProps) => (
+            <PasswordInput
+              {...fieldProps}
+              autoComplete="new-password"
+              {...register('confirmation', {
+                required: 'Repita la contraseña nueva.',
+                deps: ['newPassword'],
+                validate: (value) => value === watch('newPassword') || 'Las contraseñas no coinciden.',
+              })}
+            />
           )}
-        </label>
+        </Field>
 
-        {failure && (
-          <p ref={failureRef} tabIndex={-1} className={form.error} role="alert">
-            {failure}
-          </p>
-        )}
+        {failure && <ErrorNote>{failure}</ErrorNote>}
 
-        <button type="submit" className={form.submit} disabled={isSubmitting}>
-          {isSubmitting ? 'Guardando…' : 'Guardar contraseña'}
-        </button>
+        <Button type="submit" variant="primary" loading={isSubmitting} className={styles.submitFull}>
+          Guardar contraseña
+        </Button>
       </form>
     </>
   );

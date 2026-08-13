@@ -6,7 +6,7 @@ import { decide, saveExam, type EvaluationSummary } from '@/lib/api/evaluation';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
 import { useAutosave } from '@/lib/useAutosave';
-import { Button, ErrorNote, Field, TextInput } from '@/components/ui/Ui';
+import { Button, ErrorNote, Field, InlineConfirm, TextInput } from '@/components/ui/Ui';
 import { SaveIndicator } from './SaveIndicator';
 import styles from './Evaluation.module.css';
 
@@ -93,11 +93,13 @@ export function DecisionPanel({
           Cerrar el proceso es definitivo: después no se puede modificar nada de la evaluación.
         </p>
 
-        <div className={styles.decisionChoice} role="group" aria-label="Decisión">
+        <div className={styles.decisionChoice} role="radiogroup" aria-label="Decisión del proceso">
           <button
             type="button"
+            role="radio"
             className={accepted === true ? `${styles.choiceBig} ${styles.choiceAccept}` : styles.choiceBig}
-            aria-pressed={accepted === true}
+            aria-checked={accepted === true}
+            tabIndex={accepted === true || accepted === null ? 0 : -1}
             disabled={!editable}
             onClick={() => setAccepted(true)}
           >
@@ -105,8 +107,10 @@ export function DecisionPanel({
           </button>
           <button
             type="button"
+            role="radio"
             className={accepted === false ? `${styles.choiceBig} ${styles.choiceReject}` : styles.choiceBig}
-            aria-pressed={accepted === false}
+            aria-checked={accepted === false}
+            tabIndex={accepted === false ? 0 : -1}
             disabled={!editable}
             onClick={() => setAccepted(false)}
           >
@@ -131,17 +135,24 @@ export function DecisionPanel({
 
         {failure && <ErrorNote>{failure}</ErrorNote>}
 
-        <Button
-          variant="primary"
-          disabled={!editable || accepted === null || reasonTooShort}
-          loading={close.isPending}
-          onClick={() => {
+        <InlineConfirm
+          trigger={(openConfirm) => (
+            <Button
+              variant="primary"
+              disabled={!editable || accepted === null || reasonTooShort}
+              onClick={openConfirm}
+            >
+              Cerrar el proceso
+            </Button>
+          )}
+          consequence="Cerrar el proceso es definitivo e irreversible: después no se puede modificar nada de la evaluación ni de la decisión."
+          confirmLabel="Confirmar y cerrar el proceso"
+          pending={close.isPending}
+          onConfirm={() => {
             setFailure(null);
             close.mutate();
           }}
-        >
-          Cerrar el proceso
-        </Button>
+        />
 
         {accepted !== null && reasonTooShort && (
           <p className={styles.textHint}>

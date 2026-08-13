@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { Field, TextInput } from './Ui';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+afterEach(() => {
+  cleanup();
+});
+import { Field, QueryState, ScaleInput, TextInput } from './Ui';
 
 describe('Field component (P1 accessibility pattern)', () => {
   it('assigns exact label as input accessible name without appending hint or error text', () => {
@@ -29,5 +33,93 @@ describe('Field component (P1 accessibility pattern)', () => {
     expect(describedBy).toContain(hintEl.id);
     expect(describedBy).toContain(errorEl.id);
     expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+});
+
+describe('ScaleInput component (P7 roving tabindex pattern)', () => {
+  const options = [
+    { value: 1, label: '1' },
+    { value: 2, label: '2' },
+    { value: 3, label: '3' },
+    { value: 4, label: '4' },
+    { value: 5, label: '5' },
+  ];
+
+  it('renders 29 competencies with roving tabindex (exactly 29 focusable elements, not 145)', () => {
+    const handleChanges = Array.from({ length: 29 }, () => vi.fn());
+    render(
+      <div>
+        {Array.from({ length: 29 }).map((_, i) => (
+          <ScaleInput
+            key={i}
+            label={`Competencia ${i + 1}`}
+            options={options}
+            value={1}
+            onChange={handleChanges[i]}
+          />
+        ))}
+      </div>,
+    );
+
+    // Query all elements with role radio
+    const radios = screen.getAllByRole('radio');
+    expect(radios.length).toBe(29 * 5); // 145 total radio buttons
+
+    // Verify NONE use role="button" or aria-pressed
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+
+    // Count focusable elements (tabIndex !== -1)
+    const focusable = radios.filter((el) => el.getAttribute('tabindex') !== '-1');
+    expect(focusable.length).toBe(29); // Exactly 29 tab stops across 29 competencies!
+  });
+
+  it('navigates options via ArrowRight keyboard event and triggers onChange', () => {
+    const handleChange = vi.fn();
+    const { fireEvent } = require('@testing-library/react');
+    render(
+      <ScaleInput
+        label="Liderazgo"
+        options={options}
+        value={1}
+        onChange={handleChange}
+      />,
+    );
+
+    const activeRadio = screen.getByRole('radio', { name: '1' });
+    fireEvent.keyDown(activeRadio, { key: 'ArrowRight' });
+
+    expect(handleChange).toHaveBeenCalledWith(2);
+  });
+});
+
+describe('QueryState component', () => {
+  it('renders ErrorNote and retry button on query error, executing refetch on click', () => {
+    const mockRefetch = vi.fn();
+    const mockQuery = {
+      isPending: false,
+      isError: true,
+      error: new Error('Network error'),
+      data: undefined,
+      refetch: mockRefetch,
+    } as any;
+
+    const { fireEvent } = require('@testing-library/react');
+    render(
+      <QueryState query={mockQuery} errorText="No se pudieron cargar los datos">
+        {(data) => <div>{String(data)}</div>}
+      </QueryState>,
+    );
+
+    // Assert error message appears in role="alert"
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('No se pudieron cargar los datos');
+
+    // Assert retry button is rendered
+    const retryBtn = screen.getByRole('button', { name: 'Reintentar' });
+    expect(retryBtn).toBeDefined();
+
+    // Click retry button and assert refetch call
+    fireEvent.click(retryBtn);
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 });

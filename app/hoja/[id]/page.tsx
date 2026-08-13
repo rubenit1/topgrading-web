@@ -11,6 +11,7 @@ import { SnapshotChart } from '@/components/snapshot/SnapshotChart';
 import { SnapshotHeading } from '@/components/snapshot/SnapshotHeading';
 import { SnapshotLegend, useLegendReady } from '@/components/snapshot/SnapshotLegend';
 import { SheetChronology } from '@/components/snapshot/SheetChronology';
+import { SheetFrame } from '@/components/snapshot/SheetFrame';
 import { ChartSkeleton, EmptyHistory, SnapshotUnavailable } from '@/components/snapshot/SnapshotStates';
 
 /**
@@ -109,35 +110,24 @@ export default function SheetPage({ params }: { params: Promise<{ id: string }> 
         </div>
       </div>
 
-      <article
-        className="sheet"
-        // Lo lee el impresor del servidor: sin esta señal se imprime antes de que lleguen las
-        // escalas y las leyendas salen vacías.
-        data-detail={withDetail ? 'true' : 'false'}
-        data-sheet-ready={legendReady ? 'true' : 'false'}
-        data-sheet-name={data.header.candidateName}
+      <SheetFrame
+        ready={legendReady}
+        name={data.header.candidateName}
+        detail={withDetail}
+        generatedOn={data.generatedOn}
+        footerLabel="Resumen de historial profesional"
       >
-        <div className="sheetBody">
-          <SnapshotHeading header={data.header} generatedOn={data.generatedOn} />
+        <SnapshotHeading header={data.header} generatedOn={data.generatedOn} />
 
-          {isEmpty(data) ? <EmptyHistory /> : <SnapshotChart snapshot={data} />}
+        {isEmpty(data) ? <EmptyHistory /> : <SnapshotChart snapshot={data} />}
 
-          {!isEmpty(data) && (
-            <>
-              {withDetail && <SheetChronology snapshot={data} />}
-              <SnapshotLegend snapshot={data} />
-            </>
-          )}
-        </div>
-
-        <footer className="sheetFoot">
-          <span className="sheetFootBrand">
-            <Image src="/assertive-mark.png" alt="" width={124} height={131} aria-hidden />
-            Assertive Selection · Resumen de historial profesional
-          </span>
-          <span>Generado el {formatDate(data.generatedOn)}</span>
-        </footer>
-      </article>
+        {!isEmpty(data) && (
+          <>
+            {withDetail && <SheetChronology snapshot={data} />}
+            <SnapshotLegend snapshot={data} />
+          </>
+        )}
+      </SheetFrame>
     </>
   );
 }

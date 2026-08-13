@@ -460,3 +460,102 @@ export function PageHeader({
     </header>
   );
 }
+
+/**
+ * Selección única con tabulación itinerante: el grupo entero es UNA parada de tabulación y las
+ * flechas mueven la selección. Baja la hoja de competencias de 145 paradas a 29.
+ */
+export function ScaleInput<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+  disabled = false,
+  compact = false,
+}: {
+  label: string;
+  options: { value: T; label: string; hint?: string }[];
+  value: T | null;
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  compact?: boolean;
+}) {
+  const activeIndex = Math.max(
+    options.findIndex((o) => o.value === value),
+    0,
+  );
+
+  function onKeyDown(event: React.KeyboardEvent, index: number) {
+    if (disabled) return;
+    const last = options.length - 1;
+    let next: number | null = null;
+
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = index === last ? 0 : index + 1;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = index === 0 ? last : index - 1;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = last;
+
+    const typed = options.findIndex((o) => String(o.value) === event.key || o.label === event.key);
+    if (typed !== -1) next = typed;
+
+    if (next === null) return;
+    event.preventDefault();
+    onChange(options[next].value);
+    (event.currentTarget.parentElement?.children[next] as HTMLElement)?.focus();
+  }
+
+  return (
+    <div role="radiogroup" aria-label={label} className={styles.scale}>
+      {options.map((option, index) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={String(option.value)}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={option.hint ?? `${option.label}`}
+            disabled={disabled}
+            tabIndex={index === activeIndex ? 0 : -1}
+            className={[
+              styles.scaleButton,
+              active && styles.scaleActive,
+              compact && styles.scaleCompact,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            onClick={() => !disabled && onChange(option.value)}
+            onKeyDown={(event) => onKeyDown(event, index)}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PasswordInput({
+  className,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement>) {
+  const [shown, setShown] = useState(false);
+
+  return (
+    <div className={styles.passwordBox}>
+      <input
+        {...props}
+        type={shown ? 'text' : 'password'}
+        className={[styles.input, styles.passwordInput, className].filter(Boolean).join(' ')}
+      />
+      <button
+        type="button"
+        className={styles.reveal}
+        aria-label={shown ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+        onClick={() => setShown((value) => !value)}
+      >
+        {shown ? 'Ocultar' : 'Mostrar'}
+      </button>
+    </div>
+  );
+}

@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { forgotPassword } from '@/lib/api/auth';
-import form from '../ingresar/page.module.css';
+import { Button, ErrorNote, Field, TextInput } from '@/components/ui/Ui';
 import styles from './page.module.css';
 
 type ForgotForm = { email: string };
@@ -76,35 +76,26 @@ export default function ForgotPasswordPage() {
       </p>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <label className={form.field}>
-          <span className={form.label}>Correo</span>
-          <input
-            type="email"
-            autoComplete="username"
-            autoFocus
-            aria-invalid={errors.email ? 'true' : undefined}
-            aria-describedby={errors.email ? 'email-error' : undefined}
-            {...register('email', { required: 'Escriba su correo.' })}
-          />
-          {errors.email && (
-            <span id="email-error" className={form.fieldError}>
-              {errors.email.message}
-            </span>
+        <Field label="Correo" error={errors.email?.message}>
+          {(fieldProps) => (
+            <TextInput
+              {...fieldProps}
+              type="email"
+              autoComplete="username"
+              autoFocus
+              {...register('email', { required: 'Escriba su correo.' })}
+            />
           )}
-        </label>
+        </Field>
 
-        {failure && (
-          <p ref={failureRef} tabIndex={-1} className={form.error} role="alert">
-            {failure}
-          </p>
-        )}
+        {failure && <ErrorNote>{failure}</ErrorNote>}
 
-        <button type="submit" className={form.submit} disabled={isSubmitting}>
-          {isSubmitting ? 'Enviando…' : 'Continuar'}
-        </button>
+        <Button type="submit" variant="primary" loading={isSubmitting} className={styles.submitFull}>
+          Continuar
+        </Button>
       </form>
 
-      <p className={form.hint}>
+      <p className={styles.hint}>
         <Link href="/ingresar">Volver al ingreso</Link>
       </p>
     </>

@@ -56,6 +56,10 @@
   font-size: 0.75rem;
 }
 
+.companyLegend {
+  margin-top: var(--space-2xs);
+}
+
 /* En papel las leyendas van en renglones, no en tres columnas: apiladas ocupaban 4.4 cm —el
    cuarto del alto útil de la hoja— para decir doce cosas cortas. En línea ocupan poco más de uno,
    y ese espacio es lo que permite que el gráfico y la trayectoria quepan en una sola página. */

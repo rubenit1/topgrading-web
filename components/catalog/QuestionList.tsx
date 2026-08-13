@@ -10,7 +10,7 @@ import {
   getQuestions,
   updateQuestion,
 } from '@/lib/api/catalog';
-import { Button, ErrorNote, TextInput } from '@/components/ui/Ui';
+import { Button, ErrorNote, InlineConfirm, TextInput } from '@/components/ui/Ui';
 import styles from './Catalog.module.css';
 
 /**
@@ -100,15 +100,24 @@ function QuestionRow({
   onChanged: () => void;
 }) {
   const [value, setValue] = useState(text);
+  const [error, setError] = useState<string | null>(null);
 
   const save = useMutation({
     mutationFn: () => updateQuestion(id, value.trim()),
-    onSuccess: onChanged,
+    onSuccess: () => {
+      setError(null);
+      onChanged();
+    },
+    onError: () => setError('No se pudo guardar el texto de la pregunta.'),
   });
 
   const remove = useMutation({
     mutationFn: () => deactivateQuestion(id),
-    onSuccess: onChanged,
+    onSuccess: () => {
+      setError(null);
+      onChanged();
+    },
+    onError: () => setError('No se pudo dar de baja la pregunta.'),
   });
 
   const dirty = value.trim() !== text && value.trim() !== '';
@@ -126,15 +135,23 @@ function QuestionRow({
           Guardar
         </Button>
       )}
-      <Button
-        variant="ghost"
-        loading={remove.isPending}
-        onClick={() => remove.mutate()}
-        title="Dar de baja esta pregunta"
-        aria-label="Dar de baja esta pregunta"
-      >
-        <X size={16} aria-hidden />
-      </Button>
+      <InlineConfirm
+        trigger={(openConfirm) => (
+          <Button
+            variant="ghost"
+            onClick={openConfirm}
+            title="Dar de baja esta pregunta"
+            aria-label="Dar de baja esta pregunta"
+          >
+            <X size={16} aria-hidden />
+          </Button>
+        )}
+        consequence="Dar de baja esta pregunta la quitará del catálogo para futuras vacantes."
+        confirmLabel="Dar de baja"
+        pending={remove.isPending}
+        onConfirm={() => remove.mutate()}
+      />
+      {error && <ErrorNote>{error}</ErrorNote>}
     </li>
   );
 }

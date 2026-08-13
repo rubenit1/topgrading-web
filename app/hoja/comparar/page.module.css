@@ -25,6 +25,13 @@
   letter-spacing: -0.02em;
 }
 
+.subhead {
+  width: 100%;
+  margin: calc(-1 * var(--space-xs)) 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
 .facts {
   display: flex;
   gap: var(--space-lg);

@@ -22,6 +22,7 @@ import {
   EmptyState,
   ErrorNote,
   Field,
+  InlineConfirm,
   PageHeader,
   Select,
   TableShell,
@@ -102,7 +103,7 @@ export default function UsuariosPage() {
               <th scope="col">Correo</th>
               <th scope="col">Rol</th>
               <th scope="col">Último ingreso</th>
-              <th scope="col" />
+              <th scope="col" aria-label="Acciones" />
             </tr>
           </thead>
           <tbody>
@@ -122,13 +123,18 @@ function UserRow({ user }: { user: StaffUser }) {
   const [aviso, setAviso] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['user'] });
 
-  const esYo = yo?.fullName === user.fullName;
+  const esYo = yo?.id != null ? yo.id === user.id : yo?.fullName === user.fullName;
 
-  const baja = useMutation({ mutationFn: () => deactivateUser(user.id), onSuccess: refresh });
+  const baja = useMutation({
+    mutationFn: () => deactivateUser(user.id),
+    onSuccess: refresh,
+    onError: () => setAviso('No se pudo dar de baja a esta cuenta.'),
+  });
+
   const reset = useMutation({
     mutationFn: () => resetUserPassword(user.id),
-    // La contraseña no vuelve en la respuesta y nunca se muestra: sale por correo.
     onSuccess: () => setAviso('Contraseña restablecida. Le llega por correo.'),
+    onError: () => setAviso('No se pudo restablecer la contraseña.'),
   });
 
   return (
@@ -156,9 +162,17 @@ function UserRow({ user }: { user: StaffUser }) {
               Restablecer contraseña
             </Button>
             {user.active && !esYo && (
-              <Button variant="ghost" loading={baja.isPending} onClick={() => baja.mutate()}>
-                Dar de baja
-              </Button>
+              <InlineConfirm
+                trigger={(openConfirm) => (
+                  <Button variant="ghost" onClick={openConfirm}>
+                    Dar de baja
+                  </Button>
+                )}
+                consequence={`Dar de baja a ${user.fullName} desactivará su acceso. Esta acción no se puede deshacer automáticamente desde la interfaz.`}
+                confirmLabel="Confirmar baja"
+                pending={baja.isPending}
+                onConfirm={() => baja.mutate()}
+              />
             )}
           </>
         )}
@@ -216,24 +230,35 @@ function NewUserForm({ onDone }: { onDone: () => void }) {
     <form className={styles.form} onSubmit={handleSubmit((values) => create.mutateAsync(values))}>
       <div className={styles.formGrid}>
         <Field label="Nombre completo" error={errors.fullName?.message}>
-          <TextInput autoFocus {...register('fullName', { required: 'Escribí el nombre.' })} />
+          {(fieldProps) => (
+            <TextInput
+              {...fieldProps}
+              autoFocus
+              {...register('fullName', { required: 'Escribí el nombre.' })}
+            />
+          )}
         </Field>
 
         <Field label="Correo" error={errors.email?.message}>
-          <TextInput
-            type="email"
-            {...register('email', {
-              required: 'Escribí el correo.',
-              pattern: { value: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, message: 'Ese correo no es válido.' },
-            })}
-          />
+          {(fieldProps) => (
+            <TextInput
+              {...fieldProps}
+              type="email"
+              {...register('email', {
+                required: 'Escribí el correo.',
+                pattern: { value: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, message: 'Ese correo no es válido.' },
+              })}
+            />
+          )}
         </Field>
 
-        <Field label="Rol" hint="Define qué puede hacer. Se puede cambiar después.">
-          <Select {...register('roleCode')}>
-            <option value="RECRUITER">Reclutadora</option>
-            <option value="ADMIN">Administradora</option>
-          </Select>
+        <Field label="Rol" hint="Define qué puede hacer.">
+          {(fieldProps) => (
+            <Select {...fieldProps} {...register('roleCode')}>
+              <option value="RECRUITER">Reclutadora</option>
+              <option value="ADMIN">Administradora</option>
+            </Select>
+          )}
         </Field>
       </div>
 

@@ -34,6 +34,10 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={styles.shell}>
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-accent focus:text-accent-contrast focus:rounded">
+        Saltar al contenido principal
+      </a>
+
       <aside className={styles.sidebar}>
         <Link href="/" className={styles.brand} aria-label="Assertive Selection, ir al tablero">
           <Image
@@ -69,7 +73,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className={styles.content}>{children}</main>
+      <main id="main-content" className={styles.content}>{children}</main>
     </div>
   );
 }

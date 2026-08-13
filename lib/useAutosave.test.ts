@@ -132,4 +132,65 @@ describe('useAutosave Hook', () => {
     expect(saveMock).toHaveBeenCalledWith('last-minute-value');
     expect(saveMock).toHaveBeenCalledTimes(1);
   });
+
+  test('scenario 1: retries exact same value after a failure', async () => {
+    const saveMock = vi.fn().mockRejectedValue(new Error('500 Server Error'));
+    const { result } = renderHook(() => useAutosave(saveMock, 500));
+
+    act(() => {
+      result.current.schedule('datos-importantes');
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(500); // 1st attempt
+    });
+    expect(saveMock).toHaveBeenNthCalledWith(1, 'datos-importantes');
+
+    await act(async () => {
+      vi.advanceTimersByTime(1000); // 2nd attempt (1st retry)
+    });
+    expect(saveMock).toHaveBeenNthCalledWith(2, 'datos-importantes');
+  });
+
+  test('scenario 2: four failures transition to failed state while keeping pending value for manual flush', async () => {
+    const saveMock = vi.fn().mockRejectedValue(new Error('Persisted error'));
+    const { result } = renderHook(() => useAutosave(saveMock, 500));
+
+    act(() => {
+      result.current.schedule('valor-en-cola');
+    });
+
+    // 1st initial + 3 retries = 4 calls
+    await act(async () => { vi.advanceTimersByTime(500); });
+    await act(async () => { vi.advanceTimersByTime(1000); });
+    await act(async () => { vi.advanceTimersByTime(2000); });
+    await act(async () => { vi.advanceTimersByTime(4000); });
+
+    expect(saveMock).toHaveBeenCalledTimes(4);
+    expect(result.current.state).toBe('failed');
+
+    // Manual flush retry must still contain the queued value
+    saveMock.mockResolvedValueOnce(true);
+    await act(async () => {
+      await result.current.flush();
+    });
+    expect(saveMock).toHaveBeenLastCalledWith('valor-en-cola');
+    expect(result.current.state).toBe('saved');
+  });
+
+  test('scenario 3: continuous typing for six seconds without pause saves at least once due to maxWait cap', async () => {
+    const saveMock = vi.fn().mockResolvedValue(true);
+    const { result } = renderHook(() => useAutosave(saveMock, { delay: 1200, maxWait: 5000 }));
+
+    // Type continuously every 400ms for 6000ms
+    for (let elapsed = 0; elapsed < 6000; elapsed += 400) {
+      act(() => {
+        result.current.schedule(`typed-${elapsed}`);
+        vi.advanceTimersByTime(400);
+      });
+    }
+
+    // Must have saved at least once because maxWait is 5000ms < 6000ms
+    expect(saveMock.mock.calls.length).toBeGreaterThanOrEqual(1);
+  });
 });

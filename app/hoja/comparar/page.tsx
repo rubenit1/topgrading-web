@@ -9,9 +9,11 @@ import { downloadComparisonPdf, getComparison, snapshotKeys, toSheet } from '@/l
 import { readAccessToken } from '@/lib/api/client';
 import { formatDate } from '@/lib/snapshot/geometry';
 import { SnapshotChart, YearAxisStrip } from '@/components/snapshot/SnapshotChart';
-import { SnapshotLegend, useLegendReady } from '@/components/snapshot/SnapshotLegend';
+import { CandidateCompanyLegend, SharedCatalogLegend, useLegendReady } from '@/components/snapshot/SnapshotLegend';
 import { SheetChronology } from '@/components/snapshot/SheetChronology';
+import { SheetFrame } from '@/components/snapshot/SheetFrame';
 import { ChartSkeleton } from '@/components/snapshot/SnapshotStates';
+import { ErrorNote } from '@/components/ui/Ui';
 import styles from './page.module.css';
 
 /**
@@ -20,6 +22,7 @@ import styles from './page.module.css';
  */
 function ComparisonSheet() {
   const params = useSearchParams();
+  const [downloading, setDownloading] = useState(false);
   /**
    * Quién lleva su trayectoria escrita en esta lámina.
    *
@@ -50,6 +53,16 @@ function ComparisonSheet() {
     retry: false,
   });
 
+  if (ids.length < 2 || ids.length > 3) {
+    return (
+      <div className="sheet" data-sheet-ready="error">
+        <ErrorNote>
+          Para generar una comparativa se deben seleccionar entre 2 y 3 postulaciones válidas.
+        </ErrorNote>
+      </div>
+    );
+  }
+
   if (comparison.isPending) {
     return (
       <div className="sheet">
@@ -58,10 +71,15 @@ function ComparisonSheet() {
     );
   }
 
-  if (comparison.isError) {
+  if (comparison.isError || !comparison.data || comparison.data.snapshots.length === 0) {
     return (
       <div className="sheet" data-sheet-ready="error">
-        <ChartSkeleton />
+        <ErrorNote
+          onRetry={() => comparison.refetch()}
+          retryLabel="Volver a intentar"
+        >
+          No se pudo cargar la hoja comparativa de postulaciones.
+        </ErrorNote>
       </div>
     );
   }
@@ -114,62 +132,66 @@ function ComparisonSheet() {
           <button
             type="button"
             className="sheetPrint"
-            disabled={!legendReady}
-            onClick={() => {
+            disabled={!legendReady || downloading}
+            onClick={async () => {
               const token = readAccessToken();
-              if (token) void downloadComparisonPdf(ids, detailed, token);
+              if (!token) return;
+
+              setDownloading(true);
+              try {
+                await downloadComparisonPdf(ids, detailed, token);
+              } finally {
+                setDownloading(false);
+              }
             }}
           >
             <Download size={16} aria-hidden />
-            {legendReady ? 'Descargar PDF' : 'Preparando la hoja…'}
+            {!legendReady ? 'Preparando la hoja…' : downloading ? 'Generando…' : 'Descargar PDF'}
           </button>
         </div>
       </div>
 
-      <article
+      <SheetFrame
         className="sheet sheetComparison"
-        data-sheet-ready={legendReady ? 'true' : 'false'}
-        data-sheet-name={first.header.positionName}
+        ready={legendReady}
+        name={first.header.positionName}
+        detail={detailed.length}
+        generatedOn={data.generatedOn}
+        footerLabel="Comparativo de historiales profesionales"
       >
-        <div className="sheetBody">
-          <header className={styles.heading}>
-            <p className={styles.kicker}>Comparativo de candidatos</p>
-            <h1 className={styles.title}>{first.header.positionName}</h1>
-            <dl className={styles.facts}>
-              <div>
-                <dt>Compañía</dt>
-                <dd>{first.header.clientName}</dd>
-              </div>
-              <div>
-                <dt>Fecha</dt>
-                <dd>{formatDate(data.generatedOn)}</dd>
-              </div>
-            </dl>
-          </header>
+        <header className={styles.heading}>
+          <p className={styles.kicker}>Comparativo de candidatos</p>
+          <h1 className={styles.title}>{first.header.positionName}</h1>
+          <p className={styles.subhead}>
+            Todos los gráficos comparten la misma escala temporal y salarial.
+          </p>
+          <dl className={styles.facts}>
+            <div>
+              <dt>Compañía</dt>
+              <dd>{first.header.clientName}</dd>
+            </div>
+            <div>
+              <dt>Fecha</dt>
+              <dd>{formatDate(data.generatedOn)}</dd>
+            </div>
+          </dl>
+        </header>
 
-          <YearAxisStrip timeline={data.timeline} />
+        <SharedCatalogLegend />
 
-          {data.snapshots.map((snapshot) => (
-            <section key={snapshot.header.applicationId} className={styles.row}>
-              <h2 className={styles.rowName}>{snapshot.header.candidateName}</h2>
-              <SnapshotChart snapshot={snapshot} showYears={false} />
-              {detailed.includes(snapshot.header.applicationId) && (
-                <SheetChronology snapshot={snapshot} />
-              )}
-            </section>
-          ))}
+        <YearAxisStrip timeline={data.timeline} />
 
-          <SnapshotLegend snapshot={first} />
-        </div>
-
-        <footer className="sheetFoot">
-          <span className="sheetFootBrand">
-            <Image src="/assertive-mark.png" alt="" width={124} height={131} aria-hidden />
-            Assertive Selection · Comparativo de historiales profesionales
-          </span>
-          <span>Generado el {formatDate(data.generatedOn)}</span>
-        </footer>
-      </article>
+        {data.snapshots.map((snapshot) => (
+          <section key={snapshot.header.applicationId} className={styles.row}>
+            <h2 className={styles.rowName}>{snapshot.header.candidateName}</h2>
+            <SnapshotChart snapshot={snapshot} showYears={false} />
+            <CandidateCompanyLegend snapshot={snapshot} />
+            {detailed.includes(snapshot.header.applicationId) && (
+              <SheetChronology snapshot={snapshot} />
+            )}
+          </section>
+        ))}
+      </SheetFrame>
     </>
   );
 }

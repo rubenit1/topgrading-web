@@ -403,3 +403,95 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--space-xs);
 }
+
+/* ── selector de escala (P7) ──────────────────────────────────────────────── */
+
+.scale {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  flex: 0 0 auto;
+}
+
+.scaleButton {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--duration) var(--ease-out);
+}
+
+.scaleButton + .scaleButton {
+  margin-left: -1px;
+}
+
+.scaleButton:first-child {
+  border-top-left-radius: var(--radius);
+  border-bottom-left-radius: var(--radius);
+}
+
+.scaleButton:last-child {
+  border-top-right-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+
+.scaleButton:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.scaleButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+.scaleActive {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+  z-index: 1;
+}
+
+.scaleCompact {
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: 0.75rem;
+}
+
+/* ── campo de contraseña (P12) ────────────────────────────────────────────── */
+
+.passwordBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.passwordInput {
+  flex: 1;
+  width: 100%;
+  padding-right: 4.5rem;
+}
+
+.reveal {
+  position: absolute;
+  right: var(--space-xs);
+  padding: var(--space-2xs) var(--space-xs);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.reveal:hover {
+  color: var(--text);
+}

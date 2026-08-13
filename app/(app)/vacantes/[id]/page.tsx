@@ -287,7 +287,9 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
                 <th scope="col">Candidato</th>
                 <th scope="col">Estado</th>
                 <th scope="col">Señales</th>
-                <th scope="col" />
+                <th scope="col">
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>

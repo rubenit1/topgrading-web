@@ -7,7 +7,8 @@ import { changePassword } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
 import { useSession } from '@/lib/auth/session';
-import styles from '../ingresar/page.module.css';
+import { Button, ErrorNote, Field, PasswordInput, TableSkeleton } from '@/components/ui/Ui';
+import styles from './page.module.css';
 
 type ChangeForm = { currentPassword: string; newPassword: string; confirmation: string };
 
@@ -55,83 +56,60 @@ export default function ChangePasswordPage() {
     }
   }
 
-  if (loading || !user) return null;
+  if (loading || !user) return <TableSkeleton columns={1} rows={3} />;
 
   return (
     <>
       <h1 className={styles.title}>Cambiar contraseña</h1>
       {user.mustChangePassword && (
-        <p className={styles.hint} style={{ marginTop: 0, marginBottom: '1.25rem' }}>
+        <p className={styles.hint}>
           Su contraseña fue generada por el sistema. Debe cambiarla antes de continuar.
         </p>
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <label className={styles.field}>
-          <span className={styles.label}>Contraseña actual</span>
-          <input
-            type="password"
-            autoComplete="current-password"
-            aria-invalid={errors.currentPassword ? 'true' : undefined}
-            aria-describedby={errors.currentPassword ? 'current-password-error' : undefined}
-            {...register('currentPassword', { required: 'Escriba su contraseña actual.' })}
-          />
-          {errors.currentPassword && (
-            <span id="current-password-error" className={styles.fieldError}>
-              {errors.currentPassword.message}
-            </span>
+        <Field label="Contraseña actual" error={errors.currentPassword?.message}>
+          {(fieldProps) => (
+            <PasswordInput
+              {...fieldProps}
+              autoComplete="current-password"
+              {...register('currentPassword', { required: 'Escriba su contraseña actual.' })}
+            />
           )}
-        </label>
+        </Field>
 
-        <label className={styles.field}>
-          <span className={styles.label}>Contraseña nueva</span>
-          <input
-            type="password"
-            autoComplete="new-password"
-            aria-invalid={errors.newPassword ? 'true' : undefined}
-            aria-describedby={errors.newPassword ? 'new-password-error' : undefined}
-            {...register('newPassword', {
-              required: 'Escriba la contraseña nueva.',
-              // The real policy lives in the API and answers 40004 with the reason; this only
-              // saves an obviously doomed round trip.
-              minLength: { value: 12, message: 'Use al menos 12 caracteres.' },
-            })}
-          />
-          {errors.newPassword && (
-            <span id="new-password-error" className={styles.fieldError}>
-              {errors.newPassword.message}
-            </span>
+        <Field label="Contraseña nueva" error={errors.newPassword?.message}>
+          {(fieldProps) => (
+            <PasswordInput
+              {...fieldProps}
+              autoComplete="new-password"
+              {...register('newPassword', {
+                required: 'Escriba la contraseña nueva.',
+                minLength: { value: 12, message: 'Use al menos 12 caracteres.' },
+              })}
+            />
           )}
-        </label>
+        </Field>
 
-        <label className={styles.field}>
-          <span className={styles.label}>Repita la contraseña nueva</span>
-          <input
-            type="password"
-            autoComplete="new-password"
-            aria-invalid={errors.confirmation ? 'true' : undefined}
-            aria-describedby={errors.confirmation ? 'confirmation-error' : undefined}
-            {...register('confirmation', {
-              required: 'Repita la contraseña nueva.',
-              validate: (value) => value === watch('newPassword') || 'Las contraseñas no coinciden.',
-            })}
-          />
-          {errors.confirmation && (
-            <span id="confirmation-error" className={styles.fieldError}>
-              {errors.confirmation.message}
-            </span>
+        <Field label="Repita la contraseña nueva" error={errors.confirmation?.message}>
+          {(fieldProps) => (
+            <PasswordInput
+              {...fieldProps}
+              autoComplete="new-password"
+              {...register('confirmation', {
+                required: 'Repita la contraseña nueva.',
+                deps: ['newPassword'],
+                validate: (value) => value === watch('newPassword') || 'Las contraseñas no coinciden.',
+              })}
+            />
           )}
-        </label>
+        </Field>
 
-        {failure && (
-          <p className={styles.error} role="alert">
-            {failure}
-          </p>
-        )}
+        {failure && <ErrorNote>{failure}</ErrorNote>}
 
-        <button type="submit" className={styles.submit} disabled={isSubmitting}>
-          {isSubmitting ? 'Guardando…' : 'Cambiar contraseña'}
-        </button>
+        <Button type="submit" variant="primary" loading={isSubmitting} className={styles.submitFull}>
+          Cambiar contraseña
+        </Button>
       </form>
     </>
   );

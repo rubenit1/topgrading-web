@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { candidateKeys, searchCandidates } from '@/lib/api/candidate';
@@ -25,14 +26,22 @@ import styles from './page.module.css';
  * The search term is never sent to the audit log. Logging "what was typed" would turn the audit
  * table into a second store of personal data, and it already records that a search happened.
  */
-export default function CandidatesPage() {
-  const [term, setTerm] = useState('');
-  const [query, setQuery] = useState('');
+function CandidatesList() {
+  const searchParams = useSearchParams();
+  const initialTerm = searchParams.get('q') ?? '';
+  const [term, setTerm] = useState(initialTerm);
+  const [query, setQuery] = useState(initialTerm);
 
   // Debounced: the DPI is 13 digits, and one request per keystroke would be thirteen searches
   // for one lookup.
   useEffect(() => {
-    const timer = setTimeout(() => setQuery(term), 300);
+    const timer = setTimeout(() => {
+      setQuery(term);
+      const url = new URL(window.location.href);
+      if (term.trim()) url.searchParams.set('q', term.trim());
+      else url.searchParams.delete('q');
+      window.history.replaceState(null, '', url.pathname + url.search);
+    }, 300);
     return () => clearTimeout(timer);
   }, [term]);
 
@@ -125,5 +134,13 @@ export default function CandidatesPage() {
         )}
       </QueryState>
     </>
+  );
+}
+
+export default function CandidatesPage() {
+  return (
+    <Suspense fallback={null}>
+      <CandidatesList />
+    </Suspense>
   );
 }
