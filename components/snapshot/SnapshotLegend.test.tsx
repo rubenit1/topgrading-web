@@ -131,5 +131,8 @@ describe('Comparative PDF & Candidate Company Legends (Fase 5.bis)', () => {
     } finally {
       await browser.close();
     }
-  });
+    // Mismo motivo que en PrintIsolation.test.ts: este arranca un navegador y el límite por
+    // defecto de 5 s no da margen en un runner cargado. Hoy tarda 2,7 s y pasa, que es
+    // justamente cómo se ve una prueba a punto de volverse intermitente.
+  }, 60_000);
 });

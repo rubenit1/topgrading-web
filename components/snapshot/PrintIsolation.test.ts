@@ -50,5 +50,9 @@ describe('Print Isolation Real Browser Test (P11 pattern - T-32)', () => {
     } finally {
       await browser.close();
     }
-  });
+    // Arrancar un navegador no cabe en el límite por defecto de vitest, que son 5 s y están
+    // pensados para pruebas unitarias. Este test tardó 5034 ms en el runner y tumbó el
+    // despliegue por 34 milisegundos; en una máquina de desarrollo pasaba por poco. Un límite
+    // holgado y explícito es la diferencia entre una prueba y una moneda al aire.
+  }, 60_000);
 });
