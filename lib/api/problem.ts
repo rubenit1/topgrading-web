@@ -33,6 +33,8 @@ export const ErrorCode = {
   vacancyClosed: 42202,
   targetAccountDeactivated: 42203,
 
+  resendRateLimited: 42901,
+
   internal: 50001,
 } as const;
 
