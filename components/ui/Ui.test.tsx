@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { UseQueryResult } from '@tanstack/react-query';
 
 afterEach(() => {
   cleanup();
@@ -75,7 +76,6 @@ describe('ScaleInput component (P7 roving tabindex pattern)', () => {
 
   it('navigates options via ArrowRight keyboard event and triggers onChange', () => {
     const handleChange = vi.fn();
-    const { fireEvent } = require('@testing-library/react');
     render(
       <ScaleInput
         label="Liderazgo"
@@ -95,15 +95,17 @@ describe('ScaleInput component (P7 roving tabindex pattern)', () => {
 describe('QueryState component', () => {
   it('renders ErrorNote and retry button on query error, executing refetch on click', () => {
     const mockRefetch = vi.fn();
+    // `QueryState` sólo lee estas cuatro propiedades. Se afirma contra la forma que consume, no
+    // contra `UseQueryResult` entero: un `as any` apagaría también los errores de verdad, y es lo
+    // que rompía el build — `next build` trata `no-explicit-any` como error, no como aviso.
     const mockQuery = {
       isPending: false,
       isError: true,
       error: new Error('Network error'),
       data: undefined,
       refetch: mockRefetch,
-    } as any;
+    } as unknown as UseQueryResult<string>;
 
-    const { fireEvent } = require('@testing-library/react');
     render(
       <QueryState query={mockQuery} errorText="No se pudieron cargar los datos">
         {(data) => <div>{String(data)}</div>}
