@@ -1,6 +1,6 @@
 'use client';
 
-import { use } from 'react';
+import { use, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Image from 'next/image';
 import { Printer } from 'lucide-react';
@@ -8,7 +8,7 @@ import { getSnapshot, snapshotKeys, toSheet } from '@/lib/api/snapshot';
 import { formatDate, isEmpty } from '@/lib/snapshot/geometry';
 import { SnapshotChart } from '@/components/snapshot/SnapshotChart';
 import { SnapshotHeading } from '@/components/snapshot/SnapshotHeading';
-import { SnapshotLegend } from '@/components/snapshot/SnapshotLegend';
+import { SnapshotLegend, useLegendReady } from '@/components/snapshot/SnapshotLegend';
 import { SheetChronology } from '@/components/snapshot/SheetChronology';
 import { ChartSkeleton, EmptyHistory, SnapshotUnavailable } from '@/components/snapshot/SnapshotStates';
 
@@ -19,6 +19,12 @@ import { ChartSkeleton, EmptyHistory, SnapshotUnavailable } from '@/components/s
 export default function SheetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const applicationId = Number(id);
+  /**
+   * La trayectoria escrita hace legible la hoja para quien no conoce el método, pero suma una
+   * página. Se puede quitar cuando lo que hace falta es el gráfico solo.
+   */
+  const [withDetail, setWithDetail] = useState(true);
+  const legendReady = useLegendReady();
 
   const snapshot = useQuery({
     queryKey: snapshotKeys.one(applicationId),
@@ -52,10 +58,28 @@ export default function SheetPage({ params }: { params: Promise<{ id: string }> 
           Esta es la hoja que recibe {data.header.clientName}. No incluye calificaciones de
           competencias, examen ni la razón de la decisión.
         </p>
-        <button type="button" className="sheetPrint" onClick={() => window.print()}>
-          <Printer size={16} aria-hidden />
-          Imprimir o guardar como PDF
-        </button>
+        <div className="sheetToolbarActions">
+          <label className="sheetToggle">
+            <input
+              type="checkbox"
+              checked={withDetail}
+              onChange={(event) => setWithDetail(event.target.checked)}
+            />
+            Incluir la trayectoria escrita
+            <span className="sheetToggleHint">
+              {withDetail ? 'dos páginas' : 'una página'}
+            </span>
+          </label>
+          <button
+            type="button"
+            className="sheetPrint"
+            disabled={!legendReady}
+            onClick={() => window.print()}
+          >
+            <Printer size={16} aria-hidden />
+            {legendReady ? 'Imprimir o guardar como PDF' : 'Preparando la hoja…'}
+          </button>
+        </div>
       </div>
 
       <article className="sheet">
@@ -66,7 +90,7 @@ export default function SheetPage({ params }: { params: Promise<{ id: string }> 
 
           {!isEmpty(data) && (
             <>
-              <SheetChronology snapshot={data} />
+              {withDetail && <SheetChronology snapshot={data} />}
               <SnapshotLegend snapshot={data} />
             </>
           )}

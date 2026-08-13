@@ -73,8 +73,34 @@
   cursor: pointer;
 }
 
-.sheetPrint:hover {
+.sheetPrint:hover:not(:disabled) {
   background: var(--accent-hover);
+}
+
+.sheetPrint:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.sheetToolbarActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.sheetToggleHint {
+  color: var(--text-faint);
+}
+
+.sheetToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .sheetBody {
@@ -123,6 +149,25 @@
     max-width: none;
     padding: 0;
     background: none;
+  }
+
+  /* Una hoja, no dos. El gráfico se dimensiona por altura en centímetros —el SVG conserva su
+     proporción por el viewBox, así que encoge sin deformarse ni perder nitidez— y el resto del
+     aire se recorta. Con dos páginas la primera quedaba medio vacía y el detalle viajaba solo. */
+  .sheetBody {
+    gap: 0.45cm;
+  }
+
+  .sheetBody svg {
+    height: 8.6cm;
+    width: auto;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+
+  .sheetFoot {
+    margin-top: 0.4cm;
+    padding-top: 0.2cm;
   }
 
   /* Las bandas y las leyendas se imprimen con su color o dejan de significar algo */

@@ -14,6 +14,26 @@ import styles from './SnapshotLegend.module.css';
  * label or a colour sees the legend and the chart agree. That is the whole reason those values
  * live in a catalogue table.
  */
+/**
+ * Si las escalas ya llegaron. La hoja no debe imprimirse antes: las leyendas se piden por red, y
+ * un PDF con los encabezados puestos y nada debajo es peor que uno sin leyendas — el que lo
+ * recibe cree que el documento está incompleto por su lado.
+ */
+export function useLegendReady(): boolean {
+  const ratings = useQuery({
+    queryKey: snapshotKeys.catalog('SUPERVISOR_RATING'),
+    queryFn: () => getCatalog('SUPERVISOR_RATING'),
+    staleTime: 30 * 60 * 1000,
+  });
+  const reasons = useQuery({
+    queryKey: snapshotKeys.catalog('LEAVING_REASON'),
+    queryFn: () => getCatalog('LEAVING_REASON'),
+    staleTime: 30 * 60 * 1000,
+  });
+
+  return ratings.isSuccess && reasons.isSuccess;
+}
+
 export function SnapshotLegend({ snapshot }: { snapshot: SnapshotSheet }) {
   const ratings = useQuery({
     queryKey: snapshotKeys.catalog('SUPERVISOR_RATING'),

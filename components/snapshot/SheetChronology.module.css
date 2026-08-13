@@ -90,3 +90,17 @@
   font-style: italic;
   color: var(--text-muted);
 }
+
+@media print {
+  .table {
+    font-size: 0.72rem;
+  }
+
+  .table td {
+    padding: 0.12cm var(--space-sm);
+  }
+
+  .title {
+    margin-bottom: var(--space-2xs);
+  }
+}

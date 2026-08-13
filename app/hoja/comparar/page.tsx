@@ -8,7 +8,7 @@ import { Printer } from 'lucide-react';
 import { getComparison, snapshotKeys, toSheet } from '@/lib/api/snapshot';
 import { formatDate } from '@/lib/snapshot/geometry';
 import { SnapshotChart, YearAxisStrip } from '@/components/snapshot/SnapshotChart';
-import { SnapshotLegend } from '@/components/snapshot/SnapshotLegend';
+import { SnapshotLegend, useLegendReady } from '@/components/snapshot/SnapshotLegend';
 import { SheetChronology } from '@/components/snapshot/SheetChronology';
 import { ChartSkeleton } from '@/components/snapshot/SnapshotStates';
 import styles from './page.module.css';
@@ -28,6 +28,7 @@ function ComparisonSheet() {
    * contando en ese envío.
    */
   const [detailed, setDetailed] = useState<number[]>([]);
+  const legendReady = useLegendReady();
   const ids = (params.get('ids') ?? '')
     .split(',')
     .map((value) => Number(value.trim()))
@@ -83,9 +84,14 @@ function ComparisonSheet() {
             })}
           </fieldset>
         </div>
-        <button type="button" className="sheetPrint" onClick={() => window.print()}>
+        <button
+          type="button"
+          className="sheetPrint"
+          disabled={!legendReady}
+          onClick={() => window.print()}
+        >
           <Printer size={16} aria-hidden />
-          Imprimir o guardar como PDF
+          {legendReady ? 'Imprimir o guardar como PDF' : 'Preparando la hoja…'}
         </button>
       </div>
 
