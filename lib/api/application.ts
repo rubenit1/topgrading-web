@@ -22,5 +22,8 @@ export const applicationKeys = {
 
 export const getApplication = (id: number) => api.get<Application>(`/application/${id}`);
 
+/** El máximo que acepta el endpoint. Si llegan exactamente estas, hay más y la pantalla lo dice. */
+export const PAGE_SIZE = 100;
+
 export const listApplicationsByVacancy = (vacancyId: number) =>
-  api.get<Application[]>(`/application?vacancyId=${vacancyId}&pageSize=100`);
+  api.get<Application[]>(`/application?vacancyId=${vacancyId}&pageSize=${PAGE_SIZE}`);

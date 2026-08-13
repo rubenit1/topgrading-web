@@ -1,6 +1,8 @@
 'use client';
 
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import Link from 'next/link';
+import { ChevronLeft } from 'lucide-react';
 import styles from './Ui.module.css';
 
 /**
@@ -147,18 +149,30 @@ export function TableSkeleton({ rows = 4, columns = 4 }: { rows?: number; column
   );
 }
 
+/**
+ * `back` es para las pantallas de detalle: se llega a ellas desde un listado y salir por la barra
+ * lateral obliga a acordarse de cuál era. Opcional para que ninguna pantalla existente cambie.
+ */
 export function PageHeader({
   title,
   subtitle,
   actions,
+  back,
 }: {
   title: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
+  back?: { href: string; label: string };
 }) {
   return (
     <header className={styles.pageHeader}>
       <div>
+        {back && (
+          <Link href={back.href} className={styles.pageBack}>
+            <ChevronLeft size={14} aria-hidden />
+            {back.label}
+          </Link>
+        )}
         <h1 className={styles.pageTitle}>{title}</h1>
         {subtitle && <p className={styles.pageSubtitle}>{subtitle}</p>}
       </div>

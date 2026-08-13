@@ -150,7 +150,7 @@ function Progress({ steps, index }: { steps: Step[]; index: number }) {
         aria-valuemax={steps.length}
         aria-label={`Paso ${index + 1} de ${steps.length}`}
       >
-        <div className={styles.progressFill} style={{ width: `${percent}%` }} />
+        <div className={styles.progressFill} style={{ transform: `scaleX(${percent / 100})` }} />
       </div>
       <p className={styles.progressLabel}>
         Paso {index + 1} de {steps.length}

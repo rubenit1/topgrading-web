@@ -75,8 +75,12 @@ export const getVacancyCompetencies = (id: number) =>
   api.get<VacancyCompetency[]>(`/vacancy/${id}/competencies`);
 
 /**
- * Replaces the whole set. At least one is required, there is no upper cap, and a competency that
- * already carries a score cannot be dropped — the server answers `42201` if it is.
+ * Replaces the whole set. At least one is required and a competency that already carries a score
+ * cannot be dropped (`42201`).
+ *
+ * El negocio no puso tope de cantidad, pero el DTO sí: `SetVacancyCompetenciesDto` lleva
+ * `MaxLength(60)` y el catálogo son ~50, así que hoy no se alcanza. Si el catálogo creciera, ese
+ * límite responde 400 y esta pantalla lo mostraría como fallo genérico.
  */
 export const setVacancyCompetencies = (id: number, competencyIds: number[]) =>
   api.put<{ message: string }>(`/vacancy/${id}/competencies`, { competencyIds });

@@ -24,7 +24,14 @@ export const ErrorCode = {
   notSubmittedYet: 40903,
   decisionClosed: 40904,
 
+  /**
+   * Un cajón: cubre más de diez reglas distintas, así que **no se puede derivar de él una causa
+   * concreta**. Un mensaje que afirme una la está inventando; o se nombran todas las posibles, o
+   * la regla se parte en su propio código, como se hizo con los dos de abajo.
+   */
   businessRule: 42201,
+  vacancyClosed: 42202,
+  targetAccountDeactivated: 42203,
 
   internal: 50001,
 } as const;

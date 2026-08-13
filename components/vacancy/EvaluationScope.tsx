@@ -89,9 +89,17 @@ function Competencies({
   // shortlist lands — no effect needed.
   const isEditing = open && (editing ?? hasApplications === false);
 
+  /**
+   * Se pide el catálogo COMPLETO, inactivas incluidas, y después se filtran.
+   *
+   * Con sólo las activas, una competencia que la Admin retiró pero que esta vacante todavía
+   * evalúa no se dibujaba en ninguna fila: no había cómo desmarcarla, y como el servidor rechaza
+   * cualquier lista que la contenga (40401), el alcance de esa vacante quedaba imposible de editar
+   * para siempre. Se muestra sólo si ya está en el conjunto, marcada, para poder sacarla.
+   */
   const catalog = useQuery({
-    queryKey: catalogKeys.competencies(false),
-    queryFn: () => listCompetencies(false),
+    queryKey: catalogKeys.competencies(true),
+    queryFn: () => listCompetencies(true),
     enabled: isEditing,
   });
 
@@ -112,8 +120,9 @@ function Competencies({
   const save = useMutation({
     mutationFn: () => setVacancyCompetencies(vacancyId, [...current]),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: vacancyKeys.competencies(vacancyId) });
-      queryClient.invalidateQueries({ queryKey: vacancyKeys.one(vacancyId) });
+      // Por prefijo: cubre las competencias, la vacante y el listado, que muestra
+      // `competencyCount` y quedaba con el conteo viejo al volver.
+      queryClient.invalidateQueries({ queryKey: ['vacancy'] });
       setSaved(
         current.size === 1
           ? 'Listo. Esta vacante evalúa 1 competencia.'
@@ -164,7 +173,16 @@ function Competencies({
         </p>
 
         {open && !isEditing && (
-          <Button onClick={() => setEditing(true)}>Editar competencias</Button>
+          // El "listo, se guardó" se limpia al volver a editar, no al cancelar: si no, entrar y
+          // salir sin tocar nada lo hacía reaparecer como si se acabara de guardar.
+          <Button
+            onClick={() => {
+              setSaved(null);
+              setEditing(true);
+            }}
+          >
+            Editar competencias
+          </Button>
         )}
 
         {isEditing && (
@@ -232,11 +250,17 @@ function Competencies({
  * guardar" would send the recruiter looking for a mistake she did not make.
  */
 function competencyFailure(error: unknown): string {
+  // La vacante pudo cerrarse desde otra sesión mientras esta lista estaba abierta.
+  if (error instanceof ApiError && error.is(ErrorCode.vacancyClosed)) {
+    return 'Esta vacante se cerró mientras editabas. Un proceso cerrado ya no cambia lo que evalúa.';
+  }
   if (error instanceof ApiError && error.is(ErrorCode.businessRule)) {
     return 'Mientras editabas, alguien calificó una de las competencias que estabas quitando. Ya no se puede quitar: recargá la lista y volvé a intentar.';
   }
+  // 40401 lo devuelve tanto una competencia desconocida o retirada como una vacante que ya no
+  // está (`fn_vacancy_set_competencies`), y el código no las separa.
   if (error instanceof ApiError && error.is(ErrorCode.notFound)) {
-    return 'Alguna de las competencias elegidas ya no está en el catálogo. Recargá la lista.';
+    return 'Algo de lo que se está guardando ya no existe: una competencia retirada del catálogo, o la vacante misma. Recargá la página.';
   }
   return 'No se pudieron guardar las competencias. Nada cambió; intentá de nuevo.';
 }
@@ -299,7 +323,10 @@ function EditableList({
   }
 
   const needle = term.trim().toLowerCase();
-  const groups = groupByCategory(catalog.data ?? []);
+  // Una competencia retirada sólo aparece si esta vacante todavía la evalúa: hay que poder
+  // sacarla, pero no volver a agregarla.
+  const offered = (catalog.data ?? []).filter((item) => item.active || selected.has(item.id));
+  const groups = groupByCategory(offered);
 
   const visible = groups
     .map(([category, list]) => {
@@ -349,6 +376,9 @@ function EditableList({
                       <span>{item.name}</span>
                       {/* Se explica en palabras, no con un ícono: es una razón, no una insignia. */}
                       {locked && <span className={styles.scoredTag}>ya calificada</span>}
+                      {!item.active && (
+                        <span className={styles.scoredTag}>retirada del catálogo</span>
+                      )}
                     </label>
                   </li>
                 );
@@ -428,6 +458,26 @@ function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolea
 
   if (questions.isPending) return <ListSkeleton rows={2} />;
 
+  /**
+   * Sin esta rama, una lectura fallida se veía idéntica a "no hay ninguna": `data` en undefined
+   * daba una lista vacía, la pantalla ofrecía "Agregar preguntas" y, como el PUT reemplaza el
+   * conjunto entero, guardar una borraba las que sí existían y la reclutadora nunca vio. Un vacío
+   * que en realidad es un error no es una pantalla muda: acá cuesta datos.
+   */
+  if (questions.isError) {
+    return (
+      <div className={styles.block}>
+        <ErrorNote>
+          No se pudieron cargar las preguntas de cultura, así que no se pueden editar sin arriesgar
+          las que ya haya.{' '}
+          <button type="button" className={styles.retry} onClick={() => questions.refetch()}>
+            Reintentar
+          </button>
+        </ErrorNote>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.block}>
       <div className={styles.blockHead}>
@@ -438,8 +488,13 @@ function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolea
               ? '1 pregunta de cultura'
               : `${baseline.length} preguntas de cultura`}
         </p>
-        {open && !editing && !frozen && (
-          <Button onClick={() => setEditing(true)}>
+        {open && !editing && !frozen && questions.isSuccess && (
+          <Button
+            onClick={() => {
+              setSaved(false);
+              setEditing(true);
+            }}
+          >
             {baseline.length === 0 ? 'Agregar preguntas' : 'Editar preguntas'}
           </Button>
         )}
@@ -494,7 +549,11 @@ function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolea
       )}
 
       {save.isError && !frozen && (
-        <ErrorNote>No se pudieron guardar las preguntas. Nada cambió; intentá de nuevo.</ErrorNote>
+        <ErrorNote>
+          {save.error instanceof ApiError && save.error.is(ErrorCode.vacancyClosed)
+            ? 'Esta vacante se cerró mientras editabas. Un proceso cerrado ya no cambia sus preguntas.'
+            : 'No se pudieron guardar las preguntas. Nada cambió; intentá de nuevo.'}
+        </ErrorNote>
       )}
 
       {editing && (

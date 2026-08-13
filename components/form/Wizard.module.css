@@ -50,9 +50,11 @@
 
 .progressFill {
   height: 100%;
+  width: 100%;
+  transform-origin: left;
   /* El cian de la marca aquí sí: es relleno, no letra. */
   background: var(--brand-cyan);
-  transition: width var(--duration) var(--ease-out);
+  transition: transform var(--duration) var(--ease-out);
 }
 
 .progressLabel {

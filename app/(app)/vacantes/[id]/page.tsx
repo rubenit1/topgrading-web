@@ -6,10 +6,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { BarChart3, Mail, UserPlus } from 'lucide-react';
 import { getVacancy, setVacancyOpen, vacancyKeys } from '@/lib/api/vacancy';
-import { applicationKeys, listApplicationsByVacancy } from '@/lib/api/application';
+import { applicationKeys, listApplicationsByVacancy, PAGE_SIZE } from '@/lib/api/application';
 import { candidateKeys, enrolCandidate, resendCredentials } from '@/lib/api/candidate';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
+import { validateNationalId } from '@/lib/validation/nationalId';
 import {
   Button,
   EmptyState,
@@ -31,10 +32,18 @@ const MAX_COMPARED = 3;
  * The hub of a process: who is in the shortlist, where each of them stands, and the way into the
  * Snapshot — individually, or two or three side by side, which is the deliverable the owner asked
  * for by name.
+ *
+ * El `key` no es decorativo. En el App Router, ir de /vacantes/1 a /vacantes/2 reconcilia este
+ * mismo componente en vez de remontarlo, así que sin él sobreviven la selección para comparar, el
+ * formulario abierto, la confirmación de cierre y —lo peor— el estado "estas preguntas ya no se
+ * pueden cambiar", que aparecería en una vacante donde nadie respondió nada.
  */
 export default function VacancyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const vacancyId = Number(id);
+  return <Vacancy key={id} vacancyId={Number(id)} />;
+}
+
+function Vacancy({ vacancyId }: { vacancyId: number }) {
   const queryClient = useQueryClient();
 
   const [selected, setSelected] = useState<number[]>([]);
@@ -55,12 +64,38 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
     },
   });
 
-  if (vacancy.isError) return <ErrorNote>No se encontró la vacante.</ErrorNote>;
-  if (vacancy.isPending) return <TableSkeleton columns={4} />;
+  // Un 500 o una caída de red no son "no existe". Decirle a la reclutadora que la vacante no está
+  // cuando el servidor se cayó la manda a buscar un problema que no tiene.
+  if (vacancy.isError) {
+    const missing = vacancy.error instanceof ApiError && vacancy.error.status === 404;
+
+    return (
+      <>
+        <ErrorNote>
+          {missing
+            ? 'Esta vacante no existe o fue dada de baja.'
+            : 'No se pudo cargar la vacante. Puede ser un problema momentáneo del servidor.'}
+        </ErrorNote>
+        <p className={styles.backNote}>
+          <Link href="/vacantes">Volver a las vacantes</Link>
+        </p>
+      </>
+    );
+  }
+
+  if (vacancy.isPending) return <TableSkeleton columns={5} />;
 
   const data = vacancy.data;
   // Only a submitted history can be drawn, so anyone still filling theirs in cannot be compared.
   const comparable = (applications.data ?? []).filter((application) => application.submittedAt !== null);
+
+  // La selección se poda contra la lista vigente, no sólo al pintar los nombres: si alguien deja
+  // de ser comparable entre refrescos, el contador decía "2 de 3" con un nombre y el enlace se
+  // llevaba un id muerto a la lámina.
+  const picked = selected.filter((id) => comparable.some((application) => application.id === id));
+  const pickedNames = picked.map(
+    (id) => comparable.find((application) => application.id === id)!.candidateName,
+  );
 
   function toggleSelection(applicationId: number) {
     setSelected((current) =>
@@ -76,10 +111,15 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
     <>
       <PageHeader
         title={data.positionName}
+        back={{ href: '/vacantes', label: 'Vacantes' }}
         subtitle={
           <>
-            {data.clientName} · {data.templateName} · {data.competencyCount} competencias · a cargo
-            de {data.recruiterName}
+            {data.clientName} · {data.templateName} · {data.competencyCount} competencias
+            {/* De quién es el proceso no es un pie de página: la base es compartida y saber a
+                quién preguntarle es la mitad de retomar el trabajo de otra. */}
+            <span className={styles.owner}>
+              A cargo de <strong>{data.recruiterName}</strong>
+            </span>
           </>
         }
         actions={
@@ -98,13 +138,18 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
               <Button onClick={() => setConfirmingClose(true)}>Cerrar proceso</Button>
             </>
           ) : (
-            <Button
-              variant="primary"
-              loading={toggleOpen.isPending}
-              onClick={() => toggleOpen.mutate(true)}
-            >
-              Reabrir proceso
-            </Button>
+            // Reabrir la vacante de un cliente retirado lo rechaza el servidor siempre
+            // (`fn_crud_vacancy`, opción O). Ofrecer el botón invita a reintentar algo que nunca
+            // va a funcionar, y el dato para saberlo ya viene en el DTO.
+            data.clientActive && (
+              <Button
+                variant="primary"
+                loading={toggleOpen.isPending}
+                onClick={() => toggleOpen.mutate(true)}
+              >
+                Reabrir proceso
+              </Button>
+            )
           )
         }
       />
@@ -139,44 +184,71 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
       {!data.open && (
         <p className={styles.closedNote}>
           Este proceso está cerrado: se puede consultar y comparar historiales, pero no inscribir a
-          nadie, evaluar ni reenviar accesos. Reabrilo para retomarlo.
+          nadie, evaluar ni reenviar accesos.{' '}
+          {data.clientActive
+            ? 'Reabrilo para retomarlo.'
+            : 'No se puede reabrir mientras el cliente esté dado de baja.'}
         </p>
       )}
 
       {enrolling && data.open && <EnrolForm vacancyId={vacancyId} onDone={() => setEnrolling(false)} />}
 
-      <section aria-labelledby="terna">
+      {/* "Candidatos" a secas ya significa otra cosa en la barra lateral: todas las personas de la
+          base. Acá son las de este proceso. (El id decía `terna`, que sería exacto sólo cuando son
+          tres.) */}
+      <section aria-labelledby="candidatos-proceso">
         <div className={styles.sectionHead}>
-          <h2 id="terna" className={styles.sectionTitle}>
-            Candidatos
+          <h2 id="candidatos-proceso" className={styles.sectionTitle}>
+            Candidatos de este proceso
           </h2>
+        </div>
 
-          {/* The comparison lives here because a shortlist is what gets compared: the sheet is
-              for one vacancy, and the API refuses to mix them. */}
-          <div className={styles.compareBar}>
-            <span className={styles.compareHint}>
-              {selected.length === 0
-                ? `Elegí 2 o 3 para armar la lámina comparativa`
-                : `${selected.length} de ${MAX_COMPARED} elegidos`}
-            </span>
-            {/* Un enlace, no un botón: lleva a otra pantalla. Deshabilitado se rinde como texto
-                para que no quede un enlace que no lleva a ninguna parte. */}
-            {selected.length >= 2 ? (
-              <Link
-                href={`/snapshot/comparar?ids=${selected.join(',')}`}
-                className={styles.compareLink}
-              >
-                <BarChart3 size={16} aria-hidden />
-                Comparar
-              </Link>
-            ) : (
-              <span className={`${styles.compareLink} ${styles.compareLinkOff}`} aria-disabled="true">
-                <BarChart3 size={16} aria-hidden />
-                Comparar
+        {/* La lámina comparativa es lo que la propietaria pidió por nombre, y vivía como una pista
+            de 13 px dentro del encabezado. Ahora ocupa una franja propia que dice a quiénes lleva
+            elegidos — antes eso había que leerlo casilla por casilla.
+
+            Un solo hueco con dos contenidos, y reservado desde que comparar es posible: si la
+            franja apareciera al marcar la primera casilla, empujaría la tabla justo cuando la mano
+            va hacia la segunda. */}
+        {comparable.length >= 2 && (
+          <div className={styles.compareSlot}>
+            {picked.length === 0 ? (
+              <span className={styles.compareHint}>
+                Elegí 2 o 3 para armar la lámina comparativa
               </span>
+            ) : (
+              <div className={styles.selectionBar} role="region" aria-label="Selección para comparar">
+                <div className={styles.selectionWho}>
+                  <span className={styles.selectionCount} data-numeric>
+                    {picked.length} de {MAX_COMPARED}
+                  </span>
+                  <span className={styles.selectionNames}>{pickedNames.join(' · ')}</span>
+                </div>
+
+                <div className={styles.selectionActions}>
+                  <Button variant="ghost" onClick={() => setSelected([])}>
+                    Quitar selección
+                  </Button>
+                  {/* Un enlace, no un botón: lleva a otra pantalla. Con uno solo elegido todavía
+                      no hay comparación, y decirlo sirve más que un control apagado y mudo. */}
+                  {picked.length >= 2 ? (
+                    <Link
+                      href={`/snapshot/comparar?ids=${picked.join(',')}`}
+                      className={styles.compareLink}
+                    >
+                      <BarChart3 size={16} aria-hidden />
+                      Comparar {picked.length}
+                    </Link>
+                  ) : (
+                    <span className={styles.selectionPending}>
+                      Elegí a alguien más para comparar
+                    </span>
+                  )}
+                </div>
+              </div>
             )}
           </div>
-        </div>
+        )}
 
         {applications.isPending && <TableSkeleton columns={5} />}
 
@@ -221,20 +293,23 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
             <tbody>
               {applications.data.map((application) => {
                 const submitted = application.submittedAt !== null;
-                const checked = selected.includes(application.id);
+                const checked = picked.includes(application.id);
 
                 return (
                   <tr key={application.id}>
                     <td className={styles.pick}>
                       {/* La etiqueta existe para el área de clic: la casilla nativa mide ~13 px y
                           WCAG 2.2 AA (2.5.8) pide 24. */}
-                      <label className={styles.pickTarget}>
+                      {/* La razón por la que la casilla está apagada viaja con la casilla. Antes
+                          había que cruzarla con una etiqueta gris de la columna de al lado, o
+                          adivinar. */}
+                      <label className={styles.pickTarget} title={pickReason(application, checked, picked.length)}>
                         <input
                           type="checkbox"
                           checked={checked}
-                          disabled={!submitted || (!checked && selected.length >= MAX_COMPARED)}
+                          disabled={!submitted || (!checked && picked.length >= MAX_COMPARED)}
                           onChange={() => toggleSelection(application.id)}
-                          aria-label={`Comparar a ${application.candidateName}`}
+                          aria-label={pickReason(application, checked, picked.length)}
                         />
                       </label>
                     </td>
@@ -246,19 +321,27 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
                       <StatusTag code={application.statusCode} name={application.statusName} />
                     </td>
                     <td>
+                      {/* Era el dato más cargado de la fila y el único que no llevaba a ninguna
+                          parte. El historial las lista una por una, que es lo que hace falta para
+                          preparar la entrevista. */}
                       {application.flagCount > 0 ? (
-                        <span className={styles.flags}>
+                        <Link href={`/snapshot/${application.id}`} className={styles.flags}>
                           {application.flagCount}{' '}
                           {application.flagCount === 1 ? 'inconsistencia' : 'inconsistencias'}
-                        </span>
+                        </Link>
                       ) : (
                         <span className={styles.muted}>—</span>
                       )}
                     </td>
                     <td className={styles.rowActions}>
                       <div className={styles.rowActionsInner}>
+                        {/* Cuatro acciones del mismo peso no son una fila, son un menú. Evaluar es
+                            lo que sigue para quien ya envió; el resto acompaña. */}
                         {submitted && data.open && (
-                          <Link href={`/evaluacion/${application.id}`} className={styles.action}>
+                          <Link
+                            href={`/evaluacion/${application.id}`}
+                            className={`${styles.action} ${styles.actionPrimary}`}
+                          >
                             Evaluar
                           </Link>
                         )}
@@ -285,6 +368,14 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
             {comparable.length}.
           </p>
         )}
+
+        {/* El endpoint tope es 100 por página y la respuesta no trae el total, así que no se puede
+            paginar de verdad sin cambiar la API. Lo que sí se puede es no truncar en silencio. */}
+        {applications.data?.length === PAGE_SIZE && (
+          <p className={styles.compareNote}>
+            Se muestran los primeros {PAGE_SIZE} candidatos de este proceso.
+          </p>
+        )}
       </section>
 
       {/* Debajo de la terna: el trabajo diario de esta pantalla es la lista de candidatos. La
@@ -293,16 +384,36 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
         vacancyId={vacancyId}
         templateName={data.templateName}
         open={data.open}
-        hasApplications={applications.data && applications.data.length > 0}
+        // Desde `isSuccess`, no desde `data`: si la lista falla, `undefined` dejaría la sección
+        // sin auto-abrir para siempre, justo en la vacante nueva para la que existe el auto-abrir.
+        hasApplications={applications.isSuccess ? applications.data.length > 0 : undefined}
       />
     </>
   );
 }
 
 /**
- * El reenvío tiene límite del lado del servidor, así que el caso frecuente no es el fallo de red:
- * es "ya se reenvió demasiadas veces". Sin `onError` ese era justo el que se tragaba, y la
- * reclutadora se quedaba creyendo que el correo salió.
+ * Qué dice la casilla de comparar. Cuando está apagada, dice por qué: un control deshabilitado sin
+ * explicación deja a la reclutadora probando clics para descubrir la regla.
+ */
+function pickReason(
+  application: { candidateName: string; submittedAt: string | null },
+  checked: boolean,
+  selectedCount: number,
+): string {
+  if (application.submittedAt === null) {
+    return `${application.candidateName} todavía no envía su historial, así que no se puede comparar`;
+  }
+  if (!checked && selectedCount >= MAX_COMPARED) {
+    return `Ya elegiste ${MAX_COMPARED}. Quitá a alguien para comparar a ${application.candidateName}`;
+  }
+  return `Comparar a ${application.candidateName}`;
+}
+
+/**
+ * Sin `onError` el fallo se tragaba entero y la reclutadora se quedaba creyendo que el correo
+ * salió. Ojo con lo que se le dice: este endpoint sólo puede devolver 40401 y 40302, así que
+ * cualquier mensaje más específico que eso estaría inventando una causa.
  */
 function ResendButton({ candidateId }: { candidateId: number }) {
   const [sent, setSent] = useState(false);
@@ -315,11 +426,18 @@ function ResendButton({ candidateId }: { candidateId: number }) {
       setSent(true);
     },
     onError: (error) => {
-      setFailure(
-        error instanceof ApiError && error.is(ErrorCode.businessRule)
-          ? 'No se reenvió: ya se mandó el acceso varias veces. Probá más tarde.'
-          : 'No se reenvió el acceso. Intentá de nuevo.',
-      );
+      // Los únicos códigos que este endpoint puede devolver son 40401 y 40302
+      // (`fn_auth_resend_candidate_credentials`). El 429 no trae `errorCode` propio: lo pone el
+      // limitador global y `toApiError` lo sintetiza, así que se mira el status.
+      if (error instanceof ApiError && error.is(ErrorCode.targetNotCandidate)) {
+        setFailure('Esa cuenta no es la de un candidato, así que no se le puede reenviar acceso.');
+        return;
+      }
+      if (error instanceof ApiError && error.status === 429) {
+        setFailure('Demasiados intentos seguidos. Esperá un momento y volvé a probar.');
+        return;
+      }
+      setFailure('No se reenvió el acceso. Intentá de nuevo.');
     },
   });
 
@@ -383,10 +501,14 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
         setFailure('Esta persona ya está inscrita en esta vacante.');
         return;
       }
-      // 42201 llega cuando la vacante se cerró desde otra sesión: la base es compartida y el
-      // botón que abrió este formulario pudo dejar de existir mientras se escribía.
-      if (error instanceof ApiError && error.is(ErrorCode.businessRule)) {
+      // Los dos casos salían como 42201 y no había forma de distinguirlos; ahora cada uno tiene
+      // su código registrado, así que el mensaje puede afirmar la causa real.
+      if (error instanceof ApiError && error.is(ErrorCode.vacancyClosed)) {
         setFailure('Esta vacante se cerró. Reabrila para poder inscribir a alguien.');
+        return;
+      }
+      if (error instanceof ApiError && error.is(ErrorCode.targetAccountDeactivated)) {
+        setFailure('La cuenta de esa persona está dada de baja. Reactivala desde Usuarios.');
         return;
       }
       setFailure('No se pudo inscribir. Revisá los datos e intentá de nuevo.');
@@ -405,16 +527,19 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
       <div className={styles.formGrid}>
         <Field
           label="DPI"
-          hint="13 dígitos. Es lo que reconoce a alguien que ya pasó por otro proceso."
+          hint="13 dígitos, como viene en el documento. Es lo que reconoce a alguien que ya pasó por otro proceso."
           error={errors.nationalId?.message}
         >
           <TextInput
+            // El formulario aparece porque la reclutadora acaba de pedirlo; llevar el foco al
+            // primer campo evita que quien navega por teclado no sepa que apareció.
+            autoFocus
             inputMode="numeric"
             autoComplete="off"
             placeholder="1234567890123"
             {...register('nationalId', {
               required: 'Escribí el DPI.',
-              pattern: { value: /^\d{13}$/, message: 'El DPI son 13 dígitos.' },
+              validate: validateNationalId,
             })}
           />
         </Field>
