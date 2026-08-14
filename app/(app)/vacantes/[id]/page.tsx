@@ -157,8 +157,8 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
       {confirmingClose && data.open && (
         <div className={styles.confirm} role="group" aria-label="Confirmar cierre del proceso">
           <p className={styles.confirmText}>
-            Al cerrar, este proceso queda solo para consultar: no se podrá inscribir a nadie,
-            evaluar ni reenviar accesos. Se puede reabrir después.
+            Al cerrar, este proceso queda solo para consultar: no se podrá inscribir a nadie ni
+            evaluar. Se puede reabrir después.
           </p>
           <div className={styles.confirmActions}>
             <Button variant="ghost" onClick={() => setConfirmingClose(false)}>
@@ -184,7 +184,7 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
       {!data.open && (
         <p className={styles.closedNote}>
           Este proceso está cerrado: se puede consultar y comparar historiales, pero no inscribir a
-          nadie, evaluar ni reenviar accesos.{' '}
+          nadie ni evaluar.{' '}
           {data.clientActive
             ? 'Reabrilo para retomarlo.'
             : 'No se puede reabrir mientras el cliente esté dado de baja.'}

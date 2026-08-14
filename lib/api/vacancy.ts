@@ -26,7 +26,7 @@ export type VacancyCompetency = {
   scored: boolean;
 };
 
-export type CultureQuestion = { id: number; questionText: string; sortOrder: number; frozen?: boolean };
+export type CultureQuestion = { id: number; questionText: string; sortOrder: number; frozen: boolean };
 
 export type Client = {
   id: number;
