@@ -1,13 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus, Search } from 'lucide-react';
 import {
   catalogKeys,
+  deactivateClient,
   deactivateCompetency,
+  listClients,
   listCompetencies,
+  reactivateClient,
   reactivateCompetency,
+  type Client,
   type Competency,
 } from '@/lib/api/catalog';
 import { QuestionList } from '@/components/catalog/QuestionList';
@@ -17,20 +23,57 @@ import {
   ErrorNote,
   InlineConfirm,
   PageHeader,
+  StatusTag,
+  TableShell,
   TableSkeleton,
   TextInput,
 } from '@/components/ui/Ui';
 import styles from './page.module.css';
 
-/**
- * The competency catalogue: 50 entries shared by every vacancy, and the questions that belong to
- * each one. Admin only, and the API says so too.
- *
- * A vacancy copies its competencies at creation, so editing one here never rewrites an evaluation
- * already under way. That is what makes this screen safe to use during a live process — and it is
- * worth saying on the page, because it is not obvious.
- */
-export default function CatalogPage() {
+function CatalogContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const activeTab = searchParams.get('tab') === 'clientes' ? 'clientes' : 'competencias';
+
+  function setTab(tab: 'competencias' | 'clientes') {
+    const next = new URLSearchParams(searchParams.toString());
+    if (tab === 'competencias') {
+      next.delete('tab');
+    } else {
+      next.set('tab', tab);
+    }
+    router.replace(`${pathname}${next.toString() ? `?${next.toString()}` : ''}`);
+  }
+
+  return (
+    <>
+      <nav className={styles.tabs} aria-label="Pestañas de catálogos">
+        <button
+          type="button"
+          className={`${styles.tab} ${activeTab === 'competencias' ? styles.tabActive : ''}`}
+          onClick={() => setTab('competencias')}
+          aria-current={activeTab === 'competencias' ? 'page' : undefined}
+        >
+          Competencias
+        </button>
+        <button
+          type="button"
+          className={`${styles.tab} ${activeTab === 'clientes' ? styles.tabActive : ''}`}
+          onClick={() => setTab('clientes')}
+          aria-current={activeTab === 'clientes' ? 'page' : undefined}
+        >
+          Empresas cliente
+        </button>
+      </nav>
+
+      {activeTab === 'competencias' ? <CompetenciesSection /> : <ClientsSection />}
+    </>
+  );
+}
+
+function CompetenciesSection() {
   const [term, setTerm] = useState('');
   const [showInactive, setShowInactive] = useState(false);
   const [expanded, setExpanded] = useState<number | null>(null);
@@ -91,7 +134,11 @@ export default function CatalogPage() {
       </div>
 
       {competencies.isPending && <TableSkeleton columns={3} rows={8} />}
-      {competencies.isError && <ErrorNote>No se pudo cargar el catálogo.</ErrorNote>}
+      {competencies.isError && (
+        <ErrorNote onRetry={() => competencies.refetch()}>
+          No se pudo cargar el catálogo de competencias.
+        </ErrorNote>
+      )}
 
       {competencies.data && filtered.length === 0 && (
         <EmptyState
@@ -149,55 +196,248 @@ function CompetencyRow({
       <div className={styles.rowMain}>
         <button
           type="button"
+          onClick={onToggle}
           className={styles.disclosure}
           aria-expanded={expanded}
-          onClick={onToggle}
+          aria-controls={`competency-questions-${competency.id}`}
         >
-          {expanded ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
+          {expanded ? (
+            <ChevronDown size={18} aria-hidden />
+          ) : (
+            <ChevronRight size={18} aria-hidden />
+          )}
           <span className={styles.number} data-numeric>
             {competency.number}
           </span>
-          <span className={styles.name}>
-            {competency.name}
+          <div>
+            <span className={styles.name}>{competency.name}</span>
             <span className={styles.definition}>{competency.definition}</span>
-          </span>
+          </div>
         </button>
 
         <div className={styles.rowAside}>
-          <span className={styles.questionCount} data-numeric>
-            {competency.questionCount === 0
-              ? 'sin preguntas'
-              : `${competency.questionCount} ${competency.questionCount === 1 ? 'pregunta' : 'preguntas'}`}
-          </span>
           {competency.trainabilityName && (
             <span className={styles.trainability}>{competency.trainabilityName}</span>
           )}
-          {competency.active ? (
-            <InlineConfirm
-              trigger={(openConfirm) => (
-                <Button variant="ghost" onClick={openConfirm}>
-                  Dar de baja
-                </Button>
-              )}
-              consequence={`Dar de baja la competencia "${competency.name}". Las vacantes existentes conservarán su copia y se podrá reactivar después.`}
-              confirmLabel="Dar de baja"
-              pending={toggleActive.isPending}
-              onConfirm={() => toggleActive.mutate()}
-            />
-          ) : (
-            <Button
-              variant="secondary"
-              loading={toggleActive.isPending}
-              onClick={() => toggleActive.mutate()}
-            >
-              Reactivar
-            </Button>
-          )}
+          <span className={styles.questionCount} data-numeric>
+            {competency.questionCount}{' '}
+            {competency.questionCount === 1 ? 'pregunta' : 'preguntas'}
+          </span>
+          <InlineConfirm
+            trigger={(open) => (
+              <Button
+                type="button"
+                variant={competency.active ? 'ghost' : 'secondary'}
+                onClick={open}
+              >
+                {competency.active ? 'Dar de baja' : 'Reactivar'}
+              </Button>
+            )}
+            consequence={
+              competency.active
+                ? 'La competencia no aparecerá en nuevas vacantes.'
+                : 'La competencia volverá a estar disponible.'
+            }
+            confirmLabel={competency.active ? 'Dar de baja' : 'Reactivar'}
+            pending={toggleActive.isPending}
+            onConfirm={() => toggleActive.mutate()}
+          />
         </div>
       </div>
 
       {failure && <ErrorNote>{failure}</ErrorNote>}
-      {expanded && <QuestionList competencyId={competency.id} />}
+
+      {expanded && (
+        <div id={`competency-questions-${competency.id}`}>
+          <QuestionList competencyId={competency.id} />
+        </div>
+      )}
     </li>
+  );
+}
+
+function ClientsSection() {
+  const queryClient = useQueryClient();
+  const [term, setTerm] = useState('');
+  const [showInactive, setShowInactive] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const clientsQuery = useQuery({
+    queryKey: catalogKeys.clients(1, 100),
+    queryFn: () => listClients(1, 100),
+  });
+
+  const toggleClientActive = useMutation({
+    mutationFn: (client: Client) =>
+      client.active ? deactivateClient(client.id) : reactivateClient(client.id),
+    onSuccess: () => {
+      setActionError(null);
+      queryClient.invalidateQueries({ queryKey: ['client'] });
+    },
+    onError: (error: unknown) => {
+      const msg = error instanceof Error ? error.message : 'No se pudo cambiar el estado del cliente.';
+      setActionError(msg);
+    },
+  });
+
+  const filtered = useMemo(() => {
+    const list = clientsQuery.data ?? [];
+    const needle = term.trim().toLowerCase();
+
+    return list.filter((client) => {
+      if (!showInactive && !client.active) return false;
+      if (!needle) return true;
+
+      return (
+        client.name.toLowerCase().includes(needle) ||
+        (client.nit && client.nit.toLowerCase().includes(needle)) ||
+        (client.contactName && client.contactName.toLowerCase().includes(needle)) ||
+        (client.email && client.email.toLowerCase().includes(needle))
+      );
+    });
+  }, [clientsQuery.data, term, showInactive]);
+
+  return (
+    <>
+      <PageHeader
+        title="Catálogo de empresas cliente"
+        subtitle="Empresas para las que Assertive realiza procesos de selección. Administrar datos fiscales, personas de contacto e histórico mensual."
+        actions={
+          <Link href="/catalogos/clientes/nuevo">
+            <Button variant="primary">
+              <Plus size={15} aria-hidden /> Nueva empresa
+            </Button>
+          </Link>
+        }
+      />
+
+      <div className={styles.toolbar}>
+        <div className={styles.searchRow}>
+          <Search size={18} aria-hidden className={styles.searchIcon} />
+          <TextInput
+            type="search"
+            value={term}
+            onChange={(event) => setTerm(event.target.value)}
+            placeholder="Buscar por nombre, NIT, contacto o correo"
+            aria-label="Buscar empresas cliente"
+            className={styles.search}
+          />
+        </div>
+
+        <label className={styles.toggle}>
+          <input
+            type="checkbox"
+            checked={showInactive}
+            onChange={(event) => setShowInactive(event.target.checked)}
+          />
+          Mostrar las dadas de baja
+        </label>
+      </div>
+
+      {actionError && <ErrorNote>{actionError}</ErrorNote>}
+
+      {clientsQuery.isPending && <TableSkeleton columns={6} rows={6} />}
+      {clientsQuery.isError && (
+        <ErrorNote onRetry={() => clientsQuery.refetch()}>
+          No se pudo cargar el catálogo de empresas cliente.
+        </ErrorNote>
+      )}
+
+      {clientsQuery.data && filtered.length === 0 && (
+        <EmptyState
+          title={term ? `Ninguna empresa coincide con "${term}"` : 'No hay empresas registradas'}
+          body={
+            term
+              ? 'Probá con otra parte del nombre, NIT o persona de contacto.'
+              : 'Podés dar de alta la primera empresa cliente desde el botón superior.'
+          }
+        />
+      )}
+
+      {clientsQuery.data && filtered.length > 0 && (
+        <TableShell>
+          <thead>
+            <tr>
+              <th scope="col">Empresa</th>
+              <th scope="col">NIT</th>
+              <th scope="col">Contacto</th>
+              <th scope="col">Teléfono / Correo</th>
+              <th scope="col">Vacantes</th>
+              <th scope="col">Estado</th>
+              <th scope="col">
+                <span className="sr-only">Acciones</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((client) => (
+              <tr key={client.id}>
+                <td>
+                  <Link href={`/catalogos/clientes/${client.id}`} className={styles.clientLink}>
+                    {client.name}
+                  </Link>
+                </td>
+                <td data-numeric>{client.nit || '—'}</td>
+                <td>{client.contactName || '—'}</td>
+                <td>
+                  <div className={styles.contactInfo}>
+                    {client.contactPhone1 && (
+                      <span className={styles.contactPhone} data-numeric>
+                        {client.contactPhone1}
+                      </span>
+                    )}
+                    {client.contactPhone2 && (
+                      <span className={styles.contactPhone} data-numeric>
+                        {client.contactPhone2}
+                      </span>
+                    )}
+                    {client.email && <span className={styles.contactEmail}>{client.email}</span>}
+                    {!client.contactPhone1 && !client.contactPhone2 && !client.email && '—'}
+                  </div>
+                </td>
+                <td data-numeric>
+                  {client.vacancyCount} {client.openCount > 0 ? `(${client.openCount} activas)` : ''}
+                </td>
+                <td>
+                  <StatusTag
+                    code={client.active ? 'ACTIVE' : 'INACTIVE'}
+                    name={client.active ? 'Activa' : 'De baja'}
+                  />
+                </td>
+                <td>
+                  <InlineConfirm
+                    trigger={(open) => (
+                      <Button
+                        type="button"
+                        variant={client.active ? 'ghost' : 'secondary'}
+                        onClick={open}
+                      >
+                        {client.active ? 'Dar de baja' : 'Reactivar'}
+                      </Button>
+                    )}
+                    consequence={
+                      client.active
+                        ? 'La empresa no estará disponible para nuevas vacantes.'
+                        : 'La empresa volverá a estar activa.'
+                    }
+                    confirmLabel={client.active ? 'Dar de baja' : 'Reactivar'}
+                    pending={toggleClientActive.isPending}
+                    onConfirm={() => toggleClientActive.mutate(client)}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </TableShell>
+      )}
+    </>
+  );
+}
+
+export default function CatalogPage() {
+  return (
+    <Suspense fallback={<TableSkeleton columns={4} rows={6} />}>
+      <CatalogContent />
+    </Suspense>
   );
 }

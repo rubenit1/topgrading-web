@@ -31,10 +31,16 @@ export type CultureQuestion = { id: number; questionText: string; sortOrder: num
 export type Client = {
   id: number;
   name: string;
+  contactName?: string | null;
+  contactPhone1?: string | null;
+  contactPhone2?: string | null;
+  email?: string | null;
+  nit?: string | null;
   vacancyCount: number;
   openCount: number;
   active: boolean;
   createdAt: string;
+  totalCount?: number;
 };
 
 export type PositionTemplate = { id: number; code: string; name: string; competencyCount: number };
