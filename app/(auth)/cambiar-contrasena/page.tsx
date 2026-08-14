@@ -67,7 +67,7 @@ export default function ChangePasswordPage() {
         </p>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate>
         <Field label="Contraseña actual" error={errors.currentPassword?.message}>
           {(fieldProps) => (
             <PasswordInput

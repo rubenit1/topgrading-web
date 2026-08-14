@@ -65,7 +65,7 @@ export function QuestionList({ competencyId }: { competencyId: number }) {
         ))}
       </ul>
 
-      <form
+      <form method="post"
         className={styles.addRow}
         onSubmit={(event) => {
           event.preventDefault();

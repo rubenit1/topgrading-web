@@ -181,7 +181,7 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
   const templateOptions = templates.data ?? [];
 
   return (
-    <form
+    <form method="post"
       className={styles.form}
       onSubmit={handleSubmit((values) =>
         create.mutateAsync({

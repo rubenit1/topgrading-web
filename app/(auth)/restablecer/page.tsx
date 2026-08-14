@@ -94,7 +94,7 @@ function ResetPasswordForm() {
         Con este enlace puede fijar la contraseña con la que ingresará de ahora en adelante.
       </p>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate>
         <Field label="Contraseña nueva" error={errors.newPassword?.message}>
           {(fieldProps) => (
             <PasswordInput

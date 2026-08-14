@@ -75,7 +75,7 @@ export default function ForgotPasswordPage() {
         Escriba el correo con el que ingresa a la plataforma y le indicaremos cómo seguir.
       </p>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate>
         <Field label="Correo" error={errors.email?.message}>
           {(fieldProps) => (
             <TextInput

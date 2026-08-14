@@ -72,7 +72,7 @@ function LoginForm() {
         </p>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate>
         <Field label="Correo" error={errors.email?.message}>
           {(fieldProps) => (
             <TextInput

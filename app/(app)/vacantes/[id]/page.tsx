@@ -545,7 +545,7 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
   };
 
   return (
-    <form
+    <form method="post"
       className={styles.form}
       onSubmit={handleSubmit((values) => {
         setFailure(null);

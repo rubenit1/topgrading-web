@@ -126,7 +126,7 @@ export function JobStep({
         cada puesto va por separado.
       </p>
 
-      <form
+      <form method="post"
         className={styles.form}
         onSubmit={handleSubmit((values) => {
           setFailure(null);

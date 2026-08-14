@@ -194,7 +194,7 @@ function ContactForm({
         Contacto
       </h2>
 
-      <form
+      <form method="post"
         className={styles.formulario}
         onSubmit={handleSubmit((values) => {
           setFailure(null);

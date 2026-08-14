@@ -171,7 +171,7 @@ export default function ClientDetailPage({
             Actualizá la razón social, número de NIT y persona de enlace.
           </p>
 
-          <form onSubmit={onSubmit} className={styles.form} noValidate>
+          <form method="post" onSubmit={onSubmit} className={styles.form} noValidate>
             <Field
               label="Nombre de la empresa"
               error={errors.name?.message}

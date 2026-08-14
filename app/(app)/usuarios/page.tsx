@@ -227,7 +227,7 @@ function NewUserForm({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit((values) => create.mutateAsync(values))}>
+    <form method="post" className={styles.form} onSubmit={handleSubmit((values) => create.mutateAsync(values))}>
       <div className={styles.formGrid}>
         <Field label="Nombre completo" error={errors.fullName?.message}>
           {(fieldProps) => (

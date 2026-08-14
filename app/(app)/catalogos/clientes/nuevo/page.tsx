@@ -60,7 +60,7 @@ export default function NewClientPage() {
       <section className={styles.formSection} aria-label="Formulario de registro de cliente">
         {failure && <ErrorNote>{failure}</ErrorNote>}
 
-        <form onSubmit={onSubmit} className={styles.form} noValidate>
+        <form method="post" onSubmit={onSubmit} className={styles.form} noValidate>
           <Field
             label="Nombre de la empresa"
             error={errors.name?.message}

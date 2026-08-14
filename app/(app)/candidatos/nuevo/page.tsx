@@ -68,7 +68,7 @@ export default function NewCandidatePage() {
             </div>
           </div>
         ) : (
-          <form
+          <form method="post"
             className={styles.form}
             onSubmit={handleSubmit((values) => {
               setFailure(null);
