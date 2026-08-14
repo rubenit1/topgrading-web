@@ -35,7 +35,7 @@ import styles from './page.module.css';
  * Las cuentas internas y qué puede hacer cada una.
  *
  * Los permisos no se editan uno por uno: el rol ES el permiso. Tres roles con alcances fijos
- * —Administradora, Reclutadora, Candidato— y la API los aplica en cada petición. Una matriz de
+ * —Admin, Reclutadora, Candidato— y la API los aplica en cada petición. Una matriz de
  * casillas daría la ilusión de un control que el sistema no tiene, y volvería difícil responder
  * la única pregunta que importa: "¿quién puede ver los historiales?".
  */
@@ -63,7 +63,7 @@ export default function UsuariosPage() {
         <div className={styles.role}>
           <ShieldCheck size={16} aria-hidden />
           <div>
-            <strong>Administradora</strong>
+            <strong>Admin</strong>
             <span>Todo lo de reclutadora, más las cuentas del equipo y el catálogo de competencias.</span>
           </div>
         </div>
@@ -256,7 +256,7 @@ function NewUserForm({ onDone }: { onDone: () => void }) {
           {(fieldProps) => (
             <Select {...fieldProps} {...register('roleCode')}>
               <option value="RECRUITER">Reclutadora</option>
-              <option value="ADMIN">Administradora</option>
+              <option value="ADMIN">Admin</option>
             </Select>
           )}
         </Field>

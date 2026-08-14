@@ -36,7 +36,7 @@ export const resetUserPassword = (id: number) =>
   api.post<{ message: string }>(`/user/${id}/reset-password`);
 
 export const roleLabels: Record<string, string> = {
-  ADMIN: 'Administradora',
+  ADMIN: 'Admin',
   RECRUITER: 'Reclutadora',
   CANDIDATE: 'Candidato',
 };
