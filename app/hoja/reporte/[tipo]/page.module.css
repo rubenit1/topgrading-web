@@ -1,0 +1,96 @@
+.sheetReport {
+  --sheet-width: 21cm;
+  width: 100%;
+  max-width: var(--sheet-width);
+  margin: 0 auto;
+  padding: 1.4cm 1.6cm;
+  background: var(--surface, #ffffff);
+  color: var(--color-text, oklch(22% 0.02 262));
+}
+
+.reportHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 2px solid var(--color-primary, oklch(30% 0.118 262));
+  padding-bottom: 12px;
+  margin-bottom: 20px;
+}
+
+.brandLogo {
+  height: 36px;
+  width: auto;
+  object-fit: contain;
+}
+
+.reportTitle {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-primary, oklch(30% 0.118 262));
+  margin: 0 0 4px;
+}
+
+.reportMeta {
+  font-size: 13px;
+  color: var(--color-text-muted, oklch(46% 0.03 262));
+  margin: 0;
+}
+
+.printTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-bottom: 24px;
+}
+
+.printTable th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-text-muted, oklch(46% 0.03 262));
+  border-bottom: 1.5px solid var(--color-border-strong, oklch(82% 0.014 262));
+  background-color: var(--color-neutral-bg, oklch(98.2% 0.004 262));
+}
+
+.printTable td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border, oklch(90% 0.01 262));
+  color: var(--color-text, oklch(22% 0.02 262));
+}
+
+.numCell {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.textCell {
+  text-align: left;
+}
+
+.stageCell {
+  font-weight: 500;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 16mm;
+  }
+
+  .sheetReport {
+    max-width: none;
+    padding: 0;
+  }
+
+  .printTable thead {
+    display: table-header-group;
+  }
+
+  .printTable tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

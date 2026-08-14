@@ -31,8 +31,16 @@ export type PrintResult =
 export async function printSheet(
   url: string,
   accessToken: string,
-  withDetail: boolean,
+  withDetailOrOptions?: boolean | { withDetail?: boolean; landscape?: boolean },
 ): Promise<PrintResult> {
+  const options =
+    typeof withDetailOrOptions === 'boolean'
+      ? { withDetail: withDetailOrOptions, landscape: true }
+      : {
+          withDetail: withDetailOrOptions?.withDetail ?? false,
+          landscape: withDetailOrOptions?.landscape ?? true,
+        };
+
   let browser: Browser | undefined;
 
   try {
@@ -52,7 +60,7 @@ export async function printSheet(
         (window as unknown as Record<string, unknown>).__EXPORT_ACCESS_TOKEN__ = token;
         (window as unknown as Record<string, unknown>).__EXPORT_WITH_DETAIL__ = detail;
       },
-      [accessToken, withDetail] as [string, boolean],
+      [accessToken, options.withDetail] as [string, boolean],
     );
 
     await page.goto(url, { waitUntil: 'networkidle', timeout: RENDER_TIMEOUT_MS });
@@ -70,7 +78,7 @@ export async function printSheet(
 
     const pdf = await page.pdf({
       format: 'A4',
-      landscape: true,
+      landscape: options.landscape,
       printBackground: true,
       margin: { top: '1cm', right: '1cm', bottom: '1cm', left: '1cm' },
     });

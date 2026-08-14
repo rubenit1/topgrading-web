@@ -1,0 +1,155 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg, 24px);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-xs, 8px);
+  border-bottom: 1px solid var(--color-border, oklch(90% 0.01 262));
+  padding-bottom: 0;
+}
+
+.tab {
+  padding: 8px 16px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-muted, oklch(46% 0.03 262));
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.tab:hover {
+  color: var(--color-text, oklch(22% 0.02 262));
+}
+
+.tabActive {
+  color: var(--color-primary, oklch(30% 0.118 262));
+  border-bottom-color: var(--color-primary, oklch(30% 0.118 262));
+}
+
+.controlsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-md, 16px);
+  padding: var(--space-md, 16px);
+  background-color: var(--color-neutral-surface, #ffffff);
+  border: 1px solid var(--color-border, oklch(90% 0.01 262));
+  border-radius: var(--rounded-md, 8px);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-md, 16px);
+}
+
+.filterGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.filterLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-muted, oklch(46% 0.03 262));
+}
+
+.filterInput {
+  height: 36px;
+  padding: 0 10px;
+  background-color: var(--color-neutral-surface, #ffffff);
+  border: 1px solid var(--color-border-strong, oklch(82% 0.014 262));
+  border-radius: var(--rounded-md, 8px);
+  font-size: 14px;
+  color: var(--color-text, oklch(22% 0.02 262));
+}
+
+.filterSelect {
+  height: 36px;
+  padding: 0 10px;
+  background-color: var(--color-neutral-surface, #ffffff);
+  border: 1px solid var(--color-border-strong, oklch(82% 0.014 262));
+  border-radius: var(--rounded-md, 8px);
+  font-size: 14px;
+  color: var(--color-text, oklch(22% 0.02 262));
+  min-width: 180px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs, 8px);
+}
+
+.sectionHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sectionTitle {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text, oklch(22% 0.02 262));
+}
+
+.sectionNote {
+  font-size: 13px;
+  color: var(--color-text-muted, oklch(46% 0.03 262));
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th {
+  text-align: left;
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted, oklch(46% 0.03 262));
+  border-bottom: 1px solid var(--color-border, oklch(90% 0.01 262));
+  background-color: var(--color-neutral-bg, oklch(98.2% 0.004 262));
+}
+
+.table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-border, oklch(90% 0.01 262));
+  color: var(--color-text, oklch(22% 0.02 262));
+}
+
+.table tr:last-child td {
+  border-bottom: none;
+}
+
+.numCell {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.textCell {
+  text-align: left;
+}
+
+.stageCell {
+  font-weight: 500;
+  color: var(--color-text, oklch(22% 0.02 262));
+}
+
+.summaryTotal {
+  font-weight: 600;
+  background-color: var(--color-neutral-bg, oklch(98.2% 0.004 262));
+}
