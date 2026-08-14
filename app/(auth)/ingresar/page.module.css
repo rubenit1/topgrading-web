@@ -8,37 +8,8 @@
   margin-bottom: 1.125rem;
 }
 
-/*
-  El campo de contraseña es una rejilla para que el enlace de recuperación se pinte arriba a la
-  derecha aunque en el documento vaya después del campo. Así el orden de tabulación sigue siendo
-  correo → contraseña → mostrar → recuperar, sin el salto al enlace en medio.
-*/
-.passwordField {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  column-gap: var(--space-sm);
-  margin-bottom: 1.125rem;
-}
-
-.passwordField > .label {
-  grid-area: 1 / 1;
-}
-
-.passwordField > .recover {
-  grid-area: 1 / 2;
-}
-
-.passwordField > .passwordBox {
-  grid-area: 2 / 1 / 3 / 3;
-}
-
-.passwordField > .fieldError {
-  grid-area: 3 / 1 / 4 / 3;
-}
-
+/* El enlace lo coloca `Field` con su prop `action`; acá sólo su aspecto. */
 .recover {
-  margin-bottom: 0.375rem;
   font-size: 0.8125rem;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -55,17 +26,7 @@
 /* Los dos contenedores de campo comparten el aspecto del control: el de contraseña sólo difiere
    en la colocación, no en el estilo. */
 .field input,
-.passwordField input {
-  width: 100%;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-}
-
-.field input[aria-invalid='true'],
-.passwordField input[aria-invalid='true'] {
+.field input[aria-invalid='true']{
   border-color: var(--danger);
 }
 

@@ -54,11 +54,40 @@ export type CultureAnswer = {
   answerText: string | null;
 };
 
+export type ReferenceCheck = {
+  jobId: number;
+  sortOrder: number;
+  companyName: string;
+  positionName: string;
+  startDate: string;
+  endDate: string | null;
+  declaredSupervisorName: string;
+  declaredSupervisorTitle: string;
+  declaredSupervisorPhone: string | null;
+  declaredSupervisorEmail: string | null;
+  declaredRatingCode: string;
+  declaredRatingLabel: string;
+  declaredRatingColorHex: string;
+  referenceCheckId: number | null;
+  outcomeCode: string;
+  outcomeLabel: string;
+  contactedAt: string | null;
+  verifiedRatingCode: string | null;
+  verifiedRatingLabel: string | null;
+  verifiedRatingColorHex: string | null;
+  verifiedPosition: string | null;
+  verifiedDatesMatch: boolean | null;
+  notes: string | null;
+  ratingMatches: boolean | null;
+  discrepancy: boolean;
+};
+
 const base = (applicationId: number) => `/application/${applicationId}/evaluation`;
 
 export const evaluationKeys = {
   summary: (id: number) => ['evaluation', id, 'summary'] as const,
   interviews: (id: number) => ['evaluation', id, 'interviews'] as const,
+  referenceChecks: (id: number) => ['evaluation', id, 'referenceChecks'] as const,
   scores: (id: number) => ['evaluation', id, 'scores'] as const,
   answers: (id: number) => ['evaluation', id, 'answers'] as const,
   culture: (id: number) => ['evaluation', id, 'culture'] as const,
@@ -66,6 +95,7 @@ export const evaluationKeys = {
 
 export const getSummary = (id: number) => api.get<EvaluationSummary>(base(id));
 export const getInterviews = (id: number) => api.get<Interview[]>(`${base(id)}/interviews`);
+export const getReferenceChecks = (id: number) => api.get<ReferenceCheck[]>(`${base(id)}/reference-checks`);
 export const getScores = (id: number) => api.get<CompetencyScore[]>(`${base(id)}/scores`);
 export const getAnswers = (id: number) => api.get<CompetencyAnswer[]>(`${base(id)}/answers`);
 export const getCulture = (id: number) => api.get<CultureAnswer[]>(`${base(id)}/culture`);
@@ -79,8 +109,20 @@ export type InterviewBody = {
   realLeavingReason?: string | null;
 };
 
+export type SaveReferenceCheckBody = {
+  outcomeCode: string;
+  contactedAt?: string | null;
+  verifiedRatingCode?: string | null;
+  verifiedPosition?: string | null;
+  verifiedDatesMatch?: boolean | null;
+  notes?: string | null;
+};
+
 export const saveInterview = (id: number, jobId: number, body: InterviewBody) =>
   api.put<{ message: string }>(`${base(id)}/interviews/${jobId}`, body);
+
+export const saveReferenceCheck = (id: number, jobId: number, body: SaveReferenceCheckBody) =>
+  api.put<{ message: string }>(`${base(id)}/reference-checks/${jobId}`, body);
 
 /** Upsert per competency: saving the same sheet twice changes nothing. */
 export const saveScores = (id: number, scores: { competencyId: number; score: number }[]) =>

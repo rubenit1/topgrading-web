@@ -3,7 +3,6 @@
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import Image from 'next/image';
 import { Download, Printer } from 'lucide-react';
 import { downloadComparisonPdf, getComparison, snapshotKeys, toSheet } from '@/lib/api/snapshot';
 import { readAccessToken } from '@/lib/api/client';

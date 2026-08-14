@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CandidateCompanyLegend } from './SnapshotLegend';
 import type { SnapshotSheet } from '../../lib/api/snapshot';
@@ -92,6 +92,66 @@ describe('Comparative PDF & Candidate Company Legends (Fase 5.bis)', () => {
     expect(container2.textContent).toContain('Empresa C2-Xylos');
     expect(container2.textContent).toContain('Director Financiero');
     expect(container2.textContent).not.toContain('Empresa C1-Alfa');
+  });
+
+  it('formats factual reference check summary accurately without index or percentages (PLAN-TORC.md T-3)', () => {
+    const candidateWithChecks: SnapshotSheet = {
+      ...candidate1Snapshot,
+      blocks: [
+        {
+          ...candidate1Snapshot.blocks[0],
+          companyLetter: 'A',
+          companyName: 'Alfa Logistics',
+          supervisorRatingCode: '5',
+          referenceOutcomeCode: 'C',
+          verifiedRatingCode: '5',
+          ratingMatches: true,
+          discrepancy: false,
+        },
+        {
+          ...candidate1Snapshot.blocks[0],
+          jobId: 2,
+          positionNumber: 2,
+          companyLetter: 'B',
+          companyName: 'Beta Corp',
+          supervisorRatingCode: '5',
+          referenceOutcomeCode: 'C',
+          verifiedRatingCode: '4',
+          ratingMatches: false,
+          discrepancy: true,
+        },
+        {
+          ...candidate1Snapshot.blocks[0],
+          jobId: 3,
+          positionNumber: 3,
+          companyLetter: 'C',
+          companyName: 'Gamma SA',
+          supervisorRatingCode: '4',
+          referenceOutcomeCode: 'C',
+          verifiedRatingCode: '4',
+          ratingMatches: true,
+          discrepancy: false,
+        },
+        {
+          ...candidate1Snapshot.blocks[0],
+          jobId: 4,
+          positionNumber: 4,
+          companyLetter: 'D',
+          companyName: 'Delta SRL',
+          supervisorRatingCode: '5',
+          referenceOutcomeCode: 'N',
+          verifiedRatingCode: null,
+          ratingMatches: null,
+          discrepancy: false,
+        },
+      ],
+    };
+
+    const { container } = render(<CandidateCompanyLegend snapshot={candidateWithChecks} />);
+
+    // Factual line: 3 de 4 supervisores contactados; 2 coincidieron, 1 con discrepancia (Beta Corp: declaró 5, supervisor calificó 4).
+    expect(container.textContent).toContain('3 de 4 supervisores contactados');
+    expect(container.textContent).toContain('2 coincidieron, 1 con discrepancia (Beta Corp: declaró 5, supervisor calificó 4)');
   });
 
   it('renders comparative sheet in Playwright browser and asserts break-inside: avoid is active on candidate sections in print mode', async () => {

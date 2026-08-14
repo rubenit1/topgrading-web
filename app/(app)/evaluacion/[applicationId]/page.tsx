@@ -9,6 +9,7 @@ import {
   getAnswers,
   getCulture,
   getInterviews,
+  getReferenceChecks,
   getScores,
   getSummary,
   saveAnswers,
@@ -52,6 +53,11 @@ export default function EvaluationPage({ params }: { params: Promise<{ applicati
   const interviews = useQuery({
     queryKey: evaluationKeys.interviews(applicationId),
     queryFn: () => getInterviews(applicationId),
+    enabled: summary.isSuccess,
+  });
+  const referenceChecks = useQuery({
+    queryKey: evaluationKeys.referenceChecks(applicationId),
+    queryFn: () => getReferenceChecks(applicationId),
     enabled: summary.isSuccess,
   });
   const scores = useQuery({
@@ -143,6 +149,7 @@ export default function EvaluationPage({ params }: { params: Promise<{ applicati
         <InterviewSection
           applicationId={applicationId}
           interviews={interviews.data}
+          referenceChecks={referenceChecks.data}
           editable={editable}
         />
       )}

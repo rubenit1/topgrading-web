@@ -83,6 +83,37 @@
   border-color: var(--danger);
 }
 
+/* Con acción, el campo pasa a rejilla de dos columnas: la etiqueta y la acción comparten el
+   primer renglón, y todo lo demás cruza el ancho completo. Alineadas por línea base, no por caja,
+   porque son dos tamaños de letra sobre el mismo renglón. */
+.field:has(> .fieldAction) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: var(--space-sm);
+}
+
+.field:has(> .fieldAction) > .fieldLabel {
+  grid-area: 1 / 1;
+}
+
+.fieldAction {
+  grid-area: 1 / 2;
+  justify-self: end;
+}
+
+.field:has(> .fieldAction) > .fieldHint,
+.field:has(> .fieldAction) > .fieldError {
+  grid-column: 1 / -1;
+}
+
+/* El control ocupa las dos columnas y va en el renglón siguiente, pase lo que pase con el orden
+   del documento. */
+.field:has(> .fieldAction) > :not(.fieldLabel):not(.fieldAction):not(.fieldError):not(.fieldHint) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
 .fieldLabel {
   font-size: 0.8125rem;
   font-weight: 600;

@@ -2,11 +2,10 @@
 
 import { use, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import Image from 'next/image';
 import { Download, Printer } from 'lucide-react';
 import { downloadSheetPdf, getSnapshot, snapshotKeys, toSheet } from '@/lib/api/snapshot';
 import { readAccessToken } from '@/lib/api/client';
-import { formatDate, isEmpty } from '@/lib/snapshot/geometry';
+import { isEmpty } from '@/lib/snapshot/geometry';
 import { SnapshotChart } from '@/components/snapshot/SnapshotChart';
 import { SnapshotHeading } from '@/components/snapshot/SnapshotHeading';
 import { SnapshotLegend, useLegendReady } from '@/components/snapshot/SnapshotLegend';

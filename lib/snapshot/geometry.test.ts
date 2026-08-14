@@ -12,7 +12,6 @@ import {
   xOf,
   yOf,
   blockRect,
-  gapRect,
   yearTicks,
   isEmpty,
 } from './geometry';

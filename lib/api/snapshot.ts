@@ -40,6 +40,13 @@ export type SnapshotBlock = {
   supervisorRatingCode: string;
   supervisorRatingLabel: string;
   ratingColorHex: string;
+  referenceOutcomeCode?: string | null;
+  referenceOutcomeLabel?: string | null;
+  verifiedRatingCode?: string | null;
+  verifiedRatingLabel?: string | null;
+  verifiedRatingColorHex?: string | null;
+  ratingMatches?: boolean | null;
+  discrepancy?: boolean;
 };
 
 export type EmploymentGap = { from: string; to: string; months: number };
@@ -167,4 +174,53 @@ export async function downloadComparisonPdf(
   link.download = name;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+/**
+ * Resumen fáctico de la llamada de referencia (TORC).
+ * Solo hechos: «3 de 4 supervisores contactados; 3 calificaciones coincidieron, 1 fue inferior a lo declarado (Job B: declaró 5, supervisor calificó 4).»
+ * Sin inventar índices ni porcentajes.
+ */
+export function referenceFactualSummary(blocks: SnapshotBlock[]): string | null {
+  if (!blocks || blocks.length === 0) return null;
+  const total = blocks.length;
+  const contacted = blocks.filter((b) => b.referenceOutcomeCode === 'C');
+  const uncontacted = blocks.filter((b) => b.referenceOutcomeCode === 'N').length;
+  const refused = blocks.filter((b) => b.referenceOutcomeCode === 'R').length;
+
+  if (contacted.length === 0) {
+    if (uncontacted > 0 || refused > 0) {
+      return `0 de ${total} supervisores contactados.`;
+    }
+    return null;
+  }
+
+  const matching = contacted.filter((b) => b.ratingMatches === true).length;
+  const discrepant = contacted.filter((b) => b.discrepancy === true);
+
+  const parts: string[] = [`${contacted.length} de ${total} supervisores contactados`];
+
+  if (discrepant.length === 0) {
+    parts.push(
+      matching === 1
+        ? '1 calificación coincidió con lo declarado'
+        : `${matching} calificaciones coincidieron con lo declarado`,
+    );
+  } else {
+    const details = discrepant
+      .map(
+        (d) =>
+          `${d.companyName || `Posición ${d.companyLetter}`}: declaró ${d.supervisorRatingCode}, supervisor calificó ${d.verifiedRatingCode ?? '—'}`,
+      )
+      .join('; ');
+    if (matching > 0) {
+      parts.push(
+        `${matching} ${matching === 1 ? 'coincidió' : 'coincidieron'}, ${discrepant.length} con discrepancia (${details})`,
+      );
+    } else {
+      parts.push(`${discrepant.length} con discrepancia (${details})`);
+    }
+  }
+
+  return parts.join('; ') + '.';
 }

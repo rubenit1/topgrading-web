@@ -10,7 +10,6 @@ import {
   listUsers,
   resetUserPassword,
   roleLabels,
-  updateUser,
   userKeys,
   type StaffUser,
 } from '@/lib/api/users';

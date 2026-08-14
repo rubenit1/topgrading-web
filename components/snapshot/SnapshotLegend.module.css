@@ -110,4 +110,31 @@
     display: inline;
     margin-left: var(--space-2xs);
   }
+
+  .referenceSummary {
+    margin-top: 0.12cm;
+    padding: 0.05cm 0.15cm;
+    font-size: 0.64rem;
+    line-height: 1.25;
+    break-inside: avoid;
+  }
+}
+
+.referenceSummary {
+  margin-top: var(--space-sm);
+  padding: var(--space-2xs) var(--space-sm);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.referenceSummaryLabel {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.referenceSummaryText {
+  color: var(--text);
 }

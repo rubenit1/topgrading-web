@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -85,20 +85,23 @@ function LoginForm() {
           )}
         </Field>
 
-        <div className={styles.passwordField}>
-          <Field label="Contraseña" error={errors.password?.message}>
-            {(fieldProps) => (
-              <PasswordInput
-                {...fieldProps}
-                autoComplete="current-password"
-                {...register('password', { required: 'Escriba su contraseña.' })}
-              />
-            )}
-          </Field>
-          <Link className={styles.recover} href="/recuperar">
-            ¿Olvidó su contraseña?
-          </Link>
-        </div>
+        <Field
+          label="Contraseña"
+          error={errors.password?.message}
+          action={
+            <Link className={styles.recover} href="/recuperar">
+              ¿Olvidó su contraseña?
+            </Link>
+          }
+        >
+          {(fieldProps) => (
+            <PasswordInput
+              {...fieldProps}
+              autoComplete="current-password"
+              {...register('password', { required: 'Escriba su contraseña.' })}
+            />
+          )}
+        </Field>
 
         {failure && <ErrorNote>{failure}</ErrorNote>}
 

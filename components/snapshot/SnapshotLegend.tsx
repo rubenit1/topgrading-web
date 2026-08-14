@@ -3,8 +3,8 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { Company, SnapshotSheet } from '../../lib/api/snapshot';
-import { getCatalog, snapshotKeys } from '../../lib/api/snapshot';
-import { companyFill, companyInk, inkFor, readableInk } from '../../lib/snapshot/geometry';
+import { getCatalog, referenceFactualSummary, snapshotKeys } from '../../lib/api/snapshot';
+import { companyFill, companyInk, inkFor } from '../../lib/snapshot/geometry';
 import styles from './SnapshotLegend.module.css';
 
 /**
@@ -88,6 +88,18 @@ export function SharedCatalogLegend() {
   );
 }
 
+export function ReferenceCheckSupportLine({ snapshot }: { snapshot: SnapshotSheet }) {
+  const summary = referenceFactualSummary(snapshot.blocks);
+  if (!summary) return null;
+
+  return (
+    <div className={styles.referenceSummary} data-testid="torc-reference-line">
+      <span className={styles.referenceSummaryLabel}>Llamadas de referencia (TORC):</span>{' '}
+      <span className={styles.referenceSummaryText}>{summary}</span>
+    </div>
+  );
+}
+
 /**
  * Leyenda de posiciones y compañías específica para un candidato.
  * Cada candidato en la lámina comparativa lleva sus propias compañías rotuladas.
@@ -103,6 +115,7 @@ export function CandidateCompanyLegend({ snapshot }: { snapshot: SnapshotSheet }
           ))}
         </ul>
       </section>
+      <ReferenceCheckSupportLine snapshot={snapshot} />
     </div>
   );
 }
@@ -112,16 +125,19 @@ export function CandidateCompanyLegend({ snapshot }: { snapshot: SnapshotSheet }
  */
 export function SnapshotLegend({ snapshot }: { snapshot: SnapshotSheet }) {
   return (
-    <div className={styles.legends}>
-      <SharedCatalogLegendContent />
-      <section className={styles.legend}>
-        <h3 className={styles.title}>Posiciones y compañías</h3>
-        <ul className={styles.items}>
-          {snapshot.companies.map((company) => (
-            <CompanyEntry key={company.letter} company={company} snapshot={snapshot} />
-          ))}
-        </ul>
-      </section>
+    <div className={styles.legendContainer}>
+      <div className={styles.legends}>
+        <SharedCatalogLegendContent />
+        <section className={styles.legend}>
+          <h3 className={styles.title}>Posiciones y compañías</h3>
+          <ul className={styles.items}>
+            {snapshot.companies.map((company) => (
+              <CompanyEntry key={company.letter} company={company} snapshot={snapshot} />
+            ))}
+          </ul>
+        </section>
+      </div>
+      <ReferenceCheckSupportLine snapshot={snapshot} />
     </div>
   );
 }

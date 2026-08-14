@@ -46,6 +46,8 @@ type FieldProps = {
   label: string;
   hint?: string;
   error?: string;
+  /** Acción al otro extremo del renglón de la etiqueta: «¿Olvidó su contraseña?» y similares. */
+  action?: ReactNode;
   children:
     | ((props: {
         id: string;
@@ -55,7 +57,7 @@ type FieldProps = {
     | ReactNode;
 };
 
-export function Field({ label, hint, error, children }: FieldProps) {
+export function Field({ label, hint, error, action, children }: FieldProps) {
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
@@ -78,6 +80,12 @@ export function Field({ label, hint, error, children }: FieldProps) {
             'aria-invalid': error ? 'true' : undefined,
           })
         : children}
+      {/* La acción va al final del documento y la rejilla la sube al renglón de la etiqueta. Es
+          deliberado: así el orden de tabulación queda campo → mostrar → acción, en vez de saltar
+          al enlace antes de poder escribir. La regla vive en este módulo, junto al marcado que
+          nombra — cuando estaba en el CSS de la pantalla apuntaba a clases de otro ámbito, no
+          coincidía con nada, y el campo se estrujaba sin que nada fallara. */}
+      {action && <div className={styles.fieldAction}>{action}</div>}
       {error && (
         <span className={styles.fieldError} id={errorId} role="alert">
           {error}

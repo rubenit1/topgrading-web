@@ -8,7 +8,6 @@ import { Plus, Search } from 'lucide-react';
 import { candidateKeys, searchCandidates } from '@/lib/api/candidate';
 import {
   EmptyState,
-  ErrorNote,
   PageHeader,
   QueryState,
   RowAction,
