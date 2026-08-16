@@ -13,6 +13,7 @@ export type StaffUser = {
 
 export const userKeys = {
   list: (roleCode: string | null) => ['user', { roleCode }] as const,
+  permissions: (userId: number) => ['user', userId, 'permissions'] as const,
 };
 
 export const listUsers = (roleCode?: string | null) =>
@@ -34,6 +35,29 @@ export const deactivateUser = (id: number) => api.delete<{ message: string }>(`/
 
 export const resetUserPassword = (id: number) =>
   api.post<{ message: string }>(`/user/${id}/reset-password`);
+
+export type PermissionMatrixItem = {
+  permissionId: number;
+  code: string;
+  name: string;
+  description: string | null;
+  category: string;
+  sortOrder: number;
+  fromRole: boolean;
+  grantedOverride: boolean | null;
+  effective: boolean;
+};
+
+export type SavePermissionOverride = {
+  permissionId: number;
+  granted: boolean | null;
+};
+
+export const getUserPermissions = (userId: number) =>
+  api.get<PermissionMatrixItem[]>(`/user/${userId}/permissions`);
+
+export const saveUserPermissions = (userId: number, overrides: SavePermissionOverride[]) =>
+  api.put<{ message: string }>(`/user/${userId}/permissions`, { overrides });
 
 export const roleLabels: Record<string, string> = {
   ADMIN: 'Admin',

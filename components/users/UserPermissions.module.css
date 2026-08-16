@@ -1,0 +1,162 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  margin-top: var(--space-lg);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.subtitle {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.lockoutNotice {
+  padding: var(--space-sm) var(--space-md);
+  background: var(--warning-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.categoryCard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.categoryHeader {
+  padding: var(--space-sm) var(--space-md);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.permissionList {
+  display: flex;
+  flex-direction: column;
+}
+
+.permissionItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-sm) var(--space-md);
+  gap: var(--space-md);
+  border-bottom: 1px solid var(--border);
+}
+
+.permissionItem:last-child {
+  border-bottom: none;
+}
+
+.permissionInfo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  flex: 1;
+}
+
+.permissionNameRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.permissionName {
+  font-size: 0.875rem;
+  font-weight: 550;
+  color: var(--text);
+}
+
+.roleBadge {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 9999px;
+}
+
+.roleGranted {
+  background: var(--accent-soft);
+  color: var(--brand-navy);
+  border: 1px solid var(--border);
+}
+
+.roleDenied {
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.permissionDesc {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.overrideControl {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.select {
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+}
+
+.select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.effectiveStatus {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.6875rem;
+  font-weight: 550;
+  min-width: 5.5rem;
+  justify-content: flex-end;
+}
+
+.statusActive {
+  color: var(--brand-navy);
+}
+
+.statusInactive {
+  color: var(--text-faint);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.saveOk {
+  color: var(--brand-navy);
+  font-size: 0.875rem;
+  font-weight: 550;
+}

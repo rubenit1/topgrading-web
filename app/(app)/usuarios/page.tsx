@@ -33,10 +33,8 @@ import styles from './page.module.css';
 /**
  * Las cuentas internas y qué puede hacer cada una.
  *
- * Los permisos no se editan uno por uno: el rol ES el permiso. Tres roles con alcances fijos
- * —Admin, Reclutadora, Candidato— y la API los aplica en cada petición. Una matriz de
- * casillas daría la ilusión de un control que el sistema no tiene, y volvería difícil responder
- * la única pregunta que importa: "¿quién puede ver los historiales?".
+ * El rol define los permisos base y se pueden gestionar excepciones granulares por persona
+ * (la negación gana siempre). La API verifica cada permiso en cada petición del servidor.
  */
 export default function UsuariosPage() {
   const [creating, setCreating] = useState(false);
@@ -49,7 +47,7 @@ export default function UsuariosPage() {
     <>
       <PageHeader
         title="Usuarios y permisos"
-        subtitle="Las cuentas del equipo. El rol define qué puede hacer cada quien, y la API lo verifica en cada petición — no depende de lo que muestre esta pantalla."
+        subtitle="Las cuentas del equipo. El rol define los permisos base y se pueden gestionar excepciones por persona con comprobación estricta del servidor."
         actions={
           <Button variant="primary" onClick={() => setCreating((value) => !value)}>
             <Plus size={16} aria-hidden />
