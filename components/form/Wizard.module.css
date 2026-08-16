@@ -142,6 +142,49 @@
   max-width: 62ch;
 }
 
+.termsHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: var(--space-md) 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.termsVersionTag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.125rem var(--space-xs);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+}
+
+.termsBox {
+  max-height: 14rem;
+  overflow-y: auto;
+  padding: var(--space-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.termsParagraph {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.checksGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
 .check {
   display: flex;
   align-items: flex-start;

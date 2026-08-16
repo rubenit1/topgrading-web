@@ -46,7 +46,7 @@ export function WizardShell({
 }) {
   const queryClient = useQueryClient();
   const [jobSlots, setJobSlots] = useState(() => Math.max(review.jobs.length, 1));
-  const [index, setIndex] = useState(() => (review.consentGiven ? 1 : 0));
+  const [index, setIndex] = useState(() => (review.consentGiven && review.termsAccepted ? 1 : 0));
 
   const steps = useMemo(() => buildSteps(jobSlots), [jobSlots]);
   const step = steps[Math.min(index, steps.length - 1)];
@@ -83,6 +83,8 @@ export function WizardShell({
           <ConsentStep
             applicationId={applicationId}
             accepted={review.consentGiven}
+            termsAccepted={review.termsAccepted}
+            termsVersion={review.termsVersion}
             onDone={() => {
               refresh();
               goNext();

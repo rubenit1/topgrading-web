@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { acceptConsent } from '@/lib/api/form';
+import React, { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { acceptConsent, getCurrentTerms, formKeys } from '@/lib/api/form';
 import { Button, ErrorNote } from '@/components/ui/Ui';
 import styles from './Wizard.module.css';
 
@@ -10,27 +10,36 @@ import styles from './Wizard.module.css';
  * First, before a single question. What follows asks for salaries and for the name and telephone
  * of former supervisors — people who never agreed to be in this system — so the honest order is
  * to say what will be done with all of it, and then ask.
- *
- * TEXTO PROVISIONAL. Está escrito en lenguaje llano y refleja lo que el sistema realmente hace,
- * pero no lo ha revisado un abogado. Debe validarse antes de usarlo con candidatos reales.
  */
 export function ConsentStep({
   applicationId,
   accepted,
+  termsAccepted,
   onDone,
 }: {
   applicationId: number;
   accepted: boolean;
+  termsAccepted?: boolean;
+  termsVersion?: string | null;
   onDone: () => void;
 }) {
-  const [checked, setChecked] = useState(accepted);
+  const [consentChecked, setConsentChecked] = useState(accepted);
+  const [termsChecked, setTermsChecked] = useState(!!termsAccepted);
   const [failed, setFailed] = useState(false);
 
+  const { data: terms } = useQuery({
+    queryKey: formKeys.terms,
+    queryFn: getCurrentTerms,
+  });
+
   const accept = useMutation({
-    mutationFn: () => acceptConsent(applicationId),
+    mutationFn: () => acceptConsent(applicationId, { termsVersionId: terms?.id }),
     onSuccess: onDone,
     onError: () => setFailed(true),
   });
+
+  const canProceed = consentChecked && termsChecked;
+  const alreadySaved = accepted && termsAccepted;
 
   return (
     <section className={styles.step} aria-labelledby="consent-title">
@@ -64,24 +73,53 @@ export function ConsentStep({
         </dd>
       </dl>
 
-      <p className={styles.stepNote}>
-        Sus datos se usan únicamente para este proceso de selección y se comparten con la empresa
-        que contrata. Puede pedir que se corrijan o se eliminen escribiéndole a la persona que le
-        envió la invitación. Guardamos cada página cuando pulsa Continuar, y una vez que envíe el
-        formulario ya no podrá modificarlo.
-      </p>
+      <h2 className={styles.termsHeading}>
+        {terms?.title ?? 'Términos, condiciones y aviso de privacidad'}
+        {terms?.version && <span className={styles.termsVersionTag}>v{terms.version}</span>}
+      </h2>
 
-      <label className={styles.check}>
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(event) => setChecked(event.target.checked)}
-        />
-        <span>
-          Entiendo qué datos se me piden, autorizo su uso para este proceso y acepto que se
-          contacte a los jefes que indique.
-        </span>
-      </label>
+      <div
+        className={styles.termsBox}
+        role="region"
+        aria-label="Términos y condiciones y aviso de privacidad"
+        tabIndex={0}
+      >
+        {terms?.body ? (
+          terms.body.split('\n\n').map((paragraph, idx) => (
+            <p key={idx} className={styles.termsParagraph}>
+              {paragraph}
+            </p>
+          ))
+        ) : (
+          <p className={styles.termsParagraph}>Cargando términos y condiciones...</p>
+        )}
+      </div>
+
+      <div className={styles.checksGroup}>
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={consentChecked}
+            onChange={(event) => setConsentChecked(event.target.checked)}
+          />
+          <span>
+            Entiendo qué datos se me piden, autorizo su uso para este proceso y acepto que se
+            contacte a los jefes que indique.
+          </span>
+        </label>
+
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={termsChecked}
+            onChange={(event) => setTermsChecked(event.target.checked)}
+          />
+          <span>
+            He leído y acepto los términos, condiciones y aviso de privacidad
+            {terms?.version ? ` (versión ${terms.version})` : ''}.
+          </span>
+        </label>
+      </div>
 
       {failed && <ErrorNote>No se pudo guardar. Revise su conexión e intente de nuevo.</ErrorNote>}
 
@@ -89,9 +127,9 @@ export function ConsentStep({
         <Button
           variant="primary"
           className={styles.wide}
-          disabled={!checked}
+          disabled={!canProceed}
           loading={accept.isPending}
-          onClick={() => (accepted ? onDone() : accept.mutate())}
+          onClick={() => (alreadySaved ? onDone() : accept.mutate())}
         >
           Continuar
         </Button>

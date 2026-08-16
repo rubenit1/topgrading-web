@@ -39,6 +39,14 @@ export type FormJob = {
   supervisorEmail: string | null;
 };
 
+export type TermsVersion = {
+  id: number;
+  version: string;
+  title: string;
+  body: string;
+  publishedAt: string;
+};
+
 /**
  * Everything the candidate has answered, plus what still blocks sending it. The blockers are
  * computed by the server so nothing is discovered only after pressing the button.
@@ -49,6 +57,8 @@ export type FormReview = {
   salaryExpectation: number | null;
   hasPhoto: boolean;
   consentGiven: boolean;
+  termsAccepted: boolean;
+  termsVersion: string | null;
   blockers: string[];
   canSubmit: boolean;
 };
@@ -70,12 +80,15 @@ export type SaveJobBody = {
 export const formKeys = {
   applications: ['form', 'applications'] as const,
   review: (applicationId: number) => ['form', applicationId] as const,
+  terms: ['form', 'terms'] as const,
   catalog: (name: string) => ['catalog', name] as const,
 };
 
 export const getMyApplications = () => api.get<MyApplication[]>('/form/applications');
 
 export const getReview = (applicationId: number) => api.get<FormReview>(`/form/${applicationId}`);
+
+export const getCurrentTerms = () => api.get<TermsVersion>('/form/terms/current');
 
 export const saveEducation = (
   applicationId: number,
@@ -97,8 +110,8 @@ export const saveSalaryExpectation = (
   body: { salaryExpectation: number | null },
 ) => api.put<{ message: string }>(`/form/${applicationId}/salary-expectation`, body);
 
-export const acceptConsent = (applicationId: number) =>
-  api.post<{ message: string }>(`/form/${applicationId}/consent`);
+export const acceptConsent = (applicationId: number, body?: { termsVersionId?: number }) =>
+  api.post<{ message: string }>(`/form/${applicationId}/consent`, body);
 
 export const uploadPhoto = (applicationId: number, file: File) => {
   const data = new FormData();
