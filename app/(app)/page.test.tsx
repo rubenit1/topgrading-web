@@ -67,10 +67,12 @@ describe('Dashboard Page (Fase 7 / Task B)', () => {
       awaitingEvaluation: 4,
       flagged: 47,
       decidedLast30Days: 5,
+      staleThresholdDays: 3,
     });
 
     const now = Date.now();
     const tenDaysAgo = new Date(now - 10 * 24 * 60 * 60 * 1000).toISOString();
+    const fourDaysAgo = new Date(now - 4 * 24 * 60 * 60 * 1000).toISOString();
     const twoDaysAgo = new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString();
 
     vi.spyOn(applicationApi, 'listApplications').mockImplementation(async (params) => {
@@ -121,7 +123,7 @@ describe('Dashboard Page (Fase 7 / Task B)', () => {
             statusName: 'Formulario',
             submittedAt: null,
             flagCount: 0,
-            createdAt: tenDaysAgo, // 10 days ago >= 7 days -> shown
+            createdAt: tenDaysAgo, // 10 days ago >= 3 days -> shown
           },
           {
             id: 202,
@@ -135,7 +137,21 @@ describe('Dashboard Page (Fase 7 / Task B)', () => {
             statusName: 'Formulario',
             submittedAt: null,
             flagCount: 0,
-            createdAt: twoDaysAgo, // 2 days ago < 7 days -> filtered out
+            createdAt: twoDaysAgo, // 2 days ago < 3 days -> filtered out
+          },
+          {
+            id: 203,
+            candidateId: 5,
+            candidateName: 'Cuatro Días',
+            nationalId: '1609010060105',
+            vacancyId: 6,
+            positionName: 'Jefe de Planta',
+            clientName: 'Industrias XYZ',
+            statusCode: 'FORM_PENDING',
+            statusName: 'Formulario',
+            submittedAt: null,
+            flagCount: 0,
+            createdAt: fourDaysAgo, // 4 days ago >= 3 days -> shown
           },
         ];
       }
@@ -169,9 +185,10 @@ describe('Dashboard Page (Fase 7 / Task B)', () => {
     expect(candidateLinks[0].textContent).toBe('Alpha Primero');
     expect(candidateLinks[1].textContent).toBe('Beta Segundo');
 
-    // Section 2: Se están tardando (only >= 7 days)
+    // Section 2: Se están tardando (only >= 3 days)
     expect(screen.getByText('Se están tardando')).toBeDefined();
     expect(await screen.findByText('Luis Morales')).toBeDefined();
+    expect(await screen.findByText('Cuatro Días')).toBeDefined();
     expect(screen.queryByText('Candidato Reciente')).toBeNull();
 
     // Section 3: Conviene revisar en la entrevista (displays 1 de 47)

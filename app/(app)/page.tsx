@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/Ui';
 import styles from './page.module.css';
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
 
 /**
  * Estados en los que ya se decidió. Lo que no está acá y tiene el formulario enviado, espera
@@ -101,8 +101,11 @@ function DashboardContent() {
   const delayedApplications = useMemo(() => {
     const list = unsubmitted.data ?? [];
     const now = Date.now();
-    return list.filter((app) => now - new Date(app.createdAt).getTime() >= SEVEN_DAYS_MS);
-  }, [unsubmitted.data]);
+    const thresholdMs = indicators.data?.staleThresholdDays
+      ? indicators.data.staleThresholdDays * 24 * 60 * 60 * 1000
+      : THREE_DAYS_MS;
+    return list.filter((app) => now - new Date(app.createdAt).getTime() >= thresholdMs);
+  }, [unsubmitted.data, indicators.data?.staleThresholdDays]);
 
   const flagged = useQuery({
     queryKey: dashboardKeys.flagged(page, pageSize, recruiterId),
@@ -209,7 +212,7 @@ function DashboardContent() {
           </span>
         </div>
         <p className={styles.sectionDescription}>
-          Candidatos con más de 7 días sin enviar el formulario.
+          Candidatos con más de {indicators.data?.staleThresholdDays ?? 3} días sin enviar el formulario.
         </p>
 
         {unsubmitted.isPending && <TableSkeleton columns={5} rows={3} />}
@@ -223,7 +226,7 @@ function DashboardContent() {
         {unsubmitted.data && delayedApplications.length === 0 && (
           <EmptyState
             title="Sin retrasos"
-            body="Ningún candidato lleva más de una semana con el formulario pendiente."
+            body="Ningún candidato lleva más de 3 días con el formulario pendiente."
           />
         )}
 

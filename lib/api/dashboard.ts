@@ -7,6 +7,8 @@ export type DashboardIndicators = {
   awaitingEvaluation: number;
   flagged: number;
   decidedLast30Days: number;
+  /** After how many days without a response a candidate is considered stale. */
+  staleThresholdDays: number;
 };
 
 export type PipelineStage = {
