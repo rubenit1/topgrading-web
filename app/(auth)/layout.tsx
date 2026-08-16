@@ -19,7 +19,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             priority
             className={styles.brand}
           />
-          <p className={styles.tagline}>Portal de Selección de Talento</p>
+          <p className={styles.tagline}>Assertive 360</p>
         </header>
         {children}
         <footer className={styles.footer}>

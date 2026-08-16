@@ -19,7 +19,9 @@ export function SnapshotHeading({
 }) {
   return (
     <header className={styles.heading}>
-      <p className={styles.kicker}>Resumen Historial Profesional</p>
+      {/* El nombre formal del informe. Es lo que se entrega al cliente y lo único que va en
+          versales: no es un título decorativo, identifica el documento. */}
+      <p className={styles.kicker}>ASSERTIVE 360 TALENT PROFILE</p>
       <h1 className={styles.name}>{header.candidateName}</h1>
       <dl className={styles.facts}>
         <div className={styles.fact}>

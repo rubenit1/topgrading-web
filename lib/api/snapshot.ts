@@ -140,7 +140,7 @@ export async function downloadSheetPdf(
   const blob = await response.blob();
   const name =
     response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ??
-    `Snapshot ${applicationId}.pdf`;
+    `Assertive 360 Talent Profile ${applicationId}.pdf`;
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

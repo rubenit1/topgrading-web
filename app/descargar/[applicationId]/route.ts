@@ -38,5 +38,5 @@ export async function GET(
     return Response.json({ title: result.title, status: result.status }, { status: result.status });
   }
 
-  return pdfResponse(result.pdf, fileName('Snapshot', result.name, `postulacion-${id}`));
+  return pdfResponse(result.pdf, fileName('Assertive 360 Talent Profile', result.name, `postulacion-${id}`));
 }

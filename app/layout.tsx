@@ -18,8 +18,10 @@ import { Providers } from '@/components/providers/Providers';
  * la lámina que se le manda por correo al cliente, aunque no se lea en la hoja.
  */
 export const metadata: Metadata = {
-  title: 'Assertive Selection · Portal de Selección de Talento',
-  description: 'Plataforma de selección de talento de Assertive Selection',
+  // Tres nombres distintos y no intercambiables: la marca es Assertive Selection, la plataforma
+  // es Assertive 360 y el informe es el Assertive 360 Talent Profile.
+  title: 'Assertive 360 · Assertive Selection',
+  description: 'Assertive 360, la plataforma de selección de talento de Assertive Selection',
   // Candidates fill the form on their phone; nothing here should be indexed either way.
   robots: { index: false, follow: false },
 };
