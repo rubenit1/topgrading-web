@@ -81,6 +81,25 @@ describe('SnapshotHeading', () => {
     expect(img.getAttribute('src')).toBe('/api/candidate/42/photo');
   });
 
+  it('renders photo with signed photoUrl when present', () => {
+    const header: SheetHeader = {
+      applicationId: 7,
+      candidateId: 44,
+      candidateName: 'Mario Vargas',
+      clientName: 'Progreso',
+      positionName: 'Jefe de Logística',
+      salaryExpectation: null,
+      hasPhoto: true,
+      photoUrl: '/api/candidate/44/photo?token=test_token_123',
+    };
+
+    render(<SnapshotHeading header={header} generatedOn="2026-08-15" />);
+
+    const img = screen.getByAltText('Fotografía de Mario Vargas');
+    expect(img).toBeDefined();
+    expect(img.getAttribute('src')).toBe('/api/candidate/44/photo?token=test_token_123');
+  });
+
   it('omits photo img tag when hasPhoto is false or absent', () => {
     const header: SheetHeader = {
       applicationId: 6,

@@ -18,6 +18,7 @@ export type SnapshotHeader = {
   decidedAt: string | null;
   salaryExpectation?: number | null;
   hasPhoto?: boolean;
+  photoUrl?: string | null;
 };
 
 export type TimelineAxis = { from: string; to: string; years: number[] };
@@ -101,14 +102,14 @@ export const getCatalog = (name: string) => api.get<CatalogItem[]>(`/catalog/${n
  */
 export type SheetHeader = Pick<
   SnapshotHeader,
-  'applicationId' | 'candidateId' | 'candidateName' | 'clientName' | 'positionName' | 'salaryExpectation' | 'hasPhoto'
+  'applicationId' | 'candidateId' | 'candidateName' | 'clientName' | 'positionName' | 'salaryExpectation' | 'hasPhoto' | 'photoUrl'
 >;
 
 export type SnapshotSheet = Omit<Snapshot, 'header' | 'flags'> & { header: SheetHeader };
 
 /** Recorta el Snapshot en el borde de la hoja. Lo que no pasa por aquí, no se imprime. */
 export function toSheet(snapshot: Snapshot): SnapshotSheet {
-  const { applicationId, candidateId, candidateName, clientName, positionName, salaryExpectation, hasPhoto } = snapshot.header;
+  const { applicationId, candidateId, candidateName, clientName, positionName, salaryExpectation, hasPhoto, photoUrl } = snapshot.header;
 
   return {
     generatedOn: snapshot.generatedOn,
@@ -117,7 +118,7 @@ export function toSheet(snapshot: Snapshot): SnapshotSheet {
     companies: snapshot.companies,
     blocks: snapshot.blocks,
     gaps: snapshot.gaps,
-    header: { applicationId, candidateId, candidateName, clientName, positionName, salaryExpectation, hasPhoto },
+    header: { applicationId, candidateId, candidateName, clientName, positionName, salaryExpectation, hasPhoto, photoUrl },
   };
 }
 

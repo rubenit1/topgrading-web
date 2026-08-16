@@ -13,27 +13,37 @@ const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 export function PhotoStep({
   applicationId,
   hasPhoto,
+  photoUrl,
   onSaved,
   onBack,
   onNext,
 }: {
   applicationId: number;
   hasPhoto: boolean;
+  photoUrl?: string | null;
   onSaved: () => void;
   onBack: () => void;
   onNext: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cacheBuster, setCacheBuster] = useState(() => Date.now());
+  const [currentPhotoUrl, setCurrentPhotoUrl] = useState<string | null>(photoUrl ?? null);
+
+  React.useEffect(() => {
+    if (photoUrl) {
+      setCurrentPhotoUrl(photoUrl);
+    }
+  }, [photoUrl]);
 
   const uploadMutation = useMutation({
     mutationFn: async (file: File) => {
       return uploadPhoto(applicationId, file);
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       setError(null);
-      setCacheBuster(Date.now());
+      if (data?.photoUrl) {
+        setCurrentPhotoUrl(data.photoUrl);
+      }
       onSaved();
     },
     onError: (err: unknown) => {
@@ -51,7 +61,7 @@ export function PhotoStep({
     },
     onSuccess: () => {
       setError(null);
-      setCacheBuster(Date.now());
+      setCurrentPhotoUrl(null);
       onSaved();
     },
     onError: (err: unknown) => {
@@ -82,6 +92,8 @@ export function PhotoStep({
 
   const isWorking = uploadMutation.isPending || deleteMutation.isPending;
 
+  const previewSrc = currentPhotoUrl ?? formPhotoUrl(applicationId);
+
   return (
     <section className={styles.step} aria-labelledby="photo-title">
       <h1 id="photo-title" className={styles.stepTitle}>
@@ -105,9 +117,12 @@ export function PhotoStep({
         <div className={styles.photoContainer}>
           <div className={styles.photoPreviewWrapper}>
             <img
-              src={`${formPhotoUrl(applicationId)}?t=${cacheBuster}`}
+              src={previewSrc}
               alt="Su fotografía adjunta"
               className={styles.photoPreview}
+              onError={() => {
+                console.error(`Error al cargar vista previa de fotografía para postulación ${applicationId}`);
+              }}
             />
           </div>
           <div className={styles.photoActions}>

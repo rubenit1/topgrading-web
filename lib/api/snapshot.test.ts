@@ -21,6 +21,7 @@ describe('toSheet Data Privacy', () => {
         decisionReason: 'Excelente calce cultural y experiencia comprobada.',
         decidedAt: '2026-08-12T16:00:00Z',
         hasPhoto: true,
+        photoUrl: '/api/candidate/10/photo?token=sample_token',
       },
       generatedOn: '2026-08-12T17:00:00Z',
       timeline: {
@@ -77,6 +78,7 @@ describe('toSheet Data Privacy', () => {
       positionName: 'Director de IT',
       salaryExpectation: undefined,
       hasPhoto: true,
+      photoUrl: '/api/candidate/10/photo?token=sample_token',
     });
 
     // Verify that the internal/auditing fields are NOT present

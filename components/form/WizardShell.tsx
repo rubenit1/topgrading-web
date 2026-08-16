@@ -96,6 +96,7 @@ export function WizardShell({
           <PhotoStep
             applicationId={applicationId}
             hasPhoto={review.hasPhoto}
+            photoUrl={review.photoUrl}
             onSaved={refresh}
             onBack={goBack}
             onNext={goNext}

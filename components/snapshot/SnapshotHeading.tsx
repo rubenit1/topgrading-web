@@ -26,11 +26,11 @@ export function SnapshotHeading({
       <div className={styles.mainRow}>
         {header.hasPhoto && header.candidateId > 0 && (
           <img
-            src={`/api/candidate/${header.candidateId}/photo`}
+            src={header.photoUrl ?? `/api/candidate/${header.candidateId}/photo`}
             alt={`Fotografía de ${header.candidateName}`}
             className={styles.photo}
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
+            onError={() => {
+              console.error(`Error al cargar la fotografía del candidato ${header.candidateId}`);
             }}
           />
         )}
