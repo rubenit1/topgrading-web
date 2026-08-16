@@ -5,10 +5,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 describe('Print Isolation Real Browser Test (P11 pattern - T-32)', () => {
-  it('renders /snapshot/[id] with print media emulation and asserts "Lo que sabe Assertive" is not visible', async () => {
+  it('renders /perfil/[id] with print media emulation and asserts "Lo que sabe Assertive" is not visible', async () => {
     const root = join(import.meta.dirname, '..', '..');
     const rawCss = readFileSync(
-      join(root, 'app', '(app)', 'snapshot', '[id]', 'page.module.css'),
+      join(root, 'app', '(app)', 'perfil', '[id]', 'page.module.css'),
       'utf8',
     );
 
@@ -67,7 +67,7 @@ describe('Print Isolation Real Browser Test (P11 pattern - T-32)', () => {
    */
   it('la sección interna del componente real usa la clase que el print oculta', () => {
     const root = join(import.meta.dirname, '..', '..');
-    const page = readFileSync(join(root, 'app', '(app)', 'snapshot', '[id]', 'page.tsx'), 'utf8');
+    const page = readFileSync(join(root, 'app', '(app)', 'perfil', '[id]', 'page.tsx'), 'utf8');
 
     const section = page.match(/<section[^>]*aria-labelledby="interno"[^>]*>/);
     expect(section, 'no se encontró la sección con aria-labelledby="interno"').not.toBeNull();

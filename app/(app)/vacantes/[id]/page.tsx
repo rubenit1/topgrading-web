@@ -233,7 +233,7 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
                       no hay comparación, y decirlo sirve más que un control apagado y mudo. */}
                   {picked.length >= 2 ? (
                     <Link
-                      href={`/snapshot/comparar?ids=${picked.join(',')}`}
+                      href={`/perfil/comparar?ids=${picked.join(',')}`}
                       className={styles.compareLink}
                     >
                       <BarChart3 size={16} aria-hidden />
@@ -327,7 +327,7 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
                           parte. El historial las lista una por una, que es lo que hace falta para
                           preparar la entrevista. */}
                       {application.flagCount > 0 ? (
-                        <Link href={`/snapshot/${application.id}`} className={styles.flags}>
+                        <Link href={`/perfil/${application.id}`} className={styles.flags}>
                           {application.flagCount}{' '}
                           {application.flagCount === 1 ? 'inconsistencia' : 'inconsistencias'}
                         </Link>
@@ -347,7 +347,7 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
                             Evaluar
                           </Link>
                         )}
-                        <Link href={`/snapshot/${application.id}`} className={styles.action}>
+                        <Link href={`/perfil/${application.id}`} className={styles.action}>
                           Ver historial
                         </Link>
                         {/* Quien ya envió su historial no necesita volver a entrar, y en un proceso

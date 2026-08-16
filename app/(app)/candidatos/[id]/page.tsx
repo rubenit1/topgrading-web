@@ -120,7 +120,7 @@ export default function CandidatoPage({ params }: { params: Promise<{ id: string
                             Evaluar
                           </RowAction>
                         )}
-                        <RowAction href={`/snapshot/${p.id}`}>
+                        <RowAction href={`/perfil/${p.id}`}>
                           Ver historial
                         </RowAction>
                       </RowActions>

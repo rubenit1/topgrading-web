@@ -98,7 +98,7 @@ export default function EvaluationPage({ params }: { params: Promise<{ applicati
           )
         }
         actions={
-          <Link href={`/snapshot/${applicationId}`} className={styles.snapshotLink}>
+          <Link href={`/perfil/${applicationId}`} className={styles.snapshotLink}>
             <BarChart3 size={16} aria-hidden />
             Ver el historial
           </Link>

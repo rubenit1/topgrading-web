@@ -79,7 +79,7 @@ function Comparison() {
           <section key={snapshot.header.applicationId} className={styles.row}>
             <div className={styles.rowHeader}>
               <h2 className={styles.rowName}>{snapshot.header.candidateName}</h2>
-              <Link href={`/snapshot/${snapshot.header.applicationId}`} className={styles.rowLink}>
+              <Link href={`/perfil/${snapshot.header.applicationId}`} className={styles.rowLink}>
                 Ver a detalle
               </Link>
             </div>

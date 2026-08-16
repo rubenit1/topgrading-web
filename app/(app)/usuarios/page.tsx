@@ -68,7 +68,7 @@ export default function UsuariosPage() {
           <ShieldCheck size={16} aria-hidden />
           <div>
             <strong>Reclutadora</strong>
-            <span>Vacantes, candidatos, evaluación y Snapshot. Ve todos los procesos: la base es compartida.</span>
+            <span>Vacantes, candidatos, evaluación y el Talent Profile. Ve todos los procesos: la base es compartida.</span>
           </div>
         </div>
         <div className={styles.role}>

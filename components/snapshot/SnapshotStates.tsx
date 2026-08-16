@@ -65,7 +65,7 @@ export function SnapshotUnavailable({
       <Notice
         icon={<Clock size={20} aria-hidden />}
         title="El historial todavía no llega"
-        body="El Snapshot se dibuja a partir del formulario enviado, y todavía se está llenando."
+        body="El Talent Profile se dibuja a partir del formulario enviado, y todavía se está llenando."
       />
     );
   }
@@ -107,8 +107,8 @@ function AwaitingCandidate({ applicationId }: { applicationId: number }) {
       title={name ? `${name} todavía no envía su historial` : 'El historial todavía no llega'}
       body={
         application.data
-          ? `Fue invitada al proceso de ${application.data.positionName} y su postulación está en "${application.data.statusName}". El Snapshot se dibuja en cuanto envíe el formulario.`
-          : 'El Snapshot se dibuja a partir del formulario enviado, y todavía se está llenando.'
+          ? `Fue invitada al proceso de ${application.data.positionName} y su postulación está en "${application.data.statusName}". El Talent Profile se dibuja en cuanto envíe el formulario.`
+          : 'El Talent Profile se dibuja a partir del formulario enviado, y todavía se está llenando.'
       }
     />
   );

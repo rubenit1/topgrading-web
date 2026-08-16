@@ -314,7 +314,7 @@ function DashboardContent() {
                 {flagged.data.map((row) => (
                   <tr key={row.applicationId} className={styles.rowLink}>
                     <td>
-                      <Link href={`/snapshot/${row.applicationId}`} className={styles.cellLink}>
+                      <Link href={`/perfil/${row.applicationId}`} className={styles.cellLink}>
                         {row.candidateName}
                       </Link>
                     </td>
