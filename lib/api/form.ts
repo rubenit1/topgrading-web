@@ -46,6 +46,7 @@ export type FormJob = {
 export type FormReview = {
   education: FormEducation[];
   jobs: FormJob[];
+  salaryExpectation: number | null;
   consentGiven: boolean;
   blockers: string[];
   canSubmit: boolean;
@@ -90,6 +91,11 @@ export const saveJob = (applicationId: number, sortOrder: number, body: SaveJobB
 export const deleteJob = (applicationId: number, sortOrder: number) =>
   api.delete<{ message: string }>(`/form/${applicationId}/jobs/${sortOrder}`);
 
+export const saveSalaryExpectation = (
+  applicationId: number,
+  body: { salaryExpectation: number | null },
+) => api.put<{ message: string }>(`/form/${applicationId}/salary-expectation`, body);
+
 export const acceptConsent = (applicationId: number) =>
   api.post<{ message: string }>(`/form/${applicationId}/consent`);
 
@@ -97,3 +103,4 @@ export const submitForm = (applicationId: number) =>
   api.post<{ message: string }>(`/form/${applicationId}/submit`);
 
 export const getFormCatalog = (name: string) => api.get<CatalogItem[]>(`/catalog/${name}`);
+

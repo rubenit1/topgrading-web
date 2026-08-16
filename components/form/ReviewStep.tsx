@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { AlertCircle, Plus } from 'lucide-react';
-import { submitForm, type FormReview } from '@/lib/api/form';
+import { submitForm, saveSalaryExpectation, type FormReview } from '@/lib/api/form';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
-import { Button, ErrorNote } from '@/components/ui/Ui';
+import { Button, ErrorNote, Field, TextInput } from '@/components/ui/Ui';
 import type { Step } from './WizardShell';
 import styles from './Wizard.module.css';
 
@@ -33,9 +33,34 @@ export function ReviewStep({
 }) {
   const router = useRouter();
   const [failure, setFailure] = useState<string | null>(null);
+  const [salaryInput, setSalaryInput] = useState(() =>
+    review.salaryExpectation != null ? String(review.salaryExpectation) : '',
+  );
+
+  const saveSalary = useMutation({
+    mutationFn: (val: number | null) =>
+      saveSalaryExpectation(applicationId, { salaryExpectation: val }),
+  });
+
+  const handleSalaryBlur = () => {
+    const trimmed = salaryInput.trim();
+    const parsed = trimmed === '' ? null : Number(trimmed);
+    if (parsed === null || (!isNaN(parsed) && parsed >= 0)) {
+      if (parsed !== review.salaryExpectation) {
+        saveSalary.mutate(parsed);
+      }
+    }
+  };
 
   const submit = useMutation({
-    mutationFn: () => submitForm(applicationId),
+    mutationFn: async () => {
+      const trimmed = salaryInput.trim();
+      const parsed = trimmed === '' ? null : Number(trimmed);
+      if (parsed !== review.salaryExpectation && (parsed === null || (!isNaN(parsed) && parsed >= 0))) {
+        await saveSalaryExpectation(applicationId, { salaryExpectation: parsed });
+      }
+      return submitForm(applicationId);
+    },
     onSuccess: () => router.replace('/formulario'),
     onError: (error) => {
       if (error instanceof ApiError && error.is(ErrorCode.applicationFrozen)) {
@@ -121,6 +146,24 @@ export function ReviewStep({
           Agregar otro empleo
         </Button>
       )}
+
+      <h2 className={styles.summaryTitle}>Pretensión salarial</h2>
+      <div className={styles.form}>
+        <Field
+          label="Pretensión mensual estimada (opcional)"
+          hint="En quetzales (GTQ). Su expectativa salarial bruta mensual para esta posición."
+        >
+          <TextInput
+            type="number"
+            min="0"
+            step="100"
+            placeholder="Ej. 15000"
+            value={salaryInput}
+            onChange={(e) => setSalaryInput(e.target.value)}
+            onBlur={handleSalaryBlur}
+          />
+        </Field>
+      </div>
 
       {failure && <ErrorNote>{failure}</ErrorNote>}
 

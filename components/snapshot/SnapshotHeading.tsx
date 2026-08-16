@@ -1,10 +1,11 @@
+import React from 'react';
 import type { SheetHeader } from '@/lib/api/snapshot';
-import { formatDate } from '@/lib/snapshot/geometry';
+import { formatDate, formatSalary } from '@/lib/snapshot/geometry';
 import styles from './SnapshotHeading.module.css';
 
 /**
- * The header bar of spec §5.1, worded as the owner's own document words it. Four facts, one line:
- * who, when it was drawn, for which company, for which position.
+ * The header bar of spec §5.1, worded as the owner's own document words it. Facts on one line:
+ * who, when it was drawn, for which company, for which position, and salary expectation if set.
  *
  * It carries no evaluation data on purpose. The same component sits on the sheet the client
  * receives, and what the recruiter concluded is not part of what the client is handed.
@@ -33,6 +34,12 @@ export function SnapshotHeading({
           <dt>Fecha</dt>
           <dd>{formatDate(generatedOn)}</dd>
         </div>
+        {header.salaryExpectation != null && (
+          <div className={styles.fact}>
+            <dt>Pretensión</dt>
+            <dd>{formatSalary(header.salaryExpectation)}</dd>
+          </div>
+        )}
       </dl>
     </header>
   );
