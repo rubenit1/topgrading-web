@@ -13,6 +13,7 @@ describe('SnapshotHeading', () => {
   it('renders candidate facts and omits salary expectation when null', () => {
     const header: SheetHeader = {
       applicationId: 1,
+      candidateId: 10,
       candidateName: 'Carlos Gómez',
       clientName: 'Banco Industrial',
       positionName: 'Director de Riesgos',
@@ -32,6 +33,7 @@ describe('SnapshotHeading', () => {
   it('names the report exactly', () => {
     const header: SheetHeader = {
       applicationId: 3,
+      candidateId: 11,
       candidateName: 'Ana Pérez',
       clientName: 'Cliente',
       positionName: 'Puesto',
@@ -46,6 +48,7 @@ describe('SnapshotHeading', () => {
   it('renders formatted salary expectation when present', () => {
     const header: SheetHeader = {
       applicationId: 2,
+      candidateId: 10,
       candidateName: 'María Rodríguez',
       clientName: 'Cervecería Centro Americana',
       positionName: 'Gerente Financiera',
@@ -58,5 +61,39 @@ describe('SnapshotHeading', () => {
     expect(screen.getByText('Pretensión')).toBeDefined();
     // Currency format in es-GT includes Q and 25,000
     expect(screen.getByText(/Q\s*25,000/)).toBeDefined();
+  });
+
+  it('renders photo img tag when hasPhoto is true', () => {
+    const header: SheetHeader = {
+      applicationId: 5,
+      candidateId: 42,
+      candidateName: 'Luis Morales',
+      clientName: 'Progreso',
+      positionName: 'Jefe de Planta',
+      salaryExpectation: null,
+      hasPhoto: true,
+    };
+
+    render(<SnapshotHeading header={header} generatedOn="2026-08-15" />);
+
+    const img = screen.getByAltText('Fotografía de Luis Morales');
+    expect(img).toBeDefined();
+    expect(img.getAttribute('src')).toBe('/api/candidate/42/photo');
+  });
+
+  it('omits photo img tag when hasPhoto is false or absent', () => {
+    const header: SheetHeader = {
+      applicationId: 6,
+      candidateId: 43,
+      candidateName: 'Elena Ramos',
+      clientName: 'Progreso',
+      positionName: 'Jefa de Calidad',
+      salaryExpectation: null,
+      hasPhoto: false,
+    };
+
+    render(<SnapshotHeading header={header} generatedOn="2026-08-15" />);
+
+    expect(screen.queryByRole('img')).toBeNull();
   });
 });

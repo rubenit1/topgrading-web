@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 import React from 'react';
 import type { SheetHeader } from '@/lib/api/snapshot';
 import { formatDate, formatSalary } from '@/lib/snapshot/geometry';
@@ -22,27 +23,41 @@ export function SnapshotHeading({
       {/* El nombre formal del informe. Es lo que se entrega al cliente y lo único que va en
           versales: no es un título decorativo, identifica el documento. */}
       <p className={styles.kicker}>ASSERTIVE 360 TALENT PROFILE</p>
-      <h1 className={styles.name}>{header.candidateName}</h1>
-      <dl className={styles.facts}>
-        <div className={styles.fact}>
-          <dt>Compañía</dt>
-          <dd>{header.clientName}</dd>
-        </div>
-        <div className={styles.fact}>
-          <dt>Posición</dt>
-          <dd>{header.positionName}</dd>
-        </div>
-        <div className={styles.fact}>
-          <dt>Fecha</dt>
-          <dd>{formatDate(generatedOn)}</dd>
-        </div>
-        {header.salaryExpectation != null && (
-          <div className={styles.fact}>
-            <dt>Pretensión</dt>
-            <dd>{formatSalary(header.salaryExpectation)}</dd>
-          </div>
+      <div className={styles.mainRow}>
+        {header.hasPhoto && header.candidateId > 0 && (
+          <img
+            src={`/api/candidate/${header.candidateId}/photo`}
+            alt={`Fotografía de ${header.candidateName}`}
+            className={styles.photo}
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+          />
         )}
-      </dl>
+        <div className={styles.titleAndFacts}>
+          <h1 className={styles.name}>{header.candidateName}</h1>
+          <dl className={styles.facts}>
+            <div className={styles.fact}>
+              <dt>Compañía</dt>
+              <dd>{header.clientName}</dd>
+            </div>
+            <div className={styles.fact}>
+              <dt>Posición</dt>
+              <dd>{header.positionName}</dd>
+            </div>
+            <div className={styles.fact}>
+              <dt>Fecha</dt>
+              <dd>{formatDate(generatedOn)}</dd>
+            </div>
+            {header.salaryExpectation != null && (
+              <div className={styles.fact}>
+                <dt>Pretensión</dt>
+                <dd>{formatSalary(header.salaryExpectation)}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      </div>
     </header>
   );
 }

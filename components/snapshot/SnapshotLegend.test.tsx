@@ -15,6 +15,7 @@ afterEach(() => {
 const candidate1Snapshot: SnapshotSheet = {
   header: {
     applicationId: 101,
+    candidateId: 201,
     candidateName: 'Carlos Gómez',
     clientName: 'Assertive',
     positionName: 'Director IT',
@@ -48,6 +49,7 @@ const candidate1Snapshot: SnapshotSheet = {
 const candidate2Snapshot: SnapshotSheet = {
   header: {
     applicationId: 102,
+    candidateId: 202,
     candidateName: 'María López',
     clientName: 'Assertive',
     positionName: 'Director IT',

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { formKeys, type FormReview } from '@/lib/api/form';
 import { ConsentStep } from './ConsentStep';
+import { PhotoStep } from './PhotoStep';
 import { EducationStep } from './EducationStep';
 import { JobStep } from './JobStep';
 import { ReviewStep } from './ReviewStep';
@@ -13,6 +14,7 @@ const MAX_JOBS = 5;
 
 type Step =
   | { kind: 'consent' }
+  | { kind: 'photo' }
   | { kind: 'education' }
   | { kind: 'job'; sortOrder: number }
   | { kind: 'review' };
@@ -28,7 +30,7 @@ function buildSteps(jobCount: number): Step[] {
     sortOrder: index + 1,
   }));
 
-  return [{ kind: 'consent' }, { kind: 'education' }, ...jobs, { kind: 'review' }];
+  return [{ kind: 'consent' }, { kind: 'photo' }, { kind: 'education' }, ...jobs, { kind: 'review' }];
 }
 
 export function WizardShell({
@@ -85,6 +87,16 @@ export function WizardShell({
               refresh();
               goNext();
             }}
+          />
+        )}
+
+        {step.kind === 'photo' && (
+          <PhotoStep
+            applicationId={applicationId}
+            hasPhoto={review.hasPhoto}
+            onSaved={refresh}
+            onBack={goBack}
+            onNext={goNext}
           />
         )}
 

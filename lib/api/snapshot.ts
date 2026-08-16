@@ -3,6 +3,7 @@ import { api } from './client';
 /** Mirrors `Topgrading.Api/DTOs/Snapshot`. Dates arrive as `yyyy-MM-dd`. */
 export type SnapshotHeader = {
   applicationId: number;
+  candidateId: number;
   vacancyId: number;
   clientId: number;
   candidateName: string;
@@ -16,6 +17,7 @@ export type SnapshotHeader = {
   decisionReason: string | null;
   decidedAt: string | null;
   salaryExpectation?: number | null;
+  hasPhoto?: boolean;
 };
 
 export type TimelineAxis = { from: string; to: string; years: number[] };
@@ -99,14 +101,14 @@ export const getCatalog = (name: string) => api.get<CatalogItem[]>(`/catalog/${n
  */
 export type SheetHeader = Pick<
   SnapshotHeader,
-  'applicationId' | 'candidateName' | 'clientName' | 'positionName' | 'salaryExpectation'
+  'applicationId' | 'candidateId' | 'candidateName' | 'clientName' | 'positionName' | 'salaryExpectation' | 'hasPhoto'
 >;
 
 export type SnapshotSheet = Omit<Snapshot, 'header' | 'flags'> & { header: SheetHeader };
 
 /** Recorta el Snapshot en el borde de la hoja. Lo que no pasa por aquí, no se imprime. */
 export function toSheet(snapshot: Snapshot): SnapshotSheet {
-  const { applicationId, candidateName, clientName, positionName, salaryExpectation } = snapshot.header;
+  const { applicationId, candidateId, candidateName, clientName, positionName, salaryExpectation, hasPhoto } = snapshot.header;
 
   return {
     generatedOn: snapshot.generatedOn,
@@ -115,7 +117,7 @@ export function toSheet(snapshot: Snapshot): SnapshotSheet {
     companies: snapshot.companies,
     blocks: snapshot.blocks,
     gaps: snapshot.gaps,
-    header: { applicationId, candidateName, clientName, positionName, salaryExpectation },
+    header: { applicationId, candidateId, candidateName, clientName, positionName, salaryExpectation, hasPhoto },
   };
 }
 

@@ -47,6 +47,7 @@ export type FormReview = {
   education: FormEducation[];
   jobs: FormJob[];
   salaryExpectation: number | null;
+  hasPhoto: boolean;
   consentGiven: boolean;
   blockers: string[];
   canSubmit: boolean;
@@ -99,8 +100,20 @@ export const saveSalaryExpectation = (
 export const acceptConsent = (applicationId: number) =>
   api.post<{ message: string }>(`/form/${applicationId}/consent`);
 
+export const uploadPhoto = (applicationId: number, file: File) => {
+  const data = new FormData();
+  data.append('file', file);
+  return api.put<{ message: string }>(`/form/${applicationId}/photo`, data);
+};
+
+export const deletePhoto = (applicationId: number) =>
+  api.delete<{ message: string }>(`/form/${applicationId}/photo`);
+
+export const formPhotoUrl = (applicationId: number) => `/api/form/${applicationId}/photo`;
+
 export const submitForm = (applicationId: number) =>
   api.post<{ message: string }>(`/form/${applicationId}/submit`);
 
 export const getFormCatalog = (name: string) => api.get<CatalogItem[]>(`/catalog/${name}`);
+
 

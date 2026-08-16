@@ -7,6 +7,7 @@ describe('toSheet Data Privacy', () => {
     const rawSnapshot: Snapshot = {
       header: {
         applicationId: 42,
+        candidateId: 10,
         vacancyId: 101,
         clientId: 202,
         candidateName: 'Juan Pérez',
@@ -19,6 +20,7 @@ describe('toSheet Data Privacy', () => {
         examScore: 92,
         decisionReason: 'Excelente calce cultural y experiencia comprobada.',
         decidedAt: '2026-08-12T16:00:00Z',
+        hasPhoto: true,
       },
       generatedOn: '2026-08-12T17:00:00Z',
       timeline: {
@@ -69,9 +71,12 @@ describe('toSheet Data Privacy', () => {
     // Assert that the sheet has ONLY the allowed header properties
     expect(sheet.header).toEqual({
       applicationId: 42,
+      candidateId: 10,
       candidateName: 'Juan Pérez',
       clientName: 'Assertive Client',
       positionName: 'Director de IT',
+      salaryExpectation: undefined,
+      hasPhoto: true,
     });
 
     // Verify that the internal/auditing fields are NOT present

@@ -94,6 +94,26 @@ export function ReviewStep({
         </div>
       )}
 
+      <h2 className={styles.summaryTitle}>Fotografía</h2>
+      <ul className={styles.summary}>
+        <li>
+          <button
+            type="button"
+            className={styles.summaryRow}
+            onClick={() => onEditStep({ kind: 'photo' })}
+          >
+            <span className={styles.summaryMain}>
+              {review.hasPhoto ? 'Fotografía adjunta' : 'Sin fotografía (opcional)'}
+            </span>
+            <span className={styles.summaryAside}>
+              {review.hasPhoto
+                ? 'Toque para ver o cambiar su fotografía'
+                : 'Toque si desea adjuntar una imagen'}
+            </span>
+          </button>
+        </li>
+      </ul>
+
       <h2 className={styles.summaryTitle}>Formación</h2>
       <ul className={styles.summary}>
         {review.education
