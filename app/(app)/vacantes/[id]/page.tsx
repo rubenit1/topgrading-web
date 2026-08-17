@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { BarChart3, Mail, UserPlus } from 'lucide-react';
-import { getVacancy, setVacancyOpen, vacancyKeys } from '@/lib/api/vacancy';
+import { getVacancy, listVacancyCloseReasons, setVacancyOpen, vacancyKeys } from '@/lib/api/vacancy';
+import { formatSalary } from '@/lib/snapshot/geometry';
 import { applicationKeys, listApplicationsByVacancy, PAGE_SIZE } from '@/lib/api/application';
 import {
   candidateKeys,
@@ -24,6 +25,7 @@ import {
   ErrorNote,
   Field,
   PageHeader,
+  Select,
   StatusTag,
   TableShell,
   TableSkeleton,
@@ -56,20 +58,51 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
   const [selected, setSelected] = useState<number[]>([]);
   const [enrolling, setEnrolling] = useState(false);
   const [confirmingClose, setConfirmingClose] = useState(false);
+  const [closeReasonId, setCloseReasonId] = useState('');
+  const [finalSalary, setFinalSalary] = useState('');
+  const [closeError, setCloseError] = useState<string | null>(null);
 
   const vacancy = useQuery({ queryKey: vacancyKeys.one(vacancyId), queryFn: () => getVacancy(vacancyId) });
   const applications = useQuery({
     queryKey: applicationKeys.byVacancy(vacancyId),
     queryFn: () => listApplicationsByVacancy(vacancyId),
   });
+  const closeReasons = useQuery({
+    queryKey: vacancyKeys.closeReasons,
+    queryFn: listVacancyCloseReasons,
+    enabled: confirmingClose,
+  });
+
+  const selectedReason = closeReasons.data?.find((reason) => reason.id === Number(closeReasonId));
 
   const toggleOpen = useMutation({
-    mutationFn: (open: boolean) => setVacancyOpen(vacancyId, open),
+    mutationFn: (input: { open: boolean; closeReasonId?: number; finalSalary?: number }) =>
+      setVacancyOpen(vacancyId, input.open, input.closeReasonId, input.finalSalary),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vacancy'] });
       setConfirmingClose(false);
+      setCloseReasonId('');
+      setFinalSalary('');
+      setCloseError(null);
     },
   });
+
+  function submitClose() {
+    if (!closeReasonId) {
+      setCloseError('Elegí el motivo de cierre.');
+      return;
+    }
+    if (selectedReason?.requiresSalary && !(Number(finalSalary) > 0)) {
+      setCloseError('Ese motivo exige el salario final acordado.');
+      return;
+    }
+    setCloseError(null);
+    toggleOpen.mutate({
+      open: false,
+      closeReasonId: Number(closeReasonId),
+      finalSalary: selectedReason?.requiresSalary ? Number(finalSalary) : undefined,
+    });
+  }
 
   // Un 500 o una caída de red no son "no existe". Decirle a la reclutadora que la vacante no está
   // cuando el servidor se cayó la manda a buscar un problema que no tiene.
@@ -152,7 +185,7 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
               <Button
                 variant="primary"
                 loading={toggleOpen.isPending}
-                onClick={() => toggleOpen.mutate(true)}
+                onClick={() => toggleOpen.mutate({ open: true })}
               >
                 Reabrir proceso
               </Button>
@@ -165,17 +198,71 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
         <div className={styles.confirm} role="group" aria-label="Confirmar cierre del proceso">
           <p className={styles.confirmText}>
             Al cerrar, este proceso queda solo para consultar: no se podrá inscribir a nadie ni
-            evaluar. Se puede reabrir después.
+            evaluar. Se puede reabrir después, pero el motivo y el salario final se piden de nuevo.
           </p>
+
+          <div className={styles.closeFields}>
+            <Field label="Motivo de cierre">
+              {(fieldProps) => (
+                <Select
+                  {...fieldProps}
+                  value={closeReasonId}
+                  onChange={(event) => {
+                    setCloseReasonId(event.target.value);
+                    setCloseError(null);
+                  }}
+                >
+                  <option value="">Elegir…</option>
+                  {closeReasons.data?.map((reason) => (
+                    <option key={reason.id} value={reason.id}>
+                      {reason.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+
+            {/* Solo Contratado lo pide (fn_crud_vacancy, opción O): un monto sin contratación no
+                significa nada y contaminaría cualquier promedio calculado sobre vacantes cerradas. */}
+            {selectedReason?.requiresSalary && (
+              <Field
+                label="Salario final acordado"
+                hint="En quetzales (GTQ). No lo ve el candidato ni la empresa."
+              >
+                {(fieldProps) => (
+                  <TextInput
+                    {...fieldProps}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="0.01"
+                    placeholder="7000"
+                    value={finalSalary}
+                    onChange={(event) => {
+                      setFinalSalary(event.target.value);
+                      setCloseError(null);
+                    }}
+                  />
+                )}
+              </Field>
+            )}
+          </div>
+
+          {closeError && <ErrorNote>{closeError}</ErrorNote>}
+
           <div className={styles.confirmActions}>
-            <Button variant="ghost" onClick={() => setConfirmingClose(false)}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setConfirmingClose(false);
+                setCloseReasonId('');
+                setFinalSalary('');
+                setCloseError(null);
+              }}
+            >
               Cancelar
             </Button>
-            <Button
-              variant="primary"
-              loading={toggleOpen.isPending}
-              onClick={() => toggleOpen.mutate(false)}
-            >
+            <Button variant="primary" loading={toggleOpen.isPending} onClick={submitClose}>
               Cerrar proceso
             </Button>
           </div>
@@ -195,6 +282,13 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
           {data.clientActive
             ? 'Reabrilo para retomarlo.'
             : 'No se puede reabrir mientras el cliente esté dado de baja.'}
+          {data.closeReasonName && (
+            <>
+              {' '}
+              Motivo: <strong>{data.closeReasonName}</strong>
+              {data.finalSalary != null && <> · Salario final: {formatSalary(data.finalSalary)}</>}.
+            </>
+          )}
         </p>
       )}
 

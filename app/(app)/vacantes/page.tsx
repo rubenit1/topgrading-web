@@ -13,6 +13,7 @@ import {
   listVacancies,
   vacancyKeys,
 } from '@/lib/api/vacancy';
+import { formatSalary } from '@/lib/snapshot/geometry';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
 import {
@@ -83,7 +84,7 @@ export default function VacanciesPage() {
 
       <QueryState
         query={vacancies}
-        skeleton={<TableSkeleton columns={5} />}
+        skeleton={<TableSkeleton columns={6} />}
         errorText="No se pudieron cargar las vacantes."
         empty={
           <EmptyState
@@ -105,6 +106,7 @@ export default function VacanciesPage() {
                 <th scope="col">Empresa</th>
                 <th scope="col">Perfil</th>
                 <th scope="col">Reclutadora</th>
+                <th scope="col">Rango salarial</th>
                 <th scope="col">Candidatos</th>
                 <th scope="col" aria-label="Acciones" />
               </tr>
@@ -124,6 +126,9 @@ export default function VacanciesPage() {
                     <span className={styles.count}> · {vacancy.competencyCount} competencias</span>
                   </td>
                   <td className={styles.muted}>{vacancy.recruiterName}</td>
+                  <td data-numeric className={styles.muted}>
+                    {formatSalary(vacancy.salaryMin)} – {formatSalary(vacancy.salaryMax)}
+                  </td>
                   <td data-numeric>{vacancy.applicationCount}</td>
                   <td>
                     <RowActions>
@@ -147,6 +152,8 @@ type FormValues = {
   positionName: string;
   positionTemplateId: string;
   recruiterId: string;
+  salaryMin: string;
+  salaryMax: string;
 };
 
 function NewVacancyForm({ onDone }: { onDone: () => void }) {
@@ -160,6 +167,7 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
   const {
     register,
     handleSubmit,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>();
 
@@ -189,6 +197,8 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
           positionName: values.positionName.trim(),
           positionTemplateId: Number(values.positionTemplateId),
           recruiterId: Number(values.recruiterId),
+          salaryMin: Number(values.salaryMin),
+          salaryMax: Number(values.salaryMax),
         }),
       )}
     >
@@ -249,6 +259,49 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
                 </option>
               ))}
             </Select>
+          )}
+        </Field>
+
+        {/* Comercial, no funcional: el candidato y la empresa cliente nunca ven este rango. Se
+            pide acá y no cambia después, mismo tratamiento que el cliente o el perfil. */}
+        <Field
+          label="Rango salarial ofrecido — mínimo"
+          hint="En quetzales (GTQ). No lo ve el candidato ni la empresa."
+          error={errors.salaryMin?.message}
+        >
+          {(fieldProps) => (
+            <TextInput
+              {...fieldProps}
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="0.01"
+              placeholder="5000"
+              {...register('salaryMin', {
+                required: 'Escribí el mínimo del rango.',
+                min: { value: 0, message: 'No puede ser negativo.' },
+              })}
+            />
+          )}
+        </Field>
+
+        <Field label="Rango salarial ofrecido — máximo" error={errors.salaryMax?.message}>
+          {(fieldProps) => (
+            <TextInput
+              {...fieldProps}
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="0.01"
+              placeholder="8000"
+              {...register('salaryMax', {
+                required: 'Escribí el máximo del rango.',
+                min: { value: 0, message: 'No puede ser negativo.' },
+                validate: (value) =>
+                  Number(value) >= Number(getValues('salaryMin')) ||
+                  'El máximo no puede ser menor que el mínimo.',
+              })}
+            />
           )}
         </Field>
       </div>

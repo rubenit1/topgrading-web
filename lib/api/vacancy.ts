@@ -15,7 +15,16 @@ export type Vacancy = {
   active: boolean;
   createdAt: string;
   clientActive: boolean;
+  /** Comercial, no funcional: nunca llega al candidato ni al cliente (ver VACANCY_READ). */
+  salaryMin: number;
+  salaryMax: number;
+  closeReasonId: number | null;
+  closeReasonName: string | null;
+  finalSalary: number | null;
 };
+
+/** Un motivo de cierre del catálogo `VACANCY_CLOSE_REASON`. */
+export type VacancyCloseReason = { id: number; name: string; requiresSalary: boolean };
 
 export type VacancyCompetency = {
   competencyId: number;
@@ -52,6 +61,7 @@ export const vacancyKeys = {
   one: (id: number) => ['vacancy', id] as const,
   competencies: (id: number) => ['vacancy', id, 'competencies'] as const,
   cultureQuestions: (id: number) => ['vacancy', id, 'culturequestions'] as const,
+  closeReasons: ['catalog', 'VACANCY_CLOSE_REASON'] as const,
   clients: ['client'] as const,
   templates: ['position-template'] as const,
   recruiters: ['user', 'staff'] as const,
@@ -72,10 +82,36 @@ export const createVacancy = (body: {
   positionName: string;
   positionTemplateId: number;
   recruiterId: number;
+  /** Se pide al crear y no cambia después — mismo tratamiento que el cliente o la plantilla. */
+  salaryMin: number;
+  salaryMax: number;
 }) => api.post<{ id: number; message: string }>('/vacancy', body);
 
-export const setVacancyOpen = (id: number, open: boolean) =>
-  api.put<{ message: string }>(`/vacancy/${id}/open`, { open });
+/**
+ * Abrir no pide nada: `closeReasonId`/`finalSalary` se ignoran y el servidor limpia ambos. Cerrar
+ * exige `closeReasonId`; si ese motivo tiene `requiresSalary`, exige además `finalSalary` — y lo
+ * rechaza si el motivo no lo pide (`fn_crud_vacancy`, opción O).
+ */
+export const setVacancyOpen = (
+  id: number,
+  open: boolean,
+  closeReasonId?: number,
+  finalSalary?: number,
+) => api.put<{ message: string }>(`/vacancy/${id}/open`, { open, closeReasonId, finalSalary });
+
+type CatalogItem = { code: string; name: string; extra: string | null; sortOrder: number | null };
+
+/** El catálogo nunca llega al candidato: vive detrás de `StaffOnly` en `CatalogController`. */
+export const listVacancyCloseReasons = () =>
+  api.get<CatalogItem[]>('/catalog/VACANCY_CLOSE_REASON').then((items) =>
+    items
+      .map((item): VacancyCloseReason => ({
+        id: Number(item.code),
+        name: item.name,
+        requiresSalary: item.extra === 'true',
+      }))
+      .sort((a, b) => a.id - b.id),
+  );
 
 export const getVacancyCompetencies = (id: number) =>
   api.get<VacancyCompetency[]>(`/vacancy/${id}/competencies`);
