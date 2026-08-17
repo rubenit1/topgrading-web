@@ -7,7 +7,13 @@ import { useForm } from 'react-hook-form';
 import { BarChart3, Mail, UserPlus } from 'lucide-react';
 import { getVacancy, setVacancyOpen, vacancyKeys } from '@/lib/api/vacancy';
 import { applicationKeys, listApplicationsByVacancy, PAGE_SIZE } from '@/lib/api/application';
-import { candidateKeys, enrolCandidate, resendCredentials, searchCandidates } from '@/lib/api/candidate';
+import {
+  candidateKeys,
+  enrolCandidate,
+  getCandidate,
+  resendCredentials,
+  searchCandidates,
+} from '@/lib/api/candidate';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
 import { validateNationalId } from '@/lib/validation/nationalId';
@@ -473,6 +479,14 @@ type EnrolValues = { nationalId: string; fullName: string; email: string };
  * Enrolment is one operation on purpose: find the person by DPI or create them, and attach them
  * to this vacancy. A returning candidate keeps their account — and fills the form again from
  * scratch, because a Snapshot already sent to a client must never change underneath.
+ *
+ * Two modes, because the two acts are different. Typing a new person's DPI/name/email creates the
+ * account. Picking someone from the talent bank does NOT let those be edited: `fn_candidate_enrol`
+ * ignores the name and e-mail for anyone who already exists (rewriting them would let a recruiter
+ * point a stranger's account at an address they control and take it over via "forgot password"),
+ * so an editable field there would be a lie. The listing withholds the DPI on purpose — it never
+ * dumps the whole roster's identity documents — so a pick reads the one record it needs through the
+ * audited single-record read to attach the person, and shows it as confirmation, not as an input.
  */
 function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => void }) {
   const queryClient = useQueryClient();
@@ -481,12 +495,13 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
   const [searchTerm, setSearchTerm] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
+  // Quién quedó elegido del banco. Su DPI no viene en la búsqueda (el listado no reparte
+  // documentos de identidad), así que sólo guardamos el id y lo resolvemos con la lectura auditada.
+  const [pickedId, setPickedId] = useState<number | null>(null);
 
   const {
     register,
     handleSubmit,
-    setValue,
-    clearErrors,
     reset,
     formState: { errors },
   } = useForm<EnrolValues>();
@@ -499,7 +514,15 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
   const existingCandidates = useQuery({
     queryKey: candidateKeys.search(searchQuery),
     queryFn: () => searchCandidates(searchQuery),
-    enabled: searchQuery.trim().length >= 2,
+    enabled: searchQuery.trim().length >= 2 && pickedId === null,
+  });
+
+  // La lectura por id es la única que devuelve el DPI, y queda auditada. Se dispara sólo cuando la
+  // reclutadora eligió deliberadamente a esa persona: es el uso previsto de esa excepción.
+  const picked = useQuery({
+    queryKey: candidateKeys.one(pickedId ?? 0),
+    queryFn: () => getCandidate(pickedId!),
+    enabled: pickedId !== null,
   });
 
   const enrol = useMutation({
@@ -515,6 +538,7 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
       reset();
       setSearchTerm('');
       setShowDropdown(false);
+      setPickedId(null);
     },
     onError: (error) => {
       if (error instanceof ApiError && error.is(ErrorCode.duplicate)) {
@@ -535,98 +559,165 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
     },
   });
 
-  const handleSelectCandidate = (candidate: { nationalId: string; fullName: string; email: string }) => {
-    setValue('nationalId', candidate.nationalId);
-    setValue('fullName', candidate.fullName);
-    setValue('email', candidate.email);
-    clearErrors(['nationalId', 'fullName', 'email']);
+  function selectCandidate(id: number) {
+    setFailure(null);
+    setResult(null);
+    setPickedId(id);
     setShowDropdown(false);
     setSearchTerm('');
-  };
+  }
+
+  function clearSelection() {
+    setPickedId(null);
+    setFailure(null);
+  }
+
+  function submitPicked(event: React.FormEvent) {
+    event.preventDefault();
+    if (!picked.data) return;
+    setFailure(null);
+    setResult(null);
+    enrol.mutate({
+      nationalId: picked.data.nationalId,
+      fullName: picked.data.fullName,
+      email: picked.data.email,
+      vacancyId,
+    });
+  }
+
+  // Elegir del banco cambia el envío entero: no valida ni lee los campos de persona nueva, adjunta a
+  // quien ya existe con los datos que trajo la lectura auditada.
+  const onSubmit =
+    pickedId !== null
+      ? submitPicked
+      : handleSubmit((values) => {
+          setFailure(null);
+          setResult(null);
+          enrol.mutate({ ...values, vacancyId });
+        });
 
   return (
-    <form method="post"
-      className={styles.form}
-      onSubmit={handleSubmit((values) => {
-        setFailure(null);
-        setResult(null);
-        return enrol.mutateAsync({ ...values, vacancyId });
-      })}
-    >
-      <div className={styles.searchBox}>
-        <Field label="Buscar en banco de talentos (opcional)" hint="Escribí nombre o DPI para autocompletar a un candidato ya registrado.">
-          <TextInput
-            type="search"
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-              setShowDropdown(true);
-            }}
-            placeholder="Buscar por nombre, DPI o correo para autocompletar..."
-            autoComplete="off"
-          />
-        </Field>
+    <form method="post" className={styles.form} onSubmit={onSubmit}>
+      {pickedId === null ? (
+        <>
+          <div className={styles.searchBox}>
+            <Field
+              label="Buscar en banco de talentos (opcional)"
+              hint="Escribí nombre, DPI o correo para traer a un candidato ya registrado."
+            >
+              <TextInput
+                type="search"
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setShowDropdown(true);
+                }}
+                placeholder="Buscar por nombre, DPI o correo…"
+                autoComplete="off"
+              />
+            </Field>
 
-        {showDropdown && existingCandidates.data && existingCandidates.data.length > 0 && (
-          <div className={styles.dropdown} role="listbox">
-            {existingCandidates.data.map((c) => (
-              <div
-                key={c.id}
-                className={styles.dropdownItem}
-                role="option"
-                aria-selected={false}
-                onClick={() => handleSelectCandidate(c)}
-              >
-                <span className={styles.dropdownName}>{c.fullName}</span>
-                <span className={styles.dropdownMeta}>DPI: {c.nationalId} · {c.email}</span>
+            {showDropdown && existingCandidates.data && existingCandidates.data.length > 0 && (
+              <div className={styles.dropdown} role="listbox">
+                {existingCandidates.data.map((c) => (
+                  <div
+                    key={c.id}
+                    className={styles.dropdownItem}
+                    role="option"
+                    aria-selected={false}
+                    onClick={() => selectCandidate(c.id)}
+                  >
+                    {/* El DPI no viaja en el listado a propósito; el correo es lo que distingue a
+                        dos personas con el mismo nombre. */}
+                    <span className={styles.dropdownName}>{c.fullName}</span>
+                    <span className={styles.dropdownMeta}>{c.email}</span>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
-        )}
-      </div>
 
-      <div className={styles.formGrid}>
-        <Field
-          label="DPI"
-          hint="13 dígitos, como viene en el documento. Es lo que reconoce a alguien que ya pasó por otro proceso."
-          error={errors.nationalId?.message}
-        >
-          <TextInput
-            // El formulario aparece porque la reclutadora acaba de pedirlo; llevar el foco al
-            // primer campo evita que quien navega por teclado no sepa que apareció.
-            autoFocus
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="1234567890123"
-            {...register('nationalId', {
-              required: 'Escribí el DPI.',
-              validate: validateNationalId,
-            })}
-          />
-        </Field>
+          <div className={styles.formGrid}>
+            <Field
+              label="DPI"
+              hint="13 dígitos, como viene en el documento. Es lo que reconoce a alguien que ya pasó por otro proceso."
+              error={errors.nationalId?.message}
+            >
+              <TextInput
+                // El formulario aparece porque la reclutadora acaba de pedirlo; llevar el foco al
+                // primer campo evita que quien navega por teclado no sepa que apareció.
+                autoFocus
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="1234567890123"
+                {...register('nationalId', {
+                  required: 'Escribí el DPI.',
+                  validate: validateNationalId,
+                })}
+              />
+            </Field>
 
-        <Field label="Nombre completo" error={errors.fullName?.message}>
-          <TextInput
-            autoComplete="off"
-            {...register('fullName', { required: 'Escribí el nombre.' })}
-          />
-        </Field>
+            <Field label="Nombre completo" error={errors.fullName?.message}>
+              <TextInput
+                autoComplete="off"
+                {...register('fullName', { required: 'Escribí el nombre.' })}
+              />
+            </Field>
 
-        <Field
-          label="Correo"
-          hint="Ahí le llega el acceso para llenar su historial."
-          error={errors.email?.message}
-        >
-          <TextInput
-            type="email"
-            autoComplete="off"
-            {...register('email', {
-              required: 'Escribí el correo.',
-              pattern: { value: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, message: 'Ese correo no es válido.' },
-            })}
-          />
-        </Field>
-      </div>
+            <Field
+              label="Correo"
+              hint="Ahí le llega el acceso para llenar su historial."
+              error={errors.email?.message}
+            >
+              <TextInput
+                type="email"
+                autoComplete="off"
+                {...register('email', {
+                  required: 'Escribí el correo.',
+                  pattern: { value: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, message: 'Ese correo no es válido.' },
+                })}
+              />
+            </Field>
+          </div>
+        </>
+      ) : (
+        // Persona del banco: solo lectura. No se editan sus datos aquí — el enrolamiento los ignora
+        // para alguien que ya existe, y cambiar su correo es una operación aparte, auditada.
+        <div className={styles.picked}>
+          {picked.isPending ? (
+            <p className={styles.pickedNote}>Cargando datos del candidato…</p>
+          ) : picked.isError ? (
+            <ErrorNote onRetry={() => picked.refetch()}>
+              No se pudo cargar al candidato seleccionado.
+            </ErrorNote>
+          ) : (
+            <>
+              <div className={styles.pickedHead}>
+                <span className={styles.pickedName}>{picked.data.fullName}</span>
+                <button type="button" className={styles.retry} onClick={clearSelection}>
+                  Elegir otro
+                </button>
+              </div>
+              <div className={styles.pickedGrid}>
+                <div className={styles.pickedField}>
+                  <span className={styles.pickedLabel}>DPI</span>
+                  <span className={styles.pickedValue} data-numeric>
+                    {picked.data.nationalId}
+                  </span>
+                </div>
+                <div className={styles.pickedField}>
+                  <span className={styles.pickedLabel}>Correo</span>
+                  <span className={styles.pickedValue}>{picked.data.email}</span>
+                </div>
+              </div>
+              <p className={styles.pickedNote}>
+                Ya tiene cuenta: entra con la contraseña que ya usa y llena su historial desde cero
+                para este proceso. Para corregir su nombre o correo, usá Candidatos.
+              </p>
+            </>
+          )}
+        </div>
+      )}
 
       {failure && <ErrorNote>{failure}</ErrorNote>}
       {result && (
@@ -639,7 +730,13 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
         <Button type="button" variant="ghost" onClick={onDone}>
           Cerrar
         </Button>
-        <Button type="submit" variant="primary" loading={enrol.isPending}>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={enrol.isPending}
+          // Sin el DPI resuelto no hay a quién adjuntar; el botón espera a que la lectura llegue.
+          disabled={pickedId !== null && !picked.data}
+        >
           Inscribir
         </Button>
       </div>

@@ -329,3 +329,56 @@
   font-size: 0.75rem;
   color: var(--text-muted);
 }
+
+/* Candidato traído del banco: resumen de solo lectura, no un formulario. */
+.picked {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.pickedHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-md);
+}
+
+.pickedName {
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.pickedGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-sm) var(--space-lg);
+}
+
+.pickedField {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pickedLabel {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.pickedValue {
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.pickedNote {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
