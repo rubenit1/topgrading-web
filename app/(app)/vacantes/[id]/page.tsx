@@ -16,6 +16,7 @@ import {
 } from '@/lib/api/candidate';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
+import { maskNationalId } from '@/lib/format/nationalId';
 import { validateNationalId } from '@/lib/validation/nationalId';
 import {
   Button,
@@ -488,6 +489,26 @@ type EnrolValues = { nationalId: string; fullName: string; email: string };
  * dumps the whole roster's identity documents — so a pick reads the one record it needs through the
  * audited single-record read to attach the person, and shows it as confirmation, not as an input.
  */
+function PickedCandidateDpi({ nationalId }: { nationalId: string }) {
+  const [revealed, setRevealed] = useState(false);
+  return (
+    <div className={styles.pickedField}>
+      <span className={styles.pickedLabel}>DPI</span>
+      <span className={styles.pickedValue} data-numeric>
+        {revealed ? nationalId : maskNationalId(nationalId)}
+        <button
+          type="button"
+          className={styles.revealDpi}
+          onClick={() => setRevealed((v) => !v)}
+          aria-label={revealed ? 'Ocultar DPI' : 'Ver DPI completo'}
+        >
+          {revealed ? 'Ocultar' : 'Ver DPI completo'}
+        </button>
+      </span>
+    </div>
+  );
+}
+
 function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => void }) {
   const queryClient = useQueryClient();
   const [failure, setFailure] = useState<string | null>(null);
@@ -699,12 +720,7 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
                 </button>
               </div>
               <div className={styles.pickedGrid}>
-                <div className={styles.pickedField}>
-                  <span className={styles.pickedLabel}>DPI</span>
-                  <span className={styles.pickedValue} data-numeric>
-                    {picked.data.nationalId}
-                  </span>
-                </div>
+                <PickedCandidateDpi nationalId={picked.data.nationalId} />
                 <div className={styles.pickedField}>
                   <span className={styles.pickedLabel}>Correo</span>
                   <span className={styles.pickedValue}>{picked.data.email}</span>

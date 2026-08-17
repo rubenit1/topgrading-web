@@ -94,7 +94,6 @@ function CandidatesList() {
             <thead>
               <tr>
                 <th scope="col">Nombre</th>
-                <th scope="col">DPI</th>
                 <th scope="col">Correo</th>
                 <th scope="col">Procesos</th>
                 <th scope="col" aria-label="Acciones" />
@@ -108,9 +107,6 @@ function CandidatesList() {
                       {candidate.fullName}
                     </Link>
                     {!candidate.active && <span className={styles.inactive}>inactivo</span>}
-                  </td>
-                  <td data-numeric className={styles.muted}>
-                    {candidate.nationalId}
                   </td>
                   <td className={styles.muted}>{candidate.email}</td>
                   <td>

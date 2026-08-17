@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useState } from 'react';
+import React, { use, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Mail } from 'lucide-react';
@@ -12,6 +12,7 @@ import {
   updateCandidateContact,
 } from '@/lib/api/candidate';
 import { ApiError } from '@/lib/api/client';
+import { maskNationalId } from '@/lib/format/nationalId';
 import {
   Button,
   ErrorNote,
@@ -37,6 +38,7 @@ import styles from './page.module.css';
 export default function CandidatoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const candidateId = Number(id);
+  const [showDpi, setShowDpi] = useState(false);
 
   const candidate = useQuery({
     queryKey: candidateKeys.one(candidateId),
@@ -70,7 +72,19 @@ export default function CandidatoPage({ params }: { params: Promise<{ id: string
         title={data.fullName}
         subtitle={
           <>
-            DPI {data.nationalId} · {data.applicationCount}{' '}
+            <span className={styles.dpiWrap}>
+              DPI {showDpi ? data.nationalId : maskNationalId(data.nationalId)}
+              <button
+                type="button"
+                className={styles.revealDpi}
+                onClick={() => setShowDpi((v) => !v)}
+                aria-label={showDpi ? 'Ocultar DPI' : 'Ver DPI completo'}
+              >
+                {showDpi ? 'Ocultar' : 'Ver DPI completo'}
+              </button>
+            </span>
+            {' · '}
+            {data.applicationCount}{' '}
             {data.applicationCount === 1 ? 'proceso' : 'procesos'}
             {data.openCount > 0 && ` · ${data.openCount} en curso`}
           </>
@@ -193,7 +207,8 @@ function ContactForm({
         Contacto
       </h2>
 
-      <form method="post"
+      <form
+        method="post"
         className={styles.formulario}
         onSubmit={handleSubmit((values) => {
           setFailure(null);
