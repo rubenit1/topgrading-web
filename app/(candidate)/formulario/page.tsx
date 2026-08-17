@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Check, LogOut, RefreshCw } from 'lucide-react';
@@ -143,12 +144,14 @@ export default function MyApplicationsPage() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <div className={styles.brandRow}>
-          <span className={styles.brandMark} aria-hidden>
-            A
-          </span>
-          <p className={styles.brand}>Assertive Selection</p>
-        </div>
+        <Image
+          src="/assertive-logo.png"
+          alt="Assertive Selection"
+          width={417}
+          height={131}
+          priority
+          className={styles.brandLogo}
+        />
         <button
           type="button"
           className={styles.signOut}

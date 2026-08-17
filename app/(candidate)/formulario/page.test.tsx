@@ -58,7 +58,7 @@ describe('MyApplicationsPage - Candidate Applications & Empty State', () => {
     renderWithClient(<MyApplicationsPage />);
 
     expect(screen.getByText(/Cargando sus procesos…/i)).toBeDefined();
-    expect(screen.getByText('Assertive Selection')).toBeDefined();
+    expect(screen.getByRole('img', { name: 'Assertive Selection' })).toBeDefined();
     expect(screen.getByRole('button', { name: /Cerrar sesión/i })).toBeDefined();
   });
 
@@ -68,7 +68,7 @@ describe('MyApplicationsPage - Candidate Applications & Empty State', () => {
     renderWithClient(<MyApplicationsPage />);
 
     // Header brand and exit
-    expect(screen.getByText('Assertive Selection')).toBeDefined();
+    expect(screen.getByRole('img', { name: 'Assertive Selection' })).toBeDefined();
     const signOutBtn = screen.getByRole('button', { name: /Cerrar sesión/i });
     expect(signOutBtn).toBeDefined();
     fireEvent.click(signOutBtn);

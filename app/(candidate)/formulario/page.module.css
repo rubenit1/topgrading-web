@@ -14,32 +14,16 @@
   margin-bottom: var(--space-xl);
 }
 
-.brandRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
+.brandLogo {
+  display: block;
+  width: auto;
+  height: 2rem;
 }
 
-.brandMark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  background: var(--brand-navy);
-  color: var(--accent-contrast);
-  font-weight: 700;
-  font-size: 0.8125rem;
-  border-radius: var(--radius-sm);
-  letter-spacing: -0.05em;
-}
-
-.brand {
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text);
+@media (max-width: 48rem) {
+  .brandLogo {
+    height: 1.75rem;
+  }
 }
 
 .signOut {
