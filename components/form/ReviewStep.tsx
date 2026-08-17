@@ -170,8 +170,8 @@ export function ReviewStep({
       <h2 className={styles.summaryTitle}>Pretensión salarial</h2>
       <div className={styles.form}>
         <Field
-          label="Pretensión mensual estimada (opcional)"
-          hint="En quetzales (GTQ). Su expectativa salarial bruta mensual para esta posición."
+          label="Pretensión mensual estimada"
+          hint="En quetzales (GTQ). Su expectativa salarial bruta mensual para esta posición (obligatoria para enviar)."
         >
           <TextInput
             type="number"
