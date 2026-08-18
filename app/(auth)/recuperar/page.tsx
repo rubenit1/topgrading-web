@@ -46,19 +46,20 @@ export default function ForgotPasswordPage() {
   if (sent) {
     return (
       <div ref={confirmationRef} tabIndex={-1} className={styles.confirmation}>
-        <h1 className={styles.title}>Su solicitud quedó registrada</h1>
+        <h1 className={styles.title}>Revise su correo</h1>
 
         <p>
           <span className={styles.plainly}>
-            La plataforma todavía no envía correos, así que no le llegará ningún mensaje con el
-            enlace.
+            Si esa dirección corresponde a una cuenta, le acaba de llegar un mensaje con un enlace
+            para elegir una contraseña nueva.
           </span>{' '}
-          Se lo decimos ahora para que no se quede esperando.
+          El enlace vence pronto y solo sirve una vez.
         </p>
 
         <p>
-          Escríbale a la reclutadora que le entregó sus datos de ingreso, por el mismo medio en
-          que se los envió. Ella lleva su proceso y es la persona a quien acudir por esto.
+          Si no lo encuentra en unos minutos, búsquelo en el correo no deseado. Si aun así no
+          aparece, escríbale a la reclutadora que le entregó sus datos de ingreso: ella lleva su
+          proceso y es la persona a quien acudir.
         </p>
 
         <p className={styles.actions}>
@@ -72,7 +73,8 @@ export default function ForgotPasswordPage() {
     <>
       <h1 className={styles.title}>Recuperar el acceso</h1>
       <p className={styles.intro}>
-        Escriba el correo con el que ingresa a la plataforma y le indicaremos cómo seguir.
+        Escriba el correo con el que ingresa a la plataforma y le enviaremos un enlace para elegir
+        una contraseña nueva.
       </p>
 
       <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate>
