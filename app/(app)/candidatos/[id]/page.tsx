@@ -12,6 +12,7 @@ import {
   updateCandidateContact,
 } from '@/lib/api/candidate';
 import { ApiError } from '@/lib/api/client';
+import { ErrorCode } from '@/lib/api/problem';
 import { maskNationalId } from '@/lib/format/nationalId';
 import {
   Button,
@@ -193,9 +194,11 @@ function ContactForm({
       queryClient.invalidateQueries({ queryKey: candidateKeys.one(candidateId) });
       setSaved(true);
     },
+    // Por código, no por status: 409 cubre varios conflictos distintos y afirmar "ese correo ya
+    // pertenece a otra cuenta" ante cualquiera de ellos sería inventar la causa.
     onError: (error) =>
       setFailure(
-        error instanceof ApiError && error.status === 409
+        error instanceof ApiError && error.is(ErrorCode.duplicateEmail)
           ? 'Ese correo ya pertenece a otra cuenta.'
           : 'No se pudo guardar.',
       ),

@@ -33,9 +33,14 @@ export const listCandidateApplications = (candidateId: number) =>
     `/application?candidateId=${candidateId}&pageSize=100`,
   );
 
+// El parámetro se llama `q` porque así lo liga el controller (CandidateController.Search). Se
+// llamó `search` durante un tiempo y el binder de ASP.NET simplemente no encontraba nada que ligar:
+// el término se perdía en el camino y la búsqueda devolvía los primeros 50 del banco escribiera lo
+// que escribiera la reclutadora, sin error en ningún lado. Los tests de integración no lo veían
+// porque arman la URL a mano con el nombre correcto en vez de llamar a esta función.
 export function searchCandidates(term: string) {
   const query = new URLSearchParams({ pageSize: '50' });
-  if (term.trim()) query.set('search', term.trim());
+  if (term.trim()) query.set('q', term.trim());
 
   return api.get<Candidate[]>(`/candidate?${query}`);
 }

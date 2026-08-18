@@ -267,12 +267,6 @@
   border-radius: var(--radius);
 }
 
-.formGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: var(--space-md);
-}
-
 .formActions {
   display: flex;
   justify-content: flex-end;
@@ -335,6 +329,17 @@
 .dropdownMeta {
   font-size: 0.75rem;
   color: var(--text-muted);
+}
+
+/* Sin coincidencias: la única salida, ahora que a la persona no se la crea desde este modal. */
+.noMatches {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--surface-sunken);
+  border-radius: var(--radius);
 }
 
 /* Candidato traído del banco: resumen de solo lectura, no un formulario. */

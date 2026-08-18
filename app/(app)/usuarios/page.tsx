@@ -199,7 +199,7 @@ function NewUserForm({ onDone }: { onDone: () => void }) {
     },
     onError: (error) =>
       setFailure(
-        error instanceof ApiError && error.is(ErrorCode.duplicate)
+        error instanceof ApiError && error.is(ErrorCode.duplicateEmail)
           ? 'Ya existe una cuenta con ese correo.'
           : 'No se pudo crear la cuenta.',
       ),

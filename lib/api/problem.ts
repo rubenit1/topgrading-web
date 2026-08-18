@@ -25,6 +25,13 @@ export const ErrorCode = {
   decisionClosed: 40904,
 
   /**
+   * Partidos de `duplicate`: el registro toma DPI y correo, y con un solo código la pantalla sólo
+   * podía decir "el DPI o el correo ya existe" y dejar a la reclutadora adivinar cuál corregir.
+   */
+  duplicateNationalId: 40905,
+  duplicateEmail: 40906,
+
+  /**
    * Un cajón: cubre más de diez reglas distintas, así que **no se puede derivar de él una causa
    * concreta**. Un mensaje que afirme una la está inventando; o se nombran todas las posibles, o
    * la regla se parte en su propio código, como se hizo con los dos de abajo.

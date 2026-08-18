@@ -30,17 +30,23 @@ export default function NewCandidatePage() {
 
   const create = useMutation({
     mutationFn: createCandidate,
-    onSuccess: (data) => {
+    // El alta tiene un solo camino de éxito: la persona se creó. Un DPI ya registrado sale por
+    // 40905 y un correo ajeno por 40906, los dos por onError — no existe un "éxito" que en
+    // realidad no dio de alta a nadie.
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: candidateKeys.search('') });
-      if (data.credentialsSent) {
-        setResult('Candidato registrado en el banco de talentos y cuenta creada. Se le envió el acceso por correo.');
-      } else {
-        setResult('Esta persona ya estaba registrada en la base de datos.');
-      }
+      setResult('Candidato registrado en el banco de talentos y cuenta creada. Se le envió el acceso por correo.');
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.is(ErrorCode.duplicate)) {
-        setFailure('El DPI o el correo electrónico ya pertenece a otra persona registrada.');
+      // Cada colisión se corrige distinto, así que cada una tiene su código y su mensaje: un DPI
+      // repetido significa que la persona ya está en el banco —hay que buscarla, no volver a
+      // crearla—; un correo repetido significa que ese buzón es de otra cuenta y hay que cambiarlo.
+      if (error instanceof ApiError && error.is(ErrorCode.duplicateNationalId)) {
+        setFailure('Ese DPI ya está registrado en el banco de talentos. Buscalo en Candidatos en vez de volver a crearlo.');
+        return;
+      }
+      if (error instanceof ApiError && error.is(ErrorCode.duplicateEmail)) {
+        setFailure('Ese correo ya pertenece a otra cuenta. Escribí uno distinto para esta persona.');
         return;
       }
       setFailure('No se pudo registrar al candidato. Revisá los datos e intentá de nuevo.');
