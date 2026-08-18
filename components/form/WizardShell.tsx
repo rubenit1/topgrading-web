@@ -131,6 +131,7 @@ export function WizardShell({
             applicationId={applicationId}
             review={review}
             canAddJob={jobSlots < MAX_JOBS}
+            onSaved={refresh}
             onAddJob={addJob}
             onEditStep={(target) => {
               const position = steps.findIndex((candidate) =>

@@ -251,6 +251,15 @@
   color: var(--text-muted);
 }
 
+/* Régimen y número son una sola pregunta partida en dos: van en la misma línea incluso en el
+   teléfono más angosto, donde el número necesita poco ancho porque es un desplegable, no texto. */
+.termRow {
+  display: grid;
+  grid-template-columns: 1fr 7rem;
+  gap: var(--space-sm);
+  align-items: start;
+}
+
 /* ── opciones ─────────────────────────────────────────────────────────────── */
 
 .choices {

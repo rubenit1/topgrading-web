@@ -39,13 +39,42 @@ export type ClientInput = {
   nit?: string | null;
 };
 
+export type University = {
+  id: number;
+  name: string;
+  active: boolean;
+};
+
+/**
+ * Qué estados de estudio admite cada nivel. No es una lista plana: Diversificado no acepta
+ * "Pensum cerrado" porque un colegio no tiene pensum, y el esquema lo impide con una FK compuesta
+ * contra este mismo mapeo. El desplegable se arma por nivel a partir de esto, así que la pantalla
+ * no puede ofrecer una combinación que la base vaya a rechazar.
+ */
+export type EducationLevelStatus = {
+  educationLevelId: number;
+  educationStatusId: number;
+  statusName: string;
+  /** Cursando y En pausa piden en qué semestre o trimestre va; los demás no. */
+  needsTerm: boolean;
+  sortOrder: number;
+};
+
 export const catalogKeys = {
   competencies: (includeInactive: boolean) => ['competency', { includeInactive }] as const,
   questions: (competencyId: number) => ['competency', competencyId, 'questions'] as const,
   clients: (page: number, pageSize: number) => ['client', 'list', { page, pageSize }] as const,
   client: (id: number) => ['client', id] as const,
   clientMonthly: (id: number, months?: number) => ['client', id, 'monthly', months ?? 12] as const,
+  universities: () => ['university', 'list'] as const,
+  educationLevelStatuses: () => ['catalog', 'education-level-statuses'] as const,
 };
+
+export const listUniversities = () => api.get<University[]>('/university');
+
+/** Todos los niveles en una sola llamada: el wizard los necesita juntos para armar sus selects. */
+export const listEducationLevelStatuses = () =>
+  api.get<EducationLevelStatus[]>('/catalog/education-levels/statuses');
 
 export const listCompetencies = (includeInactive = false) =>
   api.get<Competency[]>(`/competency?includeInactive=${includeInactive}`);

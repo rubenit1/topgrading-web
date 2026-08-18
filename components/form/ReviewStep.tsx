@@ -20,6 +20,7 @@ export function ReviewStep({
   applicationId,
   review,
   canAddJob,
+  onSaved,
   onAddJob,
   onEditStep,
   onBack,
@@ -27,6 +28,8 @@ export function ReviewStep({
   applicationId: number;
   review: FormReview;
   canAddJob: boolean;
+  /** Vuelve a leer la revisión. La lista de pendientes y `canSubmit` los decide el servidor. */
+  onSaved: () => void;
   onAddJob: () => void;
   onEditStep: (step: Step) => void;
   onBack: () => void;
@@ -37,9 +40,13 @@ export function ReviewStep({
     review.salaryExpectation != null ? String(review.salaryExpectation) : '',
   );
 
+  // Releer después de guardar no es cosmético: la pretensión es uno de los pendientes, y sin
+  // refrescar la revisión el botón de enviar se queda deshabilitado contra un `canSubmit` viejo.
+  // El candidato escribía su pretensión y no pasaba nada.
   const saveSalary = useMutation({
     mutationFn: (val: number | null) =>
       saveSalaryExpectation(applicationId, { salaryExpectation: val }),
+    onSuccess: onSaved,
   });
 
   const handleSalaryBlur = () => {
@@ -71,6 +78,10 @@ export function ReviewStep({
       setFailure('No se pudo enviar. Revise su conexión e intente de nuevo.');
     },
   });
+
+  // El servidor devuelve una entrada por nivel del catálogo, llena o no. `id` es lo que distingue
+  // una fila guardada de un hueco por llenar.
+  const filledEducation = review.education.filter((level) => level.id !== null);
 
   return (
     <section className={styles.step} aria-labelledby="review-title">
@@ -116,23 +127,26 @@ export function ReviewStep({
 
       <h2 className={styles.summaryTitle}>Formación</h2>
       <ul className={styles.summary}>
-        {review.education
-          .filter((level) => level.institution)
-          .map((level) => (
-            <li key={level.educationLevelId}>
-              <button
-                type="button"
-                className={styles.summaryRow}
-                onClick={() => onEditStep({ kind: 'education' })}
-              >
-                <span className={styles.summaryMain}>{level.programName}</span>
-                <span className={styles.summaryAside}>
-                  {level.levelName} · {level.institution}
-                </span>
-              </button>
-            </li>
-          ))}
-        {review.education.every((level) => !level.institution) && (
+        {/* El nivel está lleno si tiene fila, no si tiene `institution`: desde V018 una carrera
+            universitaria del catálogo deja `institution` en null y guarda `universityName`.
+            Filtrar por institution escondía del resumen toda carrera elegida del catálogo. */}
+        {filledEducation.map((level) => (
+          <li key={level.educationLevelId}>
+            <button
+              type="button"
+              className={styles.summaryRow}
+              onClick={() => onEditStep({ kind: 'education' })}
+            >
+              <span className={styles.summaryMain}>{level.programName}</span>
+              <span className={styles.summaryAside}>
+                {[level.levelName, level.universityName ?? level.institution, level.statusName]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </button>
+          </li>
+        ))}
+        {filledEducation.length === 0 && (
           <li className={styles.summaryEmpty}>Todavía no ha registrado su formación.</li>
         )}
       </ul>

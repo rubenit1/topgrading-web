@@ -18,9 +18,18 @@ export type FormEducation = {
   educationLevelId: number;
   levelName: string;
   required: boolean;
+  /** Del catálogo. Excluyente con `institution` en los niveles universitarios. */
+  universityId: number | null;
+  universityName: string | null;
+  /** Texto libre: siempre en Diversificado (los colegios no tienen catálogo), y en "Otra". */
   institution: string | null;
   programName: string | null;
-  progress: string | null;
+  educationStatusId: number | null;
+  statusName: string | null;
+  needsTerm: boolean | null;
+  /** 'S' semestre | 'T' trimestre. Va con termNumber: o los dos, o ninguno. */
+  termRegime: string | null;
+  termNumber: number | null;
 };
 
 export type FormJob = {
@@ -91,10 +100,19 @@ export const getReview = (applicationId: number) => api.get<FormReview>(`/form/$
 
 export const getCurrentTerms = () => api.get<TermsVersion>('/form/terms/current');
 
-export const saveEducation = (
-  applicationId: number,
-  body: { educationLevelId: number; institution: string; programName: string; progress: string | null },
-) => api.put<{ message: string }>(`/form/${applicationId}/education`, body);
+export type SaveEducationBody = {
+  educationLevelId: number;
+  /** Uno de los dos, nunca ambos: universidad del catálogo, o institución escrita a mano. */
+  universityId: number | null;
+  institution: string | null;
+  programName: string;
+  educationStatusId: number | null;
+  termRegime: string | null;
+  termNumber: number | null;
+};
+
+export const saveEducation = (applicationId: number, body: SaveEducationBody) =>
+  api.put<{ message: string }>(`/form/${applicationId}/education`, body);
 
 export const clearEducation = (applicationId: number, levelId: number) =>
   api.delete<{ message: string }>(`/form/${applicationId}/education/${levelId}`);
