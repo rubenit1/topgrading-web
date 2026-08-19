@@ -33,7 +33,9 @@ export function SheetChronology({ snapshot }: { snapshot: SnapshotSheet }) {
       sort: gap.from,
       months: gap.months,
     })),
-  ].sort((a, b) => a.sort.localeCompare(b.sort));
+    // Del más reciente al más antiguo: al revisar a alguien lo primero que importa es dónde está
+    // hoy. Las brechas siguen intercaladas en su lugar de la secuencia, sólo que leída al revés.
+  ].sort((a, b) => b.sort.localeCompare(a.sort));
 
   if (rows.length === 0) return null;
 
