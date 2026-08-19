@@ -56,6 +56,9 @@ export type PositionTemplate = { id: number; code: string; name: string; compete
 
 export type StaffUser = { id: number; fullName: string; email: string; roleCode: string; active: boolean };
 
+/** Lo que devuelve `/user/recruiters`: lo justo para poblar un desplegable de asignación. */
+export type StaffOption = { id: number; fullName: string };
+
 export const vacancyKeys = {
   list: (open: boolean | null, clientId: number | null) => ['vacancy', { open, clientId }] as const,
   one: (id: number) => ['vacancy', id] as const,
@@ -139,4 +142,10 @@ export const createClient = (name: string) => api.post<{ id: number; message: st
 
 export const listTemplates = () => api.get<PositionTemplate[]>('/positiontemplate');
 
-export const listRecruiters = () => api.get<StaffUser[]>('/user?pageSize=100');
+/**
+ * `/user/recruiters`, no `/user`: el endpoint dedicado filtra por rol RECRUITER y por cuenta
+ * activa, y proyecta solo id y nombre. Con el listado general el desplegable ofrecía además
+ * administradores y cuentas dadas de baja, así que una persona con una cuenta vieja desactivada
+ * aparecía dos veces para elegir y el menú de Usuarios no lo reflejaba.
+ */
+export const listRecruiters = () => api.get<StaffOption[]>('/user/recruiters');

@@ -77,8 +77,10 @@ describe('Módulo de Reportería UI (PLAN-REPORTES.md)', () => {
     currentSearchParams = new URLSearchParams('tab=reclutadora');
 
     vi.spyOn(vacancyApi, 'listClients').mockResolvedValue([]);
+    // `/user/recruiters` proyecta solo id y nombre: el desplegable no necesita más, y así no
+    // reparte correos ni roles a una pantalla que solo asigna.
     vi.spyOn(vacancyApi, 'listRecruiters').mockResolvedValue([
-      { id: 10, fullName: 'Valeria Estrada', email: 'valeria@assertive.gt', roleCode: 'RECRUITER', active: true },
+      { id: 10, fullName: 'Valeria Estrada' },
     ]);
 
     vi.spyOn(reportApi, 'getRecruiterReport').mockResolvedValue([
