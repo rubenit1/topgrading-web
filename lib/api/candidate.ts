@@ -3,6 +3,7 @@ import { api } from './client';
 /** The person. Persists across processes; the DPI is what makes a returning candidate the same one. */
 export type Candidate = {
   id: number;
+  /** El documento completo. Sólo lo devuelve la lectura individual, que queda auditada. */
   nationalId: string;
   fullName: string;
   email: string;
@@ -11,6 +12,16 @@ export type Candidate = {
   openCount: number;
   lastActivityAt: string | null;
   active: boolean;
+};
+
+/**
+ * Una fila del listado. Trae **sólo los últimos cuatro dígitos** del DPI, lo justo para distinguir
+ * a dos personas de nombre parecido: un listado paginado con documentos completos entregaría el de
+ * todo el banco de una sola llamada. Es un tipo aparte de `Candidate` a propósito, para que no se
+ * pueda pintar por descuido como si fuera el documento entero.
+ */
+export type CandidateListItem = Omit<Candidate, 'nationalId'> & {
+  nationalIdLast4: string;
 };
 
 export type EnrolResult = {
@@ -42,7 +53,7 @@ export function searchCandidates(term: string) {
   const query = new URLSearchParams({ pageSize: '50' });
   if (term.trim()) query.set('q', term.trim());
 
-  return api.get<Candidate[]>(`/candidate?${query}`);
+  return api.get<CandidateListItem[]>(`/candidate?${query}`);
 }
 
 export const getCandidate = (id: number) => api.get<Candidate>(`/candidate/${id}`);

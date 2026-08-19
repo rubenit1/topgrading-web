@@ -728,10 +728,13 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
                   aria-selected={false}
                   onClick={() => selectCandidate(c.id)}
                 >
-                  {/* El DPI no viaja en el listado a propósito; el correo es lo que distingue a
-                      dos personas con el mismo nombre. */}
+                  {/* El documento completo no viaja en el listado a propósito. Los últimos cuatro
+                      dígitos junto al correo alcanzan para no inscribir a la persona equivocada
+                      cuando dos se llaman casi igual. */}
                   <span className={styles.dropdownName}>{c.fullName}</span>
-                  <span className={styles.dropdownMeta}>{c.email}</span>
+                  <span className={styles.dropdownMeta}>
+                    ⋯{c.nationalIdLast4} · {c.email}
+                  </span>
                 </div>
               ))}
             </div>

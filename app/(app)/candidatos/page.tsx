@@ -94,6 +94,7 @@ function CandidatesList() {
             <thead>
               <tr>
                 <th scope="col">Nombre</th>
+                <th scope="col">DPI</th>
                 <th scope="col">Correo</th>
                 <th scope="col">Procesos</th>
                 <th scope="col" aria-label="Acciones" />
@@ -107,6 +108,11 @@ function CandidatesList() {
                       {candidate.fullName}
                     </Link>
                     {!candidate.active && <span className={styles.inactive}>inactivo</span>}
+                  </td>
+                  {/* Sólo los últimos cuatro: alcanzan para saber cuál de dos nombres parecidos es
+                      cuál, y no son el documento de nadie. El completo está en su ficha. */}
+                  <td className={styles.muted} data-numeric>
+                    ⋯{candidate.nationalIdLast4}
                   </td>
                   <td className={styles.muted}>{candidate.email}</td>
                   <td>
