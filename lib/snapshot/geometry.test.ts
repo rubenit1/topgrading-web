@@ -52,13 +52,16 @@ describe('Geometry & Contrast Tests', () => {
       years: [2020],
     };
     // plotLeft = 132, plotWidth = 1120 - 132 - 24 = 964
+    // El eje corre del más reciente al más antiguo: la fecha final queda contra el borde
+    // izquierdo y la inicial contra el derecho.
     const startX = xOf('2020-01-01', timeline);
     const endX = xOf('2020-12-31', timeline);
     const midX = xOf('2020-07-02', timeline);
 
-    expect(startX).toBe(132);
-    expect(endX).toBe(1096);
-    expect(midX).toBeCloseTo(615.32, 1);
+    expect(endX).toBe(132);
+    expect(startX).toBe(1096);
+    expect(midX).toBeCloseTo(612.68, 1);
+    expect(endX).toBeLessThan(startX);
   });
 
   test('yOf correctly projects salaries', () => {
@@ -107,9 +110,14 @@ describe('Geometry & Contrast Tests', () => {
     };
 
     const rect = blockRect(block, timeline, salaryAxis);
-    expect(rect.x).toBe(132);
+
+    // Con el eje invertido el borde izquierdo del bloque es su fecha de FIN, no la de inicio: el
+    // empleo se dibuja desde donde termina hacia la derecha, hacia el pasado. El ancho sigue
+    // siendo positivo, que es lo que un ancho negativo rompería sin que nada avisara.
+    expect(rect.x).toBeCloseTo(xOf('2020-07-01', timeline), 5);
     expect(rect.y).toBe(166);
     expect(rect.width).toBeCloseTo(964 * (182 / 365), 0); // approx 6 months out of 12
+    expect(rect.width).toBeGreaterThan(0);
     expect(rect.height).toBe(150); // 316 - 166 = 150
   });
 

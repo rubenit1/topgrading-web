@@ -56,9 +56,17 @@ function days(iso: string): number {
 }
 
 /**
- * A date to its horizontal position. A timeline of zero length would divide by zero — it happens
- * with a single job that started today — so it collapses to the left edge instead of producing NaN
- * and a blank chart.
+ * Una fecha a su posición horizontal. El eje corre **del más reciente al más antiguo**: lo actual
+ * queda a la izquierda, que es donde cae la vista primero, y la historia se lee hacia la derecha.
+ * Decisión de la propietaria, pedida en la reunión del 2026-08-18.
+ *
+ * La inversión vive sólo acá a propósito. Todo lo que se dibuja —bloques, brechas, bandas y el eje
+ * de años— pasa por esta función, así que voltearla mueve el gráfico entero de forma coherente; si
+ * cada figura se invirtiera por su cuenta, bastaría con olvidar una para que el eje de años dijera
+ * una cosa y las barras otra.
+ *
+ * Una línea de tiempo de longitud cero dividiría por cero —pasa con un solo empleo que empezó hoy—
+ * así que colapsa contra el borde en vez de producir NaN y un gráfico en blanco.
  */
 export function xOf(iso: string, timeline: TimelineAxis): number {
   const from = days(timeline.from);
@@ -66,7 +74,22 @@ export function xOf(iso: string, timeline: TimelineAxis): number {
   if (span <= 0) return plotLeft;
 
   const ratio = (days(iso) - from) / span;
-  return plotLeft + Math.min(Math.max(ratio, 0), 1) * plotWidth;
+  const clamped = Math.min(Math.max(ratio, 0), 1);
+
+  return plotLeft + (1 - clamped) * plotWidth;
+}
+
+/**
+ * Un tramo entre dos fechas, en coordenadas de dibujo. Con el eje invertido la fecha de inicio cae
+ * a la DERECHA de la de fin, así que un `fin - inicio` daría un ancho negativo y la figura
+ * desaparecería. Tomar el menor y el valor absoluto deja a las figuras sin depender de hacia dónde
+ * corre el tiempo.
+ */
+function span(fromIso: string, toIso: string, timeline: TimelineAxis): { x: number; width: number } {
+  const a = xOf(fromIso, timeline);
+  const b = xOf(toIso, timeline);
+
+  return { x: Math.min(a, b), width: Math.max(Math.abs(b - a), 2) };
 }
 
 /** A salary to its vertical position. The axis floor is the plot floor. */
@@ -89,27 +112,24 @@ export type Rect = { x: number; y: number; width: number; height: number };
  * thirty-year axis — the short stints are exactly the ones worth seeing.
  */
 export function blockRect(block: SnapshotBlock, timeline: TimelineAxis, salary: SalaryAxis): Rect {
-  const x = xOf(block.startDate, timeline);
-  const end = xOf(block.endDate, timeline);
+  const { x, width } = span(block.startDate, block.endDate, timeline);
   const y = yOf(block.monthlySalary, salary);
 
-  return { x, y, width: Math.max(end - x, 2), height: Math.max(plotBottom - y, 1) };
+  return { x, y, width, height: Math.max(plotBottom - y, 1) };
 }
 
 /** A stretch with no full-time job, drawn as a hatched column across the whole plot. */
 export function gapRect(from: string, to: string, timeline: TimelineAxis): Rect {
-  const x = xOf(from, timeline);
-  const end = xOf(to, timeline);
+  const { x, width } = span(from, to, timeline);
 
-  return { x, y: CHART.plotTop, width: Math.max(end - x, 2), height: CHART.plotHeight };
+  return { x, y: CHART.plotTop, width, height: CHART.plotHeight };
 }
 
 /** The x-range a band segment covers, matching its block. */
 export function bandRect(block: SnapshotBlock, timeline: TimelineAxis, band: BandName): Rect {
-  const x = xOf(block.startDate, timeline);
-  const end = xOf(block.endDate, timeline);
+  const { x, width } = span(block.startDate, block.endDate, timeline);
 
-  return { x, y: bandTop(band), width: Math.max(end - x, 2), height: CHART.bandHeight };
+  return { x, y: bandTop(band), width, height: CHART.bandHeight };
 }
 
 // ─────────────────────────────────────────────────────────────── years
