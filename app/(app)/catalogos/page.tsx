@@ -16,7 +16,7 @@ import {
   type Client,
   type Competency,
 } from '@/lib/api/catalog';
-import { QuestionList, QuestionReadList } from '@/components/catalog/QuestionList';
+import { QuestionList, QuestionReadList, type UnsavedEdit } from '@/components/catalog/QuestionList';
 import { trainabilityLabel } from '@/components/catalog/trainability';
 import { isAdmin, useSession } from '@/lib/auth/session';
 import {
@@ -303,10 +303,10 @@ function CompetencyRow({
   // Vive en la fila y no en la pregunta: cerrar la fila mientras se guarda desmonta la pregunta,
   // y un error ahí no lo vería nadie. Uno por pregunta, con el texto para que no se pierda: el
   // guardado de otra pregunta no lo borra y una segunda falla no pisa la primera.
-  const [unsaved, setUnsaved] = useState<ReadonlyMap<number, string>>(new Map());
+  const [unsaved, setUnsaved] = useState<ReadonlyMap<number, UnsavedEdit>>(new Map());
 
-  const markUnsaved = (questionId: number, text: string) =>
-    setUnsaved((previous) => new Map(previous).set(questionId, text));
+  const markUnsaved = (questionId: number, edit: UnsavedEdit) =>
+    setUnsaved((previous) => new Map(previous).set(questionId, edit));
 
   const markSaved = (questionId: number) =>
     setUnsaved((previous) => {
@@ -382,7 +382,10 @@ function CompetencyRow({
             {unsaved.size === 1
               ? 'No se guardó el cambio a una pregunta. Lo que escribiste: '
               : `No se guardaron cambios a ${unsaved.size} preguntas. Lo que escribiste: `}
-            {[...unsaved.values()].map((text) => `“${text}”`).join(', ')}
+            {[...unsaved.values()]
+              .sort((a, b) => a.position - b.position)
+              .map((edit) => `pregunta ${edit.position}, “${edit.text}”`)
+              .join('; ')}
           </ErrorNote>
         </div>
       )}
@@ -393,6 +396,7 @@ function CompetencyRow({
             <>
               <QuestionList
                 competencyId={competency.id}
+                unsaved={unsaved}
                 onSaveFailed={markUnsaved}
                 onSaved={markSaved}
               />

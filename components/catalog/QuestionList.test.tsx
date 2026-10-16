@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { QuestionList } from './QuestionList';
@@ -188,5 +188,63 @@ describe('QuestionList: envíos en fila', () => {
     await act(async () => pending[0]({ message: 'ok' }));
     expect(update).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Guardado')).toBeDefined();
+  });
+});
+
+describe('QuestionList: la cola no sobrevive a vaciar ni a dar de baja', () => {
+  it('vaciar con un envío en fila vuelve a lo que va en camino y no manda lo encolado', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    const pending: Array<(value: { message: string }) => void> = [];
+    const update = vi
+      .spyOn(catalogApi, 'updateQuestion')
+      .mockImplementation(() => new Promise((r) => pending.push(r)));
+    renderList();
+
+    const input = (await screen.findByDisplayValue(question.questionText)) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'B' } });
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: 'C' } });
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: '  ' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe('B');
+
+    await act(async () => pending[0]({ message: 'ok' }));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(input.value).toBe('B');
+  });
+
+  it('dar de baja cancela lo encolado e ignora la respuesta tardía', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    vi.spyOn(catalogApi, 'deactivateQuestion').mockResolvedValue({ message: 'ok' });
+    let reject: (error: Error) => void = () => {};
+    const update = vi
+      .spyOn(catalogApi, 'updateQuestion')
+      .mockImplementation(() => new Promise((_r, j) => (reject = j)));
+    const onSaveFailed = vi.fn();
+    const onSaved = vi.fn();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <QuestionList competencyId={1} onSaveFailed={onSaveFailed} onSaved={onSaved} />
+      </QueryClientProvider>,
+    );
+
+    const input = await screen.findByDisplayValue(question.questionText);
+    fireEvent.change(input, { target: { value: 'B' } });
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: 'C' } });
+    fireEvent.blur(input);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dar de baja esta pregunta' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dar de baja' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(7));
+
+    await act(async () => reject(new Error('red')));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(onSaveFailed).not.toHaveBeenCalled();
+    expect(screen.queryByText(/No se guardó/)).toBeNull();
   });
 });

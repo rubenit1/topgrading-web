@@ -19,14 +19,20 @@ import styles from './Catalog.module.css';
  * them the evaluation screen has a competency to score and nothing to ask about it, which is the
  * state the seed ships in today.
  */
+/** Un cambio a una pregunta que no llegó al servidor, con su número de orden en la lista. */
+export type UnsavedEdit = { text: string; position: number };
+
 export function QuestionList({
   competencyId,
+  unsaved,
   onSaveFailed,
   onSaved,
 }: {
   competencyId: number;
+  /** Lo que no se guardó la vez anterior: al reabrir la fila cada pregunta arranca con eso. */
+  unsaved?: ReadonlyMap<number, UnsavedEdit>;
   /** Recibe el texto que no se pudo guardar. Lo muestra quien sigue montado si se cierra la fila. */
-  onSaveFailed?: (questionId: number, text: string) => void;
+  onSaveFailed?: (questionId: number, edit: UnsavedEdit) => void;
   onSaved?: (questionId: number) => void;
 }) {
   const queryClient = useQueryClient();
@@ -65,9 +71,11 @@ export function QuestionList({
       )}
 
       <ul className={styles.questionList}>
-        {questions.data?.map((question) => (
+        {questions.data?.map((question, index) => (
           <QuestionRow
             key={question.id}
+            position={index + 1}
+            unsavedText={unsaved?.get(question.id)?.text}
             id={question.id}
             text={question.questionText}
             onChanged={refresh}
@@ -140,20 +148,27 @@ export function QuestionReadList({ competencyId }: { competencyId: number }) {
 
 function QuestionRow({
   id,
+  position,
   text,
+  unsavedText,
   onChanged,
   onSaveFailed,
   onSaved,
 }: {
   id: number;
+  position: number;
   text: string;
+  /** Si hay un cambio que no se guardó, el campo arranca con él y no con el texto viejo. */
+  unsavedText?: string;
   onChanged: () => void;
-  onSaveFailed?: (questionId: number, text: string) => void;
+  onSaveFailed?: (questionId: number, edit: UnsavedEdit) => void;
   onSaved?: (questionId: number) => void;
 }) {
-  const [value, setValue] = useState(text);
+  const [value, setValue] = useState(unsavedText ?? text);
   /** El valor de ahora, para saber al volver la respuesta si se siguió escribiendo. */
-  const current = useRef(text);
+  const current = useRef(unsavedText ?? text);
+  /** Dada de baja: lo que estaba en fila no sale y las respuestas tardías se ignoran. */
+  const removed = useRef(false);
   /** Lo último que quedó guardado en el servidor. */
   const persisted = useRef(text);
   /** Lo que va en camino, o null si no hay envío en curso. */
@@ -161,7 +176,7 @@ function QuestionRow({
   /** Lo que se escribió mientras otro envío iba en camino: sale cuando ese termina. */
   const queued = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [saveState, setSaveState] = useState<SaveState>(unsavedText !== undefined ? 'failed' : 'idle');
 
   /**
    * Un solo modelo: se guarda al salir del campo (o con Enter), como el resto de lo que se edita
@@ -172,11 +187,13 @@ function QuestionRow({
    * falla tiene que llegarle igual a la fila, que sigue montada.
    */
   function send(next: string) {
+    if (removed.current) return;
     inFlight.current = next;
     setSaveState('saving');
 
     updateQuestion(id, next).then(
       () => {
+        if (removed.current) return;
         persisted.current = next;
         inFlight.current = null;
         onSaved?.(id);
@@ -193,31 +210,45 @@ function QuestionRow({
         onChanged();
       },
       () => {
+        if (removed.current) return;
         inFlight.current = null;
         // Lo que se pierde es lo más nuevo: lo que esperaba en fila, o lo que acaba de fallar.
         const lost = queued.current ?? next;
         queued.current = null;
         setSaveState('failed');
-        onSaveFailed?.(id, lost);
+        onSaveFailed?.(id, { text: lost, position });
       },
     );
   }
 
   const remove = useMutation({
     mutationFn: () => deactivateQuestion(id),
+    onMutate: () => {
+      // Nada de lo que estaba en fila tiene sentido para una pregunta dada de baja, y una falla
+      // tardía mostraría un "No se guardó" sobre algo que ya no existe.
+      removed.current = true;
+      queued.current = null;
+    },
     onSuccess: () => {
       setError(null);
+      onSaved?.(id);
       onChanged();
     },
-    onError: () => setError('No se pudo dar de baja la pregunta.'),
+    onError: () => {
+      removed.current = false;
+      setError('No se pudo dar de baja la pregunta.');
+    },
   });
 
   function commit() {
     const next = value.trim();
     // Vaciar el campo no borra la pregunta: para eso está la X. Vuelve al texto guardado.
     if (next === '') {
-      setValue(text);
-      current.current = text;
+      // Vuelve a lo que va en camino o a lo último guardado, y lo que esperaba en fila no sale.
+      const restore = inFlight.current ?? persisted.current;
+      queued.current = null;
+      setValue(restore);
+      current.current = restore;
       return;
     }
     if (inFlight.current !== null) {

@@ -2,7 +2,7 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CatalogPage from './page';
@@ -436,8 +436,7 @@ describe('Aviso de preguntas sin guardar en la fila', () => {
 
     fireEvent.click(row);
     const note = screen.getByText(/No se guardaron cambios a 2 preguntas/);
-    expect(note.textContent).toContain('“A editada”');
-    expect(note.textContent).toContain('“B editada”');
+    expect(note.textContent).toContain('pregunta 1, “A editada”; pregunta 2, “B editada”');
   });
 
   it('el catálogo vacío le habla a la Admin como a quien administra', async () => {
@@ -447,5 +446,32 @@ describe('Aviso de preguntas sin guardar en la fila', () => {
     expect(
       await screen.findByText('No hay competencias cargadas. Revisá la carga inicial del método con soporte técnico.'),
     ).toBeDefined();
+  });
+});
+
+describe('Reabrir la fila con un cambio sin guardar', () => {
+  it('la pregunta arranca con el texto nuevo y el aviso, no con el viejo', async () => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([
+      { id: 7, competencyId: 1, questionText: 'Original', sortOrder: 1, active: true },
+    ]);
+    let reject: (error: Error) => void = () => {};
+    vi.spyOn(catalogApi, 'updateQuestion').mockImplementation(() => new Promise((_r, j) => (reject = j)));
+    renderPage();
+
+    const row = await screen.findByRole('button', { name: /Inteligencia/ });
+    fireEvent.click(row);
+    const input = await screen.findByDisplayValue('Original');
+    fireEvent.change(input, { target: { value: 'Texto nuevo' } });
+    fireEvent.blur(input);
+    fireEvent.click(row);
+    await act(async () => reject(new Error('red')));
+    expect(screen.getByText(/No se guardó el cambio a una pregunta/)).toBeDefined();
+
+    fireEvent.click(row);
+    expect(await screen.findByDisplayValue('Texto nuevo')).toBeDefined();
+    expect(screen.queryByDisplayValue('Original')).toBeNull();
+    expect(screen.getByText(/No se guardó\./)).toBeDefined();
   });
 });
