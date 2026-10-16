@@ -92,6 +92,7 @@ describe('Catálogo de competencias: quién puede qué', () => {
     expect(screen.queryByText('Empresas cliente')).toBeNull();
     expect(screen.queryByRole('button', { name: /Dar de baja|Reactivar|Agregar|Guardar/ })).toBeNull();
     expect(screen.queryByLabelText('Mostrar las dadas de baja')).toBeNull();
+    expect(screen.queryByLabelText(/no tienen preguntas/)).toBeNull();
     expect(screen.queryByRole('textbox', { name: /pregunta/i })).toBeNull();
     // El único botón que queda por fila es el que la abre.
     for (const button of screen.getAllByRole('button')) {
@@ -127,7 +128,7 @@ describe('Catálogo de competencias: quién puede qué', () => {
     expect(await screen.findByDisplayValue('¿Qué aprendió más rápido que sus colegas?')).toBeDefined();
     expect(screen.getByRole('button', { name: /Agregar/ })).toBeDefined();
     const expanded = screen.getByRole('button', { name: /Inteligencia/ }).closest('li') as HTMLElement;
-    expect(within(expanded).getByRole('button', { name: 'Dar de baja' })).toBeDefined();
+    expect(within(expanded).getByRole('button', { name: 'Dar de baja la competencia' })).toBeDefined();
   });
 });
 
@@ -152,5 +153,78 @@ describe('Entrenabilidad', () => {
     ]);
     // Se explica una vez qué quiere decir.
     expect(screen.getByText(/tiene que traerlo el candidato/)).toBeDefined();
+  });
+});
+
+describe('La pantalla dice su trabajo', () => {
+  it('el subtítulo cambia según quién la usa, y el título va antes que las pestañas', async () => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    renderPage();
+
+    expect(await screen.findByText(/Cargá las preguntas de entrevista de cada competencia/)).toBeDefined();
+    const title = screen.getByRole('heading', { level: 1 });
+    const tabs = screen.getByRole('navigation', { name: 'Pestañas de catálogos' });
+    expect(title.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    cleanup();
+    vi.restoreAllMocks();
+    signInAs('RECRUITER');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    renderPage();
+    expect(await screen.findByText(/Consultá qué evalúa cada competencia/)).toBeDefined();
+    expect(screen.queryByText(/Cargá las preguntas/)).toBeNull();
+  });
+
+  it('la Admin filtra las que no tienen preguntas y ve cuántas son', async () => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    renderPage();
+
+    const filter = await screen.findByLabelText(/Sólo las que no tienen preguntas/);
+    expect(filter.closest('label')?.textContent).toContain('1');
+
+    fireEvent.click(filter);
+
+    expect(screen.queryByRole('button', { name: /Inteligencia/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Comunicación oral/ })).toBeDefined();
+  });
+
+  it.each([
+    ['sin tilde', 'comunicacion'],
+    ['en mayúsculas', 'COMUNICACIÓN'],
+    ['por la definición', 'claridad frente'],
+    ['por la definición sin tildes', 'conversacion'],
+    ['por número', '12'],
+    ['por categoría', 'interpersonal'],
+  ])('el buscador encuentra %s', async (_case, term) => {
+    signInAs('RECRUITER');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    renderPage();
+    await screen.findByRole('button', { name: /Inteligencia/ });
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar competencias' }), {
+      target: { value: term },
+    });
+
+    expect(screen.getByRole('button', { name: /Comunicación oral/ })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Inteligencia/ })).toBeNull();
+  });
+
+  it('"Dar de baja" sólo aparece dentro de la fila abierta', async () => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([]);
+    renderPage();
+
+    const row = await screen.findByRole('button', { name: /Inteligencia/ });
+    expect(screen.queryByRole('button', { name: /Dar de baja la competencia/ })).toBeNull();
+
+    fireEvent.click(row);
+
+    const buttons = screen.getAllByRole('button', { name: /Dar de baja la competencia/ });
+    expect(buttons).toHaveLength(1);
+    const panel = document.getElementById(row.getAttribute('aria-controls') ?? '');
+    expect(panel?.contains(buttons[0])).toBe(true);
   });
 });

@@ -61,6 +61,13 @@
   padding-left: calc(var(--space-sm) * 2 + 18px);
 }
 
+.toggles {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  flex-wrap: wrap;
+}
+
 .toggle {
   display: flex;
   align-items: center;
@@ -68,6 +75,18 @@
   font-size: 0.875rem;
   color: var(--text-muted);
   cursor: pointer;
+}
+
+.toggleCount {
+  min-width: 1.5rem;
+  padding: 0 var(--space-2xs);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
 }
 
 .clientLink {
@@ -167,6 +186,11 @@
   font-size: 0.8125rem;
 }
 
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
 .name {
   font-size: 0.9375rem;
   font-weight: 550;
@@ -178,6 +202,29 @@
   font-weight: 400;
   color: var(--text-muted);
   max-width: 76ch;
+}
+
+/* Cerrada, una línea: alcanza para reconocerla. Abierta, la definición completa. */
+.definitionClamped {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.panel {
+  padding: var(--space-md) var(--space-md) var(--space-md) var(--space-2xl);
+  border-top: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+
+.panelFooter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin-top: var(--space-lg);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border);
 }
 
 .rowAside {

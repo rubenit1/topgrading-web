@@ -85,7 +85,7 @@ describe('Client Catalogue UI (Tarea C-3)', () => {
 
     renderWithClient(<CatalogPage />);
 
-    expect(await screen.findByText('Catálogo de empresas cliente')).toBeDefined();
+    expect(await screen.findByText(/Empresas para las que Assertive hace procesos/)).toBeDefined();
     expect(await screen.findByText('Corporación Multi Inversiones')).toBeDefined();
     expect(screen.getByText('1234567-8')).toBeDefined();
     expect(screen.getByText('Lic. Fernando Prado')).toBeDefined();

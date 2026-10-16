@@ -53,10 +53,40 @@ function CatalogContent() {
 
   // La reclutadora sólo lee competencias: las empresas cliente son de Admin (ver clientes/layout).
   // Sin pestañas, y si llega con ?tab=clientes ve competencias, no una pestaña que no es suya.
-  if (!admin) return <CompetenciesSection admin={false} />;
+  if (!admin) {
+    return (
+      <>
+        <PageHeader
+          title="Competencias"
+          subtitle="Consultá qué evalúa cada competencia antes de elegirla para una vacante. Abrí cualquiera para leer la definición completa y las preguntas de entrevista."
+        />
+        <CompetenciesSection admin={false} />
+      </>
+    );
+  }
 
+  // Título y subtítulo arriba de las pestañas: dicen qué se hace en la pestaña abierta.
   return (
     <>
+      {activeTab === 'competencias' ? (
+        <PageHeader
+          title="Catálogos"
+          subtitle="Cargá las preguntas de entrevista de cada competencia: sin ellas la reclutadora califica sin saber qué preguntar. Cada vacante copia sus competencias al crearse, así que editar aquí no cambia una evaluación en curso."
+        />
+      ) : (
+        <PageHeader
+          title="Catálogos"
+          subtitle="Empresas para las que Assertive hace procesos de selección: datos fiscales, contacto e histórico mensual."
+          actions={
+            <Link href="/catalogos/clientes/nuevo">
+              <Button variant="primary">
+                <Plus size={15} aria-hidden /> Nueva empresa
+              </Button>
+            </Link>
+          }
+        />
+      )}
+
       <nav className={styles.tabs} aria-label="Pestañas de catálogos">
         <button
           type="button"
@@ -87,23 +117,35 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
   // Las dadas de baja no se ofrecen en vacantes nuevas: para quien sólo lee, son ruido.
   const showInactive = admin && showInactiveChoice;
   const [expanded, setExpanded] = useState<number | null>(null);
+  const [onlyMissingChoice, setOnlyMissing] = useState(false);
+  // Cargar preguntas es tarea de Admin; a quien sólo lee, el filtro no le sirve.
+  const onlyMissing = admin && onlyMissingChoice;
 
   const competencies = useQuery({
     queryKey: catalogKeys.competencies(showInactive),
     queryFn: () => listCompetencies(showInactive),
   });
 
-  const filtered = useMemo(() => {
-    const needle = term.trim().toLowerCase();
-    if (!needle) return competencies.data ?? [];
+  const missingCount = useMemo(
+    () => (competencies.data ?? []).filter((competency) => competency.questionCount === 0).length,
+    [competencies.data],
+  );
 
-    return (competencies.data ?? []).filter(
-      (competency) =>
-        competency.name.toLowerCase().includes(needle) ||
-        competency.categoryName.toLowerCase().includes(needle) ||
-        String(competency.number) === needle,
-    );
-  }, [competencies.data, term]);
+  const filtered = useMemo(() => {
+    const needle = fold(term.trim()).replace(/^#/, '');
+
+    return (competencies.data ?? []).filter((competency) => {
+      if (onlyMissing && competency.questionCount > 0) return false;
+      if (!needle) return true;
+
+      return (
+        String(competency.number) === needle ||
+        fold(competency.name).includes(needle) ||
+        fold(competency.categoryName).includes(needle) ||
+        fold(competency.definition).includes(needle)
+      );
+    });
+  }, [competencies.data, term, onlyMissing]);
 
   const byCategory = useMemo(() => {
     const groups = new Map<string, Competency[]>();
@@ -115,11 +157,6 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
 
   return (
     <>
-      <PageHeader
-        title="Catálogo de competencias"
-        subtitle="Es único y compartido por todas las vacantes. Cada vacante copia sus competencias al crearse, así que editar aquí no altera una evaluación que ya esté en curso."
-      />
-
       <div className={styles.toolbar}>
         <div className={styles.searchRow}>
           <Search size={18} aria-hidden className={styles.searchIcon} />
@@ -127,21 +164,36 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
             type="search"
             value={term}
             onChange={(event) => setTerm(event.target.value)}
-            placeholder="Buscar por nombre, categoría o número"
+            placeholder="Buscar por nombre, número, categoría o definición"
             aria-label="Buscar competencias"
             className={styles.search}
           />
         </div>
 
         {admin && (
-          <label className={styles.toggle}>
-            <input
-              type="checkbox"
-              checked={showInactive}
-              onChange={(event) => setShowInactive(event.target.checked)}
-            />
-            Mostrar las dadas de baja
-          </label>
+          <div className={styles.toggles}>
+            {(missingCount > 0 || onlyMissing) && (
+              <label className={styles.toggle}>
+                <input
+                  type="checkbox"
+                  checked={onlyMissing}
+                  onChange={(event) => setOnlyMissing(event.target.checked)}
+                />
+                Sólo las que no tienen preguntas
+                <span className={styles.toggleCount} data-numeric>
+                  {missingCount}
+                </span>
+              </label>
+            )}
+            <label className={styles.toggle}>
+              <input
+                type="checkbox"
+                checked={showInactive}
+                onChange={(event) => setShowInactive(event.target.checked)}
+              />
+              Mostrar las dadas de baja
+            </label>
+          </div>
         )}
       </div>
 
@@ -152,10 +204,17 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
         </ErrorNote>
       )}
 
-      {competencies.data && filtered.length === 0 && (
+      {competencies.data && filtered.length === 0 && term.trim() !== '' && (
         <EmptyState
           title={`Ninguna competencia coincide con "${term}"`}
-          body="Probá con parte del nombre, con la categoría, o con el número que tiene en el catálogo."
+          body="Probá con parte del nombre, del número, de la categoría o de la definición."
+        />
+      )}
+
+      {competencies.data && filtered.length === 0 && term.trim() === '' && onlyMissing && (
+        <EmptyState
+          title="Todas las competencias tienen preguntas"
+          body="Desmarcá el filtro para ver el catálogo completo."
         />
       )}
 
@@ -187,6 +246,11 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
       ))}
     </>
   );
+}
+
+/** Minúsculas y sin tildes: "comunicacion" encuentra "Comunicación". */
+function fold(text: string) {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
 function CompetencyRow({
@@ -231,9 +295,11 @@ function CompetencyRow({
           <span className={styles.number} data-numeric>
             {competency.number}
           </span>
-          <div>
+          <div className={styles.text}>
             <span className={styles.name}>{competency.name}</span>
-            <span className={styles.definition}>{competency.definition}</span>
+            <span className={expanded ? styles.definition : `${styles.definition} ${styles.definitionClamped}`}>
+              {competency.definition}
+            </span>
           </div>
         </button>
 
@@ -243,36 +309,40 @@ function CompetencyRow({
             {competency.questionCount}{' '}
             {competency.questionCount === 1 ? 'pregunta' : 'preguntas'}
           </span>
-          {admin && (
-            <InlineConfirm
-              trigger={(open) => (
-                <Button
-                  type="button"
-                  variant={competency.active ? 'ghost' : 'secondary'}
-                  onClick={open}
-                >
-                  {competency.active ? 'Dar de baja' : 'Reactivar'}
-                </Button>
-              )}
-              consequence={
-                competency.active
-                  ? 'La competencia no aparecerá en nuevas vacantes.'
-                  : 'La competencia volverá a estar disponible.'
-              }
-              confirmLabel={competency.active ? 'Dar de baja' : 'Reactivar'}
-              pending={toggleActive.isPending}
-              onConfirm={() => toggleActive.mutate()}
-            />
-          )}
         </div>
       </div>
 
-      {failure && <ErrorNote>{failure}</ErrorNote>}
-
       {expanded && (
-        <div id={`competency-questions-${competency.id}`}>
+        <div id={`competency-questions-${competency.id}`} className={styles.panel}>
           {admin ? (
-            <QuestionList competencyId={competency.id} />
+            <>
+              <QuestionList competencyId={competency.id} />
+
+              {/* Dentro de la fila abierta, lejos del clic que la abre: dar de baja es raro y
+                  no debería competir con leer. */}
+              <div className={styles.panelFooter}>
+                <InlineConfirm
+                  trigger={(open) => (
+                    <Button
+                      type="button"
+                      variant={competency.active ? 'ghost' : 'secondary'}
+                      onClick={open}
+                    >
+                      {competency.active ? 'Dar de baja la competencia' : 'Reactivar la competencia'}
+                    </Button>
+                  )}
+                  consequence={
+                    competency.active
+                      ? 'La competencia no aparecerá en nuevas vacantes. Las que ya la tienen no cambian.'
+                      : 'La competencia volverá a estar disponible para nuevas vacantes.'
+                  }
+                  confirmLabel={competency.active ? 'Dar de baja' : 'Reactivar'}
+                  pending={toggleActive.isPending}
+                  onConfirm={() => toggleActive.mutate()}
+                />
+                {failure && <ErrorNote>{failure}</ErrorNote>}
+              </div>
+            </>
           ) : (
             <QuestionReadList competencyId={competency.id} />
           )}
@@ -346,18 +416,6 @@ function ClientsSection() {
 
   return (
     <>
-      <PageHeader
-        title="Catálogo de empresas cliente"
-        subtitle="Empresas para las que Assertive realiza procesos de selección. Administrar datos fiscales, personas de contacto e histórico mensual."
-        actions={
-          <Link href="/catalogos/clientes/nuevo">
-            <Button variant="primary">
-              <Plus size={15} aria-hidden /> Nueva empresa
-            </Button>
-          </Link>
-        }
-      />
-
       <div className={styles.toolbar}>
         <div className={styles.searchRow}>
           <Search size={18} aria-hidden className={styles.searchIcon} />
