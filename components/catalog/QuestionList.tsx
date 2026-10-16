@@ -90,6 +90,42 @@ export function QuestionList({ competencyId }: { competencyId: number }) {
   );
 }
 
+/**
+ * Las mismas preguntas, para quien sólo puede leerlas. Sin un solo control de escritura: la
+ * reclutadora tiene CATALOG_READ pero no CATALOG_MANAGE, y un botón que responde 403 es peor que
+ * no tener botón.
+ */
+export function QuestionReadList({ competencyId }: { competencyId: number }) {
+  const questions = useQuery({
+    queryKey: catalogKeys.questions(competencyId),
+    queryFn: () => getQuestions(competencyId),
+  });
+
+  return (
+    <div className={styles.questions}>
+      {questions.isPending && <p className={styles.loading}>Cargando preguntas…</p>}
+
+      {questions.isError && (
+        <ErrorNote onRetry={() => questions.refetch()}>No se pudieron cargar las preguntas.</ErrorNote>
+      )}
+
+      {questions.data?.length === 0 && (
+        <p className={styles.noQuestions}>
+          Esta competencia todavía no tiene preguntas de entrevista cargadas.
+        </p>
+      )}
+
+      {questions.data && questions.data.length > 0 && (
+        <ol className={styles.readList} aria-label="Preguntas de entrevista">
+          {questions.data.map((question) => (
+            <li key={question.id}>{question.questionText}</li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 function QuestionRow({
   id,
   text,

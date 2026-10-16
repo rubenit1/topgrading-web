@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CatalogPage from './page';
 import NewClientPage from './clientes/nuevo/page';
@@ -9,6 +9,7 @@ import ClientDetailPage from './clientes/[id]/page';
 import * as catalogApi from '../../../lib/api/catalog';
 import { ApiError } from '../../../lib/api/client';
 import { ErrorCode } from '../../../lib/api/problem';
+import * as sessionModule from '../../../lib/auth/session';
 
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
@@ -18,6 +19,17 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/catalogos',
   useSearchParams: () => new URLSearchParams('tab=clientes'),
 }));
+
+// La pestaña de empresas es sólo de Admin.
+beforeEach(() => {
+  vi.spyOn(sessionModule, 'useSession').mockReturnValue({
+    user: { id: 1, fullName: 'Admin', role: 'ADMIN', mustChangePassword: false },
+    loading: false,
+    signIn: vi.fn(),
+    signOut: vi.fn(),
+    clearPasswordChangeRequirement: vi.fn(),
+  });
+});
 
 afterEach(() => {
   cleanup();

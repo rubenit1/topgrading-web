@@ -8,12 +8,22 @@ import { RequireRole } from '@/components/auth/RequireRole';
 import { useSession, isAdmin } from '@/lib/auth/session';
 import styles from './layout.module.css';
 
-const nav = [
+type NavItem = {
+  href: string;
+  label: string;
+  /** Lo que ve la reclutadora cuando la página le muestra menos que a Admin. */
+  recruiterLabel?: string;
+  icon: typeof LayoutDashboard;
+  adminOnly: boolean;
+};
+
+const nav: NavItem[] = [
   { href: '/', label: 'Tablero', icon: LayoutDashboard, adminOnly: false },
   { href: '/vacantes', label: 'Vacantes', icon: Briefcase, adminOnly: false },
   { href: '/candidatos', label: 'Candidatos', icon: Users, adminOnly: false },
   { href: '/reportes', label: 'Reportes', icon: BarChart3, adminOnly: false },
-  { href: '/catalogos', label: 'Catálogos', icon: BookOpen, adminOnly: true },
+  // La reclutadora sólo ve ahí el catálogo de competencias, así que el enlace dice eso.
+  { href: '/catalogos', label: 'Catálogos', recruiterLabel: 'Competencias', icon: BookOpen, adminOnly: false },
   { href: '/usuarios', label: 'Usuarios', icon: ShieldCheck, adminOnly: true },
 ];
 
@@ -29,9 +39,10 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { user, signOut } = useSession();
   const pathname = usePathname();
 
-  // Hiding the catalogue link from a recruiter is courtesy, not protection: those endpoints are
-  // AdminOnly and would refuse them anyway.
-  const visible = nav.filter((item) => !item.adminOnly || (user && isAdmin(user.role)));
+  // Ocultar un enlace es cortesía, no protección: la API vuelve a comprobar cada permiso. El
+  // catálogo lo ven las dos (CATALOG_READ); Usuarios sigue siendo sólo de Admin.
+  const admin = user !== null && isAdmin(user.role);
+  const visible = nav.filter((item) => !item.adminOnly || admin);
 
   return (
     <div className={styles.shell}>
@@ -52,7 +63,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         </Link>
 
         <nav className={styles.nav}>
-          {visible.map(({ href, label, icon: Icon }) => {
+          {visible.map(({ href, label, recruiterLabel, icon: Icon }) => {
             const isActive = pathname === href || (href !== '/' && pathname.startsWith(href));
             return (
               <Link
@@ -62,7 +73,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                 aria-current={isActive ? 'page' : undefined}
               >
                 <Icon size={18} aria-hidden />
-                {label}
+                {admin ? label : (recruiterLabel ?? label)}
               </Link>
             );
           })}

@@ -16,7 +16,8 @@ import {
   type Client,
   type Competency,
 } from '@/lib/api/catalog';
-import { QuestionList } from '@/components/catalog/QuestionList';
+import { QuestionList, QuestionReadList } from '@/components/catalog/QuestionList';
+import { isAdmin, useSession } from '@/lib/auth/session';
 import {
   Button,
   EmptyState,
@@ -34,6 +35,8 @@ function CatalogContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { user } = useSession();
+  const admin = user !== null && isAdmin(user.role);
 
   const activeTab = searchParams.get('tab') === 'clientes' ? 'clientes' : 'competencias';
 
@@ -46,6 +49,10 @@ function CatalogContent() {
     }
     router.replace(`${pathname}${next.toString() ? `?${next.toString()}` : ''}`);
   }
+
+  // La reclutadora sólo lee competencias: las empresas cliente son de Admin (ver clientes/layout).
+  // Sin pestañas, y si llega con ?tab=clientes ve competencias, no una pestaña que no es suya.
+  if (!admin) return <CompetenciesSection admin={false} />;
 
   return (
     <>
@@ -68,14 +75,16 @@ function CatalogContent() {
         </button>
       </nav>
 
-      {activeTab === 'competencias' ? <CompetenciesSection /> : <ClientsSection />}
+      {activeTab === 'competencias' ? <CompetenciesSection admin /> : <ClientsSection />}
     </>
   );
 }
 
-function CompetenciesSection() {
+function CompetenciesSection({ admin }: { admin: boolean }) {
   const [term, setTerm] = useState('');
-  const [showInactive, setShowInactive] = useState(false);
+  const [showInactiveChoice, setShowInactive] = useState(false);
+  // Las dadas de baja no se ofrecen en vacantes nuevas: para quien sólo lee, son ruido.
+  const showInactive = admin && showInactiveChoice;
   const [expanded, setExpanded] = useState<number | null>(null);
 
   const competencies = useQuery({
@@ -123,14 +132,16 @@ function CompetenciesSection() {
           />
         </div>
 
-        <label className={styles.toggle}>
-          <input
-            type="checkbox"
-            checked={showInactive}
-            onChange={(event) => setShowInactive(event.target.checked)}
-          />
-          Mostrar las dadas de baja
-        </label>
+        {admin && (
+          <label className={styles.toggle}>
+            <input
+              type="checkbox"
+              checked={showInactive}
+              onChange={(event) => setShowInactive(event.target.checked)}
+            />
+            Mostrar las dadas de baja
+          </label>
+        )}
       </div>
 
       {competencies.isPending && <TableSkeleton columns={3} rows={8} />}
@@ -158,6 +169,7 @@ function CompetenciesSection() {
               <CompetencyRow
                 key={competency.id}
                 competency={competency}
+                admin={admin}
                 expanded={expanded === competency.id}
                 onToggle={() => setExpanded(expanded === competency.id ? null : competency.id)}
               />
@@ -171,10 +183,12 @@ function CompetenciesSection() {
 
 function CompetencyRow({
   competency,
+  admin,
   expanded,
   onToggle,
 }: {
   competency: Competency;
+  admin: boolean;
   expanded: boolean;
   onToggle: () => void;
 }) {
@@ -223,25 +237,27 @@ function CompetencyRow({
             {competency.questionCount}{' '}
             {competency.questionCount === 1 ? 'pregunta' : 'preguntas'}
           </span>
-          <InlineConfirm
-            trigger={(open) => (
-              <Button
-                type="button"
-                variant={competency.active ? 'ghost' : 'secondary'}
-                onClick={open}
-              >
-                {competency.active ? 'Dar de baja' : 'Reactivar'}
-              </Button>
-            )}
-            consequence={
-              competency.active
-                ? 'La competencia no aparecerá en nuevas vacantes.'
-                : 'La competencia volverá a estar disponible.'
-            }
-            confirmLabel={competency.active ? 'Dar de baja' : 'Reactivar'}
-            pending={toggleActive.isPending}
-            onConfirm={() => toggleActive.mutate()}
-          />
+          {admin && (
+            <InlineConfirm
+              trigger={(open) => (
+                <Button
+                  type="button"
+                  variant={competency.active ? 'ghost' : 'secondary'}
+                  onClick={open}
+                >
+                  {competency.active ? 'Dar de baja' : 'Reactivar'}
+                </Button>
+              )}
+              consequence={
+                competency.active
+                  ? 'La competencia no aparecerá en nuevas vacantes.'
+                  : 'La competencia volverá a estar disponible.'
+              }
+              confirmLabel={competency.active ? 'Dar de baja' : 'Reactivar'}
+              pending={toggleActive.isPending}
+              onConfirm={() => toggleActive.mutate()}
+            />
+          )}
         </div>
       </div>
 
@@ -249,7 +265,11 @@ function CompetencyRow({
 
       {expanded && (
         <div id={`competency-questions-${competency.id}`}>
-          <QuestionList competencyId={competency.id} />
+          {admin ? (
+            <QuestionList competencyId={competency.id} />
+          ) : (
+            <QuestionReadList competencyId={competency.id} />
+          )}
         </div>
       )}
     </li>
