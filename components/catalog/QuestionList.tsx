@@ -26,8 +26,8 @@ export function QuestionList({
 }: {
   competencyId: number;
   /** Recibe el texto que no se pudo guardar. Lo muestra quien sigue montado si se cierra la fila. */
-  onSaveFailed?: (text: string) => void;
-  onSaved?: () => void;
+  onSaveFailed?: (questionId: number, text: string) => void;
+  onSaved?: (questionId: number) => void;
 }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState('');
@@ -148,39 +148,60 @@ function QuestionRow({
   id: number;
   text: string;
   onChanged: () => void;
-  onSaveFailed?: (text: string) => void;
-  onSaved?: () => void;
+  onSaveFailed?: (questionId: number, text: string) => void;
+  onSaved?: (questionId: number) => void;
 }) {
   const [value, setValue] = useState(text);
-  /** Lo último que se mandó: blur y Enter no reenvían el mismo texto mientras va en camino. */
-  const lastSent = useRef<string | null>(null);
   /** El valor de ahora, para saber al volver la respuesta si se siguió escribiendo. */
   const current = useRef(text);
+  /** Lo último que quedó guardado en el servidor. */
+  const persisted = useRef(text);
+  /** Lo que va en camino, o null si no hay envío en curso. */
+  const inFlight = useRef<string | null>(null);
+  /** Lo que se escribió mientras otro envío iba en camino: sale cuando ese termina. */
+  const queued = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('idle');
 
   /**
    * Un solo modelo: se guarda al salir del campo (o con Enter), como el resto de lo que se edita
-   * en línea. Antes también había un botón Guardar, y no quedaba claro cuál de los dos mandaba.
+   * en línea. Los envíos van en fila, nunca dos a la vez: con dos PUT en carrera el servidor podía
+   * quedarse con el viejo mientras la pantalla decía "Guardado" con el nuevo.
+   *
+   * Sin useMutation a propósito: la respuesta puede llegar con la fila ya cerrada, y el aviso de
+   * falla tiene que llegarle igual a la fila, que sigue montada.
    */
-  const save = useMutation({
-    mutationFn: (next: string) => updateQuestion(id, next),
-    onMutate: (next) => {
-      lastSent.current = next;
-      setSaveState('saving');
-    },
-    onSuccess: (_result, sent) => {
-      // "Guardado" sólo si lo que está en el campo es lo que se guardó.
-      setSaveState(current.current.trim() === sent ? 'saved' : 'idle');
-      onSaved?.();
-      onChanged();
-    },
-    onError: (_error, sent) => {
-      lastSent.current = null;
-      setSaveState('failed');
-      onSaveFailed?.(sent);
-    },
-  });
+  function send(next: string) {
+    inFlight.current = next;
+    setSaveState('saving');
+
+    updateQuestion(id, next).then(
+      () => {
+        persisted.current = next;
+        inFlight.current = null;
+        onSaved?.(id);
+
+        const waiting = queued.current;
+        queued.current = null;
+        if (waiting !== null && waiting !== next) {
+          send(waiting);
+          return;
+        }
+
+        // "Guardado" sólo si lo que está en el campo es lo último que quedó guardado.
+        setSaveState(current.current.trim() === next ? 'saved' : 'idle');
+        onChanged();
+      },
+      () => {
+        inFlight.current = null;
+        // Lo que se pierde es lo más nuevo: lo que esperaba en fila, o lo que acaba de fallar.
+        const lost = queued.current ?? next;
+        queued.current = null;
+        setSaveState('failed');
+        onSaveFailed?.(id, lost);
+      },
+    );
+  }
 
   const remove = useMutation({
     mutationFn: () => deactivateQuestion(id),
@@ -199,8 +220,13 @@ function QuestionRow({
       current.current = text;
       return;
     }
-    if (next === (lastSent.current ?? text)) return;
-    save.mutate(next);
+    if (inFlight.current !== null) {
+      // Si vuelve al texto que va en camino, al terminar no se reenvía (ver send).
+      queued.current = next;
+      return;
+    }
+    if (next === persisted.current) return;
+    send(next);
   }
 
   return (
@@ -210,7 +236,7 @@ function QuestionRow({
         onChange={(event) => {
           setValue(event.target.value);
           current.current = event.target.value;
-          if (saveState !== 'saving') setSaveState('idle');
+          if (inFlight.current === null) setSaveState('idle');
         }}
         onBlur={commit}
         onKeyDown={(event) => {

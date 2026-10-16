@@ -213,7 +213,7 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
           title="El catálogo todavía no tiene competencias"
           body={
             admin
-              ? 'Las competencias del método se cargan con la base de datos. Si ves esto, avisá a quien administra el sistema.'
+              ? 'No hay competencias cargadas. Revisá la carga inicial del método con soporte técnico.'
               : 'Cuando estén cargadas vas a poder consultarlas aquí.'
           }
         />
@@ -301,8 +301,20 @@ function CompetencyRow({
   const queryClient = useQueryClient();
   const [failure, setFailure] = useState<string | null>(null);
   // Vive en la fila y no en la pregunta: cerrar la fila mientras se guarda desmonta la pregunta,
-  // y un error ahí no lo vería nadie. Lleva el texto para que no se pierda.
-  const [unsaved, setUnsaved] = useState<string | null>(null);
+  // y un error ahí no lo vería nadie. Uno por pregunta, con el texto para que no se pierda: el
+  // guardado de otra pregunta no lo borra y una segunda falla no pisa la primera.
+  const [unsaved, setUnsaved] = useState<ReadonlyMap<number, string>>(new Map());
+
+  const markUnsaved = (questionId: number, text: string) =>
+    setUnsaved((previous) => new Map(previous).set(questionId, text));
+
+  const markSaved = (questionId: number) =>
+    setUnsaved((previous) => {
+      if (!previous.has(questionId)) return previous;
+      const next = new Map(previous);
+      next.delete(questionId);
+      return next;
+    });
   const definitionId = `competency-definition-${competency.id}`;
 
   const toggleActive = useMutation({
@@ -363,10 +375,14 @@ function CompetencyRow({
         </div>
       </div>
 
-      {unsaved !== null && (
+      {/* Sólo con la fila cerrada: abierta, cada pregunta ya dice "No se guardó" junto al campo. */}
+      {!expanded && unsaved.size > 0 && (
         <div className={styles.rowNote}>
-          <ErrorNote>
-            No se guardó el cambio a una pregunta. Lo que escribiste: “{unsaved}”
+          <ErrorNote onRetry={() => setUnsaved(new Map())} retryLabel="Descartar">
+            {unsaved.size === 1
+              ? 'No se guardó el cambio a una pregunta. Lo que escribiste: '
+              : `No se guardaron cambios a ${unsaved.size} preguntas. Lo que escribiste: `}
+            {[...unsaved.values()].map((text) => `“${text}”`).join(', ')}
           </ErrorNote>
         </div>
       )}
@@ -377,8 +393,8 @@ function CompetencyRow({
             <>
               <QuestionList
                 competencyId={competency.id}
-                onSaveFailed={setUnsaved}
-                onSaved={() => setUnsaved(null)}
+                onSaveFailed={markUnsaved}
+                onSaved={markSaved}
               />
 
               {/* Dentro de la fila abierta, lejos del clic que la abre: dar de baja es raro y

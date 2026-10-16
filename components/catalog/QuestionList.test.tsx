@@ -140,3 +140,53 @@ describe('QuestionList: un envío por texto', () => {
     expect(screen.queryByText('Guardado')).toBeNull();
   });
 });
+
+describe('QuestionList: envíos en fila', () => {
+  it('si se escribe C mientras B va en camino, C espera y "Guardado" sólo con lo último persistido', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    const pending: Array<(value: { message: string }) => void> = [];
+    const update = vi
+      .spyOn(catalogApi, 'updateQuestion')
+      .mockImplementation(() => new Promise((r) => pending.push(r)));
+    renderList();
+
+    const input = await screen.findByDisplayValue(question.questionText);
+    fireEvent.change(input, { target: { value: 'B' } });
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: 'C' } });
+    fireEvent.blur(input);
+
+    // Nunca dos a la vez.
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenLastCalledWith(7, 'B');
+
+    await act(async () => pending[0]({ message: 'ok' }));
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenLastCalledWith(7, 'C');
+    expect(screen.queryByText('Guardado')).toBeNull();
+
+    await act(async () => pending[1]({ message: 'ok' }));
+    expect(await screen.findByText('Guardado')).toBeDefined();
+  });
+
+  it('si vuelve al texto que va en camino, no encola nada', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    const pending: Array<(value: { message: string }) => void> = [];
+    const update = vi
+      .spyOn(catalogApi, 'updateQuestion')
+      .mockImplementation(() => new Promise((r) => pending.push(r)));
+    renderList();
+
+    const input = await screen.findByDisplayValue(question.questionText);
+    fireEvent.change(input, { target: { value: 'B' } });
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: 'C' } });
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: 'B' } });
+    fireEvent.blur(input);
+
+    await act(async () => pending[0]({ message: 'ok' }));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Guardado')).toBeDefined();
+  });
+});

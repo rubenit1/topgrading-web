@@ -361,3 +361,91 @@ describe('Correcciones de la revisión', () => {
     expect(groupCount).not.toMatch(/--text-faint/);
   });
 });
+
+describe('Aviso de preguntas sin guardar en la fila', () => {
+  const two = [
+    { id: 7, competencyId: 1, questionText: 'Pregunta A', sortOrder: 1, active: true },
+    { id: 8, competencyId: 1, questionText: 'Pregunta B', sortOrder: 2, active: true },
+  ];
+
+  async function openRow() {
+    const row = await screen.findByRole('button', { name: /Inteligencia/ });
+    fireEvent.click(row);
+    return row;
+  }
+
+  it('es por pregunta: guardar B no borra la falla de A', async () => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue(two);
+    vi.spyOn(catalogApi, 'updateQuestion').mockImplementation((id) =>
+      id === 7 ? Promise.reject(new Error('red')) : Promise.resolve({ message: 'ok' }),
+    );
+    renderPage();
+    const row = await openRow();
+
+    const a = await screen.findByDisplayValue('Pregunta A');
+    fireEvent.change(a, { target: { value: 'A editada' } });
+    fireEvent.blur(a);
+    expect(await screen.findByText(/No se guardó\./)).toBeDefined();
+
+    const b = screen.getByDisplayValue('Pregunta B');
+    fireEvent.change(b, { target: { value: 'B editada' } });
+    fireEvent.blur(b);
+    expect(await screen.findByText('Guardado')).toBeDefined();
+
+    fireEvent.click(row);
+    expect(await screen.findByText(/“A editada”/)).toBeDefined();
+  });
+
+  it('con la fila abierta no se duplica: la nota aparece sólo al cerrarla, y se puede descartar', async () => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue(two);
+    vi.spyOn(catalogApi, 'updateQuestion').mockRejectedValue(new Error('red'));
+    renderPage();
+    const row = await openRow();
+
+    const a = await screen.findByDisplayValue('Pregunta A');
+    fireEvent.change(a, { target: { value: 'A editada' } });
+    fireEvent.blur(a);
+    expect(await screen.findByText(/No se guardó\./)).toBeDefined();
+    expect(screen.queryByText(/No se guardó el cambio a una pregunta/)).toBeNull();
+
+    fireEvent.click(row);
+    expect(screen.getByText(/No se guardó el cambio a una pregunta/)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    expect(screen.queryByText(/No se guardó el cambio a una pregunta/)).toBeNull();
+  });
+
+  it('dos fallas se muestran las dos', async () => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue(two);
+    vi.spyOn(catalogApi, 'updateQuestion').mockRejectedValue(new Error('red'));
+    renderPage();
+    const row = await openRow();
+
+    for (const [from, to] of [['Pregunta A', 'A editada'], ['Pregunta B', 'B editada']]) {
+      const input = await screen.findByDisplayValue(from);
+      fireEvent.change(input, { target: { value: to } });
+      fireEvent.blur(input);
+    }
+    await waitFor(() => expect(screen.getAllByText(/No se guardó\./)).toHaveLength(2));
+
+    fireEvent.click(row);
+    const note = screen.getByText(/No se guardaron cambios a 2 preguntas/);
+    expect(note.textContent).toContain('“A editada”');
+    expect(note.textContent).toContain('“B editada”');
+  });
+
+  it('el catálogo vacío le habla a la Admin como a quien administra', async () => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue([]);
+    renderPage();
+    expect(
+      await screen.findByText('No hay competencias cargadas. Revisá la carga inicial del método con soporte técnico.'),
+    ).toBeDefined();
+  });
+});
