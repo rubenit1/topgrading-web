@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -226,5 +228,36 @@ describe('La pantalla dice su trabajo', () => {
     expect(buttons).toHaveLength(1);
     const panel = document.getElementById(row.getAttribute('aria-controls') ?? '');
     expect(panel?.contains(buttons[0])).toBe(true);
+  });
+});
+
+describe('Fila de competencia: accesibilidad', () => {
+  it('el botón se llama por nombre y número, y la definición es su descripción', async () => {
+    signInAs('RECRUITER');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    renderPage();
+
+    const button = await screen.findByRole('button', { name: 'Inteligencia, número 1' });
+    const describedBy = button.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(describedBy)?.textContent).toBe(
+      'Capacidad de adquirir y aplicar conocimientos con rapidez.',
+    );
+    // Sólo contenido de frase dentro de un botón.
+    expect(button.querySelector('div, p, section, ul, ol')).toBeNull();
+  });
+
+  it('una dada de baja se marca con etiqueta y no con opacidad', async () => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue([
+      ...catalogue,
+      competency({ id: 9, number: 40, name: 'Carisma', active: false }),
+    ]);
+    renderPage();
+
+    const button = await screen.findByRole('button', { name: 'Carisma, número 40, dada de baja' });
+    expect(button.textContent).toContain('Dada de baja');
+
+    const css = readFileSync(join(process.cwd(), 'app', '(app)', 'catalogos', 'page.module.css'), 'utf8');
+    expect(css).not.toMatch(/opacity\s*:/);
   });
 });

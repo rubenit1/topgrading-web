@@ -22,9 +22,15 @@
 }
 
 .questionRow {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 46rem) auto auto;
   align-items: center;
   gap: var(--space-xs);
+}
+
+/* El error de una fila ocupa su propia línea, debajo del campo. */
+.questionRow > :last-child:not(button) {
+  grid-column: 1 / -1;
 }
 
 .readList {

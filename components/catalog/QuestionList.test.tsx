@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QuestionList } from './QuestionList';
+import * as catalogApi from '../../lib/api/catalog';
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function renderList() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <QuestionList competencyId={1} />
+    </QueryClientProvider>,
+  );
+}
+
+const question = {
+  id: 7,
+  competencyId: 1,
+  questionText: '¿Qué aprendió más rápido que sus colegas?',
+  sortOrder: 1,
+  active: true,
+};
+
+describe('QuestionList', () => {
+  it('guarda al salir del campo, sin botón Guardar, y confirma "Guardado"', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    const update = vi.spyOn(catalogApi, 'updateQuestion').mockResolvedValue({ message: 'ok' });
+    renderList();
+
+    const input = await screen.findByDisplayValue(question.questionText);
+    fireEvent.change(input, { target: { value: '  ¿Qué aprendió solo?  ' } });
+
+    expect(screen.queryByRole('button', { name: /Guardar/ })).toBeNull();
+
+    fireEvent.blur(input);
+
+    expect(await screen.findByText('Guardado')).toBeDefined();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith(7, '¿Qué aprendió solo?');
+  });
+
+  it('Enter también guarda', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    const update = vi.spyOn(catalogApi, 'updateQuestion').mockResolvedValue({ message: 'ok' });
+    renderList();
+
+    const input = await screen.findByDisplayValue(question.questionText);
+    input.focus();
+    fireEvent.change(input, { target: { value: 'Otra' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(await screen.findByText('Guardado')).toBeDefined();
+    expect(update).toHaveBeenCalledWith(7, 'Otra');
+  });
+
+  it('vaciar el campo no guarda nada y devuelve el texto guardado', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    const update = vi.spyOn(catalogApi, 'updateQuestion').mockResolvedValue({ message: 'ok' });
+    renderList();
+
+    const input = (await screen.findByDisplayValue(question.questionText)) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '   ' } });
+    fireEvent.blur(input);
+    // La mutación arranca en una vuelta posterior: sin esperar, "no se llamó" sería un falso verde.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
+    expect(update).not.toHaveBeenCalled();
+    expect(input.value).toBe(question.questionText);
+  });
+
+  it('si falla, lo dice en el mismo lugar', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    vi.spyOn(catalogApi, 'updateQuestion').mockRejectedValue(new Error('red'));
+    renderList();
+
+    const input = await screen.findByDisplayValue(question.questionText);
+    fireEvent.change(input, { target: { value: 'Otra' } });
+    fireEvent.blur(input);
+
+    expect(await screen.findByText(/No se guardó/)).toBeDefined();
+  });
+
+  it('el ejemplo de pregunta nueva es una oración completa', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([]);
+    renderList();
+
+    const input = screen.getByRole('textbox', { name: 'Nueva pregunta' }) as HTMLInputElement;
+    expect(input.placeholder).not.toMatch(/…$/);
+    expect(input.placeholder).toMatch(/\.$/);
+    expect(input.placeholder).toContain('en la que');
+  });
+});

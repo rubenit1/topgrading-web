@@ -266,6 +266,7 @@ function CompetencyRow({
 }) {
   const queryClient = useQueryClient();
   const [failure, setFailure] = useState<string | null>(null);
+  const definitionId = `competency-definition-${competency.id}`;
 
   const toggleActive = useMutation({
     mutationFn: () =>
@@ -286,6 +287,10 @@ function CompetencyRow({
           className={styles.disclosure}
           aria-expanded={expanded}
           aria-controls={`competency-questions-${competency.id}`}
+          // El nombre accesible es el de la competencia, no la definición entera: con ella dentro,
+          // un lector de pantalla leía un párrafo por cada botón de la lista.
+          aria-label={`${competency.name}, número ${competency.number}${competency.active ? '' : ', dada de baja'}`}
+          aria-describedby={definitionId}
         >
           {expanded ? (
             <ChevronDown size={18} aria-hidden />
@@ -295,12 +300,18 @@ function CompetencyRow({
           <span className={styles.number} data-numeric>
             {competency.number}
           </span>
-          <div className={styles.text}>
-            <span className={styles.name}>{competency.name}</span>
-            <span className={expanded ? styles.definition : `${styles.definition} ${styles.definitionClamped}`}>
+          <span className={styles.text}>
+            <span className={styles.nameLine}>
+              <span className={styles.name}>{competency.name}</span>
+              {!competency.active && <span className={styles.inactiveTag}>Dada de baja</span>}
+            </span>
+            <span
+              id={definitionId}
+              className={expanded ? styles.definition : `${styles.definition} ${styles.definitionClamped}`}
+            >
               {competency.definition}
             </span>
-          </div>
+          </span>
         </button>
 
         <div className={styles.rowAside}>

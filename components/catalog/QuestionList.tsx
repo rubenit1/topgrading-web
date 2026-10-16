@@ -10,7 +10,8 @@ import {
   getQuestions,
   updateQuestion,
 } from '@/lib/api/catalog';
-import { Button, ErrorNote, InlineConfirm, TextInput } from '@/components/ui/Ui';
+import { Button, ErrorNote, InlineConfirm, SaveIndicator, TextInput } from '@/components/ui/Ui';
+import type { SaveState } from '@/lib/useAutosave';
 import styles from './Catalog.module.css';
 
 /**
@@ -76,7 +77,7 @@ export function QuestionList({ competencyId }: { competencyId: number }) {
         <TextInput
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Cuénteme de una vez en que…"
+          placeholder="Por ejemplo: Cuénteme de una ocasión en la que tuvo que defender una decisión impopular."
           aria-label="Nueva pregunta"
         />
         <Button type="submit" disabled={draft.trim() === ''} loading={add.isPending}>
@@ -137,14 +138,20 @@ function QuestionRow({
 }) {
   const [value, setValue] = useState(text);
   const [error, setError] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>('idle');
 
+  /**
+   * Un solo modelo: se guarda al salir del campo (o con Enter), como el resto de lo que se edita
+   * en línea. Antes también había un botón Guardar, y no quedaba claro cuál de los dos mandaba.
+   */
   const save = useMutation({
-    mutationFn: () => updateQuestion(id, value.trim()),
+    mutationFn: (next: string) => updateQuestion(id, next),
+    onMutate: () => setSaveState('saving'),
     onSuccess: () => {
-      setError(null);
+      setSaveState('saved');
       onChanged();
     },
-    onError: () => setError('No se pudo guardar el texto de la pregunta.'),
+    onError: () => setSaveState('failed'),
   });
 
   const remove = useMutation({
@@ -156,21 +163,31 @@ function QuestionRow({
     onError: () => setError('No se pudo dar de baja la pregunta.'),
   });
 
-  const dirty = value.trim() !== text && value.trim() !== '';
+  function commit() {
+    const next = value.trim();
+    // Vaciar el campo no borra la pregunta: para eso está la X. Vuelve al texto guardado.
+    if (next === '') {
+      setValue(text);
+      return;
+    }
+    if (next !== text) save.mutate(next);
+  }
 
   return (
     <li className={styles.questionRow}>
       <TextInput
         value={value}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={() => dirty && save.mutate()}
+        onChange={(event) => {
+          setValue(event.target.value);
+          if (saveState !== 'saving') setSaveState('idle');
+        }}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+        }}
         aria-label="Texto de la pregunta"
       />
-      {dirty && (
-        <Button variant="ghost" loading={save.isPending} onClick={() => save.mutate()}>
-          Guardar
-        </Button>
-      )}
+      <SaveIndicator state={saveState} />
       <InlineConfirm
         trigger={(openConfirm) => (
           <Button

@@ -153,8 +153,21 @@
   border-bottom: 0;
 }
 
+/* Sin opacidad: bajaba el texto por debajo de 4.5:1. La señal es el fondo y la etiqueta. */
 .rowInactive {
-  opacity: 0.6;
+  background: var(--surface-sunken);
+}
+
+.inactiveTag {
+  flex: 0 0 auto;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 550;
+  line-height: 1.5;
 }
 
 .rowMain {
@@ -182,13 +195,20 @@
 .number {
   flex: 0 0 auto;
   width: 1.75rem;
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-size: 0.8125rem;
 }
 
 .text {
+  display: block;
   flex: 1;
   min-width: 0;
+}
+
+.nameLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
 }
 
 .name {
