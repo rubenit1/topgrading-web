@@ -299,9 +299,7 @@ describe('Selector de competencias: definición y búsqueda', () => {
     });
   }
 
-  function offered() {
-    return screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-labelledby') && box);
-  }
+  const offered = () => screen.getAllByRole('checkbox');
 
   it('cada competencia muestra su definición, que describe la casilla sin alargar su nombre', async () => {
     await openAndFill();
@@ -475,6 +473,9 @@ describe('Nueva vacante: punto de partida', () => {
 });
 
 describe('Selector de competencias: ver solo las elegidas y plegar', () => {
+  const isUnchecked = (name: RegExp) =>
+    !(screen.getByRole('checkbox', { name }) as HTMLInputElement).checked;
+
   it('«Ver solo las elegidas» deja sólo las marcadas y vuelve atrás', async () => {
     await openAndFill();
     fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
@@ -488,6 +489,52 @@ describe('Selector de competencias: ver solo las elegidas y plegar', () => {
 
     fireEvent.click(toggle);
     expect(screen.getAllByRole('checkbox')).toHaveLength(4);
+  });
+
+  it('con el filtro puesto, desmarcar no hace desaparecer la fila: el clic se puede deshacer', async () => {
+    await openAndFill();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+    const toggle = screen.getByRole('button', { name: 'Ver solo las elegidas' });
+    fireEvent.click(toggle);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+
+    expect(isUnchecked(/Juicio/)).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+    expect(isUnchecked(/Juicio/)).toBe(false);
+
+    // Al volver a activarlo se toma la selección de ese momento.
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  });
+
+  it('un catálogo sin competencias activas no se confunde con «ninguna elegida»', async () => {
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue([CATALOG[2]]);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /Nueva vacante/ }));
+
+    expect(await screen.findByText(/El catálogo no tiene competencias activas/)).toBeDefined();
+    expect(screen.queryByText('Todavía no hay ninguna elegida.')).toBeNull();
+  });
+
+  it('una categoría plegada avisa cuántas coinciden con la búsqueda', async () => {
+    await openAndFill();
+    fireEvent.click(screen.getByRole('button', { name: 'Intelectual' }));
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar competencia' }), {
+      target: { value: 'informacion' },
+    });
+
+    const legend = screen.getByRole('button', { name: 'Intelectual' }).closest('legend');
+    expect(legend?.textContent).toContain('2 coinciden');
+    expect(screen.queryByRole('checkbox', { name: /Juicio/ })).toBeNull();
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar competencia' }), {
+      target: { value: 'sensatas' },
+    });
+    expect(legend?.textContent).toContain('1 coincide');
   });
 
   it('sin ninguna elegida lo dice en lugar de dejar la lista en blanco', async () => {

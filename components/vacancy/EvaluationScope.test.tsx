@@ -81,6 +81,29 @@ describe('Editor del alcance: lo nuevo del selector también vale acá', () => {
   });
 });
 
+describe('Editor del alcance: al guardar', () => {
+  it('la próxima edición arranca sin búsqueda ni filtro', async () => {
+    vi.spyOn(vacancyApi, 'setVacancyCompetencies').mockResolvedValue({ message: 'ok' });
+    await renderEditor();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Análisis/ }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar competencia' }), {
+      target: { value: 'juicio' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ver solo las elegidas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar competencias' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar competencias' }));
+
+    expect(
+      (screen.getByRole('searchbox', { name: 'Buscar competencia' }) as HTMLInputElement).value,
+    ).toBe('');
+    expect(
+      screen.getByRole('button', { name: 'Ver solo las elegidas' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+  });
+});
+
 describe('Editor del alcance: 40401 al guardar', () => {
   it('si fue una competencia dada de baja, la desmarca sola y no manda a recargar', async () => {
     const save = vi

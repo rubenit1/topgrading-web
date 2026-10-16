@@ -140,6 +140,8 @@ function Competencies({
       );
       setSelection(null);
       setEditing(false);
+      setTerm('');
+      setOnlyChosen(false);
     },
     onError: async (error, ids) => {
       if (!(error instanceof ApiError && error.is(ErrorCode.notFound))) {
@@ -426,6 +428,19 @@ export function EditableList({
   const baseId = useId();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
 
+  // «Ver solo las elegidas» congela lo que muestra al activarse: si desmarcar hiciera desaparecer
+  // la fila, un clic equivocado no se podría deshacer. Lo que se marque después (al precargar)
+  // también se ve. Se ajusta durante el render, al cambiar la prop, sin efecto de por medio.
+  const [frozen, setFrozen] = useState<ReadonlySet<number> | null>(() =>
+    onlySelected ? new Set(selected) : null,
+  );
+  const [frozenFor, setFrozenFor] = useState(onlySelected);
+  if (frozenFor !== onlySelected) {
+    setFrozenFor(onlySelected);
+    setFrozen(onlySelected ? new Set(selected) : null);
+  }
+  const shownWhenOnlySelected = (id: number) => selected.has(id) || (frozen?.has(id) ?? false);
+
   function toggleGroup(category: string) {
     setCollapsed((value) => {
       const next = new Set(value);
@@ -460,11 +475,22 @@ export function EditableList({
     .map(([category, list]) => {
       const matches = list.filter(
         (item) =>
-          (!onlySelected || selected.has(item.id)) && (!needle || matchesTerm(item, needle)),
+          (!onlySelected || shownWhenOnlySelected(item.id)) &&
+          (!needle || matchesTerm(item, needle)),
       );
       return [category, list, matches] as const;
     })
     .filter(([, , matches]) => matches.length > 0);
+
+  // Tres vacíos distintos, y cada uno pide algo distinto: dar de alta competencias, elegir
+  // alguna, o buscar otra cosa.
+  if (offered.length === 0) {
+    return (
+      <p className={styles.blocker}>
+        El catálogo no tiene competencias activas. Una Admin las da de alta en Catálogos.
+      </p>
+    );
+  }
 
   if (visible.length === 0) {
     return (

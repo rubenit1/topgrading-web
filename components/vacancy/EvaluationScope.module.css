@@ -261,6 +261,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Sin puntero no hay `title`: con el foco en la casilla, la fila muestra la definición entera. */
+.choice:focus-within .definition {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
 .choice[data-locked] {
   cursor: default;
   color: var(--text-muted);
