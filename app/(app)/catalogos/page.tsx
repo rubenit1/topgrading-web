@@ -17,6 +17,7 @@ import {
   type Competency,
 } from '@/lib/api/catalog';
 import { QuestionList, QuestionReadList } from '@/components/catalog/QuestionList';
+import { trainabilityLabel } from '@/components/catalog/trainability';
 import { isAdmin, useSession } from '@/lib/auth/session';
 import {
   Button,
@@ -158,6 +159,13 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
         />
       )}
 
+      {competencies.data && filtered.length > 0 && (
+        <p className={styles.legend}>
+          <strong>Entrenable</strong> dice cuánto se puede desarrollar la competencia ya en el
+          puesto. Lo que es muy difícil de cambiar tiene que traerlo el candidato.
+        </p>
+      )}
+
       {byCategory.map(([category, list]) => (
         <section key={category} className={styles.group}>
           <h2 className={styles.groupTitle}>
@@ -230,9 +238,7 @@ function CompetencyRow({
         </button>
 
         <div className={styles.rowAside}>
-          {competency.trainabilityName && (
-            <span className={styles.trainability}>{competency.trainabilityName}</span>
-          )}
+          <Trainability competency={competency} />
           <span className={styles.questionCount} data-numeric>
             {competency.questionCount}{' '}
             {competency.questionCount === 1 ? 'pregunta' : 'preguntas'}
@@ -273,6 +279,27 @@ function CompetencyRow({
         </div>
       )}
     </li>
+  );
+}
+
+/** Siempre presente, con su etiqueta, para que la columna no baile y nunca parezca un estado. */
+function Trainability({ competency }: { competency: Competency }) {
+  const label = trainabilityLabel(competency.trainabilityCode, competency.trainabilityName);
+
+  return (
+    <span
+      className={styles.trainability}
+      data-testid="trainability"
+      title={competency.trainabilityName ?? undefined}
+    >
+      <span className={styles.trainabilityKey}>Entrenable:</span>{' '}
+      {label ?? (
+        <>
+          <span aria-hidden>—</span>
+          <span className="sr-only">sin dato</span>
+        </>
+      )}
+    </span>
   );
 }
 

@@ -194,6 +194,33 @@
   white-space: nowrap;
 }
 
+/* Columnas de ancho fijo: la entrenabilidad y el conteo quedan alineados fila a fila. */
+.trainability {
+  width: 10.5rem;
+  color: var(--text);
+}
+
+.trainabilityKey {
+  color: var(--text-muted);
+}
+
+.questionCount {
+  width: 6.5rem;
+  text-align: right;
+}
+
+.legend {
+  margin: 0 0 var(--space-lg);
+  max-width: 72ch;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.legend strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
 @media (max-width: 52rem) {
   .rowMain {
     flex-direction: column;

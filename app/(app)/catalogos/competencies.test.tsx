@@ -130,3 +130,27 @@ describe('Catálogo de competencias: quién puede qué', () => {
     expect(within(expanded).getByRole('button', { name: 'Dar de baja' })).toBeDefined();
   });
 });
+
+describe('Entrenabilidad', () => {
+  it('lleva etiqueta, se abrevia desde el código y muestra una raya cuando no hay dato', async () => {
+    signInAs('RECRUITER');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue([
+      ...catalogue,
+      competency({ id: 3, number: 20, name: 'Iniciativa', trainabilityCode: 'EASY', trainabilityName: 'Relativamente fácil de cambiar' }),
+      competency({ id: 4, number: 21, name: 'Resiliencia', trainabilityCode: 'FEASIBLE', trainabilityName: 'Difícil pero factible' }),
+    ]);
+
+    renderPage();
+    await screen.findByRole('button', { name: /Inteligencia/ });
+
+    const labels = screen.getAllByTestId('trainability').map((node) => node.textContent);
+    expect(labels).toEqual([
+      'Entrenable: Muy difícil',
+      'Entrenable: Fácil',
+      'Entrenable: Con esfuerzo',
+      'Entrenable: —sin dato',
+    ]);
+    // Se explica una vez qué quiere decir.
+    expect(screen.getByText(/tiene que traerlo el candidato/)).toBeDefined();
+  });
+});
