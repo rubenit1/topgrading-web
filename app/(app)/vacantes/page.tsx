@@ -9,13 +9,14 @@ import {
   createVacancy,
   listClients,
   listRecruiters,
-  listTemplates,
   listVacancies,
   vacancyKeys,
 } from '@/lib/api/vacancy';
 import { formatSalary } from '@/lib/snapshot/geometry';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
+import { catalogKeys, listCompetencies } from '@/lib/api/catalog';
+import { CompetencySearch, EditableList } from '@/components/vacancy/EvaluationScope';
 import {
   Button,
   EmptyState,
@@ -104,7 +105,7 @@ export default function VacanciesPage() {
               <tr>
                 <th scope="col">Puesto</th>
                 <th scope="col">Empresa</th>
-                <th scope="col">Perfil</th>
+                <th scope="col">Competencias</th>
                 <th scope="col">Reclutadora</th>
                 <th scope="col">Rango salarial</th>
                 <th scope="col">Candidatos</th>
@@ -121,9 +122,9 @@ export default function VacanciesPage() {
                     {!vacancy.open && <span className={styles.closed}>cerrada</span>}
                   </td>
                   <td>{vacancy.clientName}</td>
-                  <td className={styles.muted}>
-                    {vacancy.templateName}
-                    <span className={styles.count}> · {vacancy.competencyCount} competencias</span>
+                  {/* La plantilla dejó de ser el dato: desde V022 casi ninguna vacante tiene. */}
+                  <td className={styles.muted} data-numeric>
+                    {vacancy.competencyCount}
                   </td>
                   <td className={styles.muted}>{vacancy.recruiterName}</td>
                   <td data-numeric className={styles.muted}>
@@ -147,10 +148,12 @@ export default function VacanciesPage() {
   );
 }
 
+/** Al crear todavía no hay nada calificado que proteger. */
+const NOTHING_SCORED: ReadonlySet<number> = new Set();
+
 type FormValues = {
   clientId: string;
   positionName: string;
-  positionTemplateId: string;
   recruiterId: string;
   salaryMin: string;
   salaryMax: string;
@@ -159,10 +162,29 @@ type FormValues = {
 function NewVacancyForm({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient();
   const [failure, setFailure] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const [term, setTerm] = useState('');
+  // El aviso de "elegí al menos una" espera al primer intento de guardar, como los demás campos.
+  const [triedSubmit, setTriedSubmit] = useState(false);
 
   const clients = useQuery({ queryKey: vacancyKeys.clients, queryFn: listClients });
-  const templates = useQuery({ queryKey: vacancyKeys.templates, queryFn: listTemplates });
   const recruiters = useQuery({ queryKey: vacancyKeys.recruiters, queryFn: listRecruiters });
+  // Misma clave que el editor del detalle: el catálogo queda en caché para cuando lo abra.
+  const catalog = useQuery({
+    queryKey: catalogKeys.competencies(true),
+    queryFn: () => listCompetencies(true),
+  });
+
+  const missingCompetencies = triedSubmit && selected.size === 0;
+
+  function toggle(competencyId: number) {
+    setSelected((value) => {
+      const next = new Set(value);
+      if (next.has(competencyId)) next.delete(competencyId);
+      else next.add(competencyId);
+      return next;
+    });
+  }
 
   const {
     register,
@@ -178,29 +200,47 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
       onDone();
     },
     onError: (error) => {
-      setFailure(
-        error instanceof ApiError && error.is(ErrorCode.duplicate)
-          ? 'Ya existe una vacante con ese puesto para esta empresa.'
-          : 'No se pudo crear la vacante. Intentá de nuevo.',
-      );
+      if (error instanceof ApiError && error.is(ErrorCode.duplicate)) {
+        setFailure('Ya existe una vacante con ese puesto para esta empresa.');
+        return;
+      }
+      // Al crear, fn_crud_vacancy sólo devuelve 40401 por una competencia retirada del catálogo
+      // entre que se cargó la lista y se guardó. Reintentar igual fallaría otra vez.
+      if (error instanceof ApiError && error.is(ErrorCode.notFound)) {
+        setFailure(
+          'Una de las competencias elegidas se retiró del catálogo mientras armabas la vacante. ' +
+            'Recargá la página y volvé a elegirlas.',
+        );
+        return;
+      }
+      setFailure('No se pudo crear la vacante. Intentá de nuevo.');
     },
   });
 
-  const templateOptions = templates.data ?? [];
+  // react-hook-form no ve la selección: vive en un Set, no en un input registrado. Por eso se
+  // valida aparte y antes, y se marca el intento también cuando los campos fallan.
+  // `mutate` y no `mutateAsync`: el fallo ya lo muestra onError, y con la promesa handleSubmit lo
+  // relanzaba como rechazo sin manejar.
+  const submit = handleSubmit((values) => {
+    if (selected.size === 0) return;
+    create.mutate({
+      clientId: Number(values.clientId),
+      positionName: values.positionName.trim(),
+      competencyIds: [...selected],
+      recruiterId: Number(values.recruiterId),
+      salaryMin: Number(values.salaryMin),
+      salaryMax: Number(values.salaryMax),
+    });
+  });
 
   return (
     <form method="post"
       className={styles.form}
-      onSubmit={handleSubmit((values) =>
-        create.mutateAsync({
-          clientId: Number(values.clientId),
-          positionName: values.positionName.trim(),
-          positionTemplateId: Number(values.positionTemplateId),
-          recruiterId: Number(values.recruiterId),
-          salaryMin: Number(values.salaryMin),
-          salaryMax: Number(values.salaryMax),
-        }),
-      )}
+      onSubmit={(event) => {
+        setTriedSubmit(true);
+        setFailure(null);
+        return submit(event);
+      }}
     >
       <div className={styles.formGrid}>
         <Field label="Puesto" error={errors.positionName?.message}>
@@ -225,26 +265,6 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
                     {client.name}
                   </option>
                 ))}
-            </Select>
-          )}
-        </Field>
-
-        <Field
-          label="Perfil de competencias"
-          hint="Se copia al crear la vacante y después no cambia, aunque se edite la plantilla."
-          error={errors.positionTemplateId?.message}
-        >
-          {(fieldProps) => (
-            <Select
-              {...fieldProps}
-              {...register('positionTemplateId', { required: 'Elegí el perfil.' })}
-            >
-              <option value="">Elegir…</option>
-              {templateOptions.map((template) => (
-                <option key={template.id} value={template.id}>
-                  {template.name} ({template.competencyCount})
-                </option>
-              ))}
             </Select>
           )}
         </Field>
@@ -306,15 +326,41 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
         </Field>
       </div>
 
-      {failure && <ErrorNote>{failure}</ErrorNote>}
+      {/* Se eligen acá y quedan fijas al crear; después se ajustan desde el detalle mientras
+          el proceso siga abierto. No hay plantilla de por medio (V022). */}
+      <section
+        className={styles.competencies}
+        aria-labelledby="nueva-vacante-competencias"
+        aria-describedby={missingCompetencies ? 'nueva-vacante-competencias-error' : undefined}
+      >
+        <div className={styles.competenciesHead}>
+          <div>
+            <h3 id="nueva-vacante-competencias" className={styles.competenciesTitle}>
+              Competencias a evaluar
+            </h3>
+            <p className={styles.competenciesCount} data-numeric>
+              {selected.size === 1 ? '1 elegida' : `${selected.size} elegidas`}
+            </p>
+          </div>
+          <CompetencySearch term={term} onChange={setTerm} />
+        </div>
 
-      {templateOptions.length > 0 &&
-        templateOptions.every((template) => template.competencyCount === 0) && (
-          <p className={styles.warn}>
-            Los perfiles todavía no tienen competencias asignadas. La vacante se puede crear, pero
-            no habrá nada que evaluar hasta que se carguen.
+        <EditableList
+          catalog={catalog}
+          selected={selected}
+          scored={NOTHING_SCORED}
+          term={term}
+          onToggle={toggle}
+        />
+
+        {missingCompetencies && (
+          <p id="nueva-vacante-competencias-error" className={styles.fieldError} role="alert">
+            Elegí al menos una competencia: sin ellas no hay contra qué evaluar a los candidatos.
           </p>
         )}
+      </section>
+
+      {failure && <ErrorNote>{failure}</ErrorNote>}
 
       <div className={styles.formActions}>
         <Button type="button" variant="ghost" onClick={onDone}>

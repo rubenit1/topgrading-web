@@ -39,7 +39,8 @@ export function EvaluationScope({
   hasApplications,
 }: {
   vacancyId: number;
-  templateName: string;
+  /** Null en las vacantes creadas eligiendo competencias, sin plantilla. */
+  templateName: string | null;
   open: boolean;
   /** Undefined while the shortlist is still loading. */
   hasApplications: boolean | undefined;
@@ -51,8 +52,14 @@ export function EvaluationScope({
           Qué se evalúa
         </h2>
         <p className={styles.subtitle}>
-          Se copiaron de la plantilla <strong>{templateName}</strong> al abrir el proceso. Cambiarlas
-          aquí no toca la plantilla.
+          {templateName ? (
+            <>
+              Se copiaron de la plantilla <strong>{templateName}</strong> al abrir el proceso.
+              Cambiarlas aquí no toca la plantilla.
+            </>
+          ) : (
+            'Se eligieron al crear la vacante y se pueden ajustar mientras el proceso siga abierto.'
+          )}
         </p>
       </div>
 
@@ -185,19 +192,7 @@ function Competencies({
           </Button>
         )}
 
-        {isEditing && (
-          <label className={styles.search}>
-            <Search size={15} aria-hidden className={styles.searchIcon} />
-            <span className="sr-only">Buscar competencia</span>
-            <TextInput
-              type="search"
-              value={term}
-              placeholder="Buscar competencia"
-              onChange={(event) => setTerm(event.target.value)}
-              className={styles.searchInput}
-            />
-          </label>
-        )}
+        {isEditing && <CompetencySearch term={term} onChange={setTerm} />}
       </div>
 
       {saved && !isEditing && (
@@ -296,7 +291,34 @@ function ReadableList({
   );
 }
 
-function EditableList({
+/** El mismo buscador al crear la vacante y al editar su alcance. */
+export function CompetencySearch({
+  term,
+  onChange,
+}: {
+  term: string;
+  onChange: (term: string) => void;
+}) {
+  return (
+    <label className={styles.search}>
+      <Search size={15} aria-hidden className={styles.searchIcon} />
+      <span className="sr-only">Buscar competencia</span>
+      <TextInput
+        type="search"
+        value={term}
+        placeholder="Buscar competencia"
+        onChange={(event) => onChange(event.target.value)}
+        className={styles.searchInput}
+      />
+    </label>
+  );
+}
+
+/**
+ * Exportada para el formulario de nueva vacante: crear y editar el alcance son la misma decisión
+ * y tienen que verse igual. Al crear no hay nada calificado, así que `scored` llega vacío.
+ */
+export function EditableList({
   catalog,
   selected,
   scored,
@@ -304,8 +326,8 @@ function EditableList({
   onToggle,
 }: {
   catalog: ReturnType<typeof useQuery<Awaited<ReturnType<typeof listCompetencies>>>>;
-  selected: Set<number>;
-  scored: Set<number>;
+  selected: ReadonlySet<number>;
+  scored: ReadonlySet<number>;
   term: string;
   onToggle: (competencyId: number) => void;
 }) {

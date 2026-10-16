@@ -152,7 +152,9 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
         back={{ href: '/vacantes', label: 'Vacantes' }}
         subtitle={
           <>
-            {data.clientName} · {data.templateName} · {data.competencyCount} competencias
+            {data.clientName} ·{' '}
+            {data.templateName && `${data.templateName} · `}
+            {data.competencyCount} competencias
             {/* De quién es el proceso no es un pie de página: la base es compartida y saber a
                 quién preguntarle es la mitad de retomar el trabajo de otra. */}
             <span className={styles.owner}>

@@ -5,8 +5,9 @@ export type Vacancy = {
   clientId: number;
   clientName: string;
   positionName: string;
-  positionTemplateId: number;
-  templateName: string;
+  /** Null desde V022: las vacantes nuevas se crean eligiendo competencias, sin plantilla. */
+  positionTemplateId: number | null;
+  templateName: string | null;
   recruiterId: number;
   recruiterName: string;
   competencyCount: number;
@@ -83,9 +84,14 @@ export const getVacancy = (id: number) => api.get<Vacancy>(`/vacancy/${id}`);
 export const createVacancy = (body: {
   clientId: number;
   positionName: string;
-  positionTemplateId: number;
+  /**
+   * Lo que evalúa la vacante, elegido al crearla. Es el mismo conjunto que después se edita con
+   * `setVacancyCompetencies`. La API todavía acepta `positionTemplateId` en su lugar, pero la
+   * interfaz ya no lo ofrece.
+   */
+  competencyIds: number[];
   recruiterId: number;
-  /** Se pide al crear y no cambia después — mismo tratamiento que el cliente o la plantilla. */
+  /** Se pide al crear y no cambia después, mismo tratamiento que el cliente. */
   salaryMin: number;
   salaryMax: number;
 }) => api.post<{ id: number; message: string }>('/vacancy', body);
