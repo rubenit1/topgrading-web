@@ -35,6 +35,25 @@ const CATALOG = [
   competency(5, 'Comunicación oral', 'Interpersonal'),
 ];
 
+function vacancy(
+  id: number,
+  positionName: string,
+  clientId: number,
+  clientName: string,
+  open = true,
+): vacancyApi.Vacancy {
+  return {
+    id, clientId, clientName, positionName, positionTemplateId: null, templateName: null,
+    recruiterId: 12, recruiterName: 'Daphnee Lamadrid', competencyCount: 3, applicationCount: 0,
+    open, active: true, createdAt: '2026-09-01T00:00:00Z', clientActive: true,
+    salaryMin: 1, salaryMax: 2, closeReasonId: null, closeReasonName: null, finalSalary: null,
+  };
+}
+
+function chosen(competencyId: number, name: string) {
+  return { competencyId, number: competencyId, name, categoryName: 'Intelectual', scored: false };
+}
+
 beforeEach(() => {
   vi.spyOn(vacancyApi, 'listVacancies').mockResolvedValue([]);
   vi.spyOn(vacancyApi, 'listClients').mockResolvedValue([
@@ -228,5 +247,131 @@ describe('Selector de competencias: definición y búsqueda', () => {
 
     expect(offered()).toHaveLength(1);
     expect(screen.getByRole('checkbox', { name: /Liderazgo/ })).toBeDefined();
+  });
+});
+
+describe('Nueva vacante: punto de partida', () => {
+  beforeEach(() => {
+    vi.spyOn(vacancyApi, 'listVacancies').mockResolvedValue([
+      vacancy(30, 'Contador general', 8, 'Cementos del Norte'),
+      vacancy(31, 'Generalista de RRHH', 4, 'Polinsa', false),
+    ]);
+    // La 31 evalúa Inteligencia, Juicio y una que ya se dio de baja.
+    vi.spyOn(vacancyApi, 'getVacancyCompetencies').mockImplementation(async (id) =>
+      id === 31
+        ? [chosen(1, 'Inteligencia'), chosen(2, 'Juicio'), chosen(3, 'Retirada')]
+        : [chosen(4, 'Liderazgo')],
+    );
+  });
+
+  async function openWithSources() {
+    await openAndFill();
+    await screen.findByRole('option', { name: /Generalista de RRHH/ });
+  }
+
+  function isChecked(name: RegExp) {
+    return (screen.getByRole('checkbox', { name }) as HTMLInputElement).checked;
+  }
+
+  it('muestra primero las vacantes de la empresa elegida, cerradas incluidas', async () => {
+    await openWithSources();
+
+    const groups = screen.getByLabelText('Partir de').querySelectorAll('optgroup');
+    expect([...groups].map((group) => group.label)).toEqual(['De Polinsa', 'De otras empresas']);
+    expect(groups[0].textContent).toContain('Generalista de RRHH');
+    expect(groups[0].textContent).toContain('(cerrada)');
+  });
+
+  it('sin nada marcado precarga de una, sólo las activas, y dice cuál se dio de baja', async () => {
+    await openWithSources();
+
+    fireEvent.change(screen.getByLabelText('Partir de'), { target: { value: '31' } });
+
+    await waitFor(() => expect(isChecked(/Inteligencia/)).toBe(true));
+    expect(isChecked(/Juicio/)).toBe(true);
+    expect(screen.getByText(/^2 elegidas$/)).toBeDefined();
+    expect(screen.getByText(/No se precargó «Retirada»: se dio de baja/)).toBeDefined();
+    expect(screen.queryByRole('group', { name: 'Confirmar' })).toBeNull();
+  });
+
+  it('con algo marcado pregunta antes de reemplazar, y conservar no toca nada', async () => {
+    await openWithSources();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Liderazgo/ }));
+
+    fireEvent.change(screen.getByLabelText('Partir de'), { target: { value: '31' } });
+
+    const confirm = await screen.findByRole('group', { name: 'Confirmar' });
+    expect(confirm.textContent).toMatch(/Reemplazar la competencia que elegiste por las 2/);
+    expect(isChecked(/Liderazgo/)).toBe(true);
+    expect(isChecked(/Inteligencia/)).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Conservar las mías' }));
+
+    expect(screen.queryByRole('group', { name: 'Confirmar' })).toBeNull();
+    expect(isChecked(/Liderazgo/)).toBe(true);
+    expect(isChecked(/Inteligencia/)).toBe(false);
+    expect((screen.getByLabelText('Partir de') as HTMLSelectElement).value).toBe('');
+  });
+
+  it('confirmar reemplaza la selección por la de la vacante elegida', async () => {
+    const create = vi.spyOn(vacancyApi, 'createVacancy').mockResolvedValue({ id: 9, message: 'ok' });
+    await openWithSources();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Liderazgo/ }));
+
+    fireEvent.change(screen.getByLabelText('Partir de'), { target: { value: '31' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Reemplazar' }));
+
+    expect(isChecked(/Liderazgo/)).toBe(false);
+    expect(isChecked(/Inteligencia/)).toBe(true);
+    expect(isChecked(/Juicio/)).toBe(true);
+    // Responder la pregunta no envía el formulario.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('Selector de competencias: ver solo las elegidas y plegar', () => {
+  it('«Ver solo las elegidas» deja sólo las marcadas y vuelve atrás', async () => {
+    await openAndFill();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+
+    const toggle = screen.getByRole('button', { name: 'Ver solo las elegidas' });
+    fireEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /Juicio/ })).toBeDefined();
+
+    fireEvent.click(toggle);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(4);
+  });
+
+  it('sin ninguna elegida lo dice en lugar de dejar la lista en blanco', async () => {
+    await openAndFill();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver solo las elegidas' }));
+
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.getByText('Todavía no hay ninguna elegida.')).toBeDefined();
+  });
+
+  it('una categoría se pliega desde su título y el conteo sigue a la vista', async () => {
+    await openAndFill();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+
+    const intelectual = screen.getByRole('button', { name: 'Intelectual' });
+    expect(intelectual.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(intelectual);
+
+    expect(intelectual.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('checkbox', { name: /Juicio/ })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /Inteligencia/ })).toBeNull();
+    // Las otras categorías no se pliegan.
+    expect(screen.getByRole('checkbox', { name: /Liderazgo/ })).toBeDefined();
+    // Retirada no se ofrece, así que Intelectual cuenta 2.
+    expect(intelectual.closest('legend')?.textContent).toContain('1 de 2');
+
+    fireEvent.click(intelectual);
+    expect(screen.getByRole('checkbox', { name: /Juicio/ })).toBeDefined();
   });
 });

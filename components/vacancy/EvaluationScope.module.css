@@ -43,6 +43,38 @@
 
 /* ── buscador ─────────────────────────────────────────────────────────────── */
 
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+/* El mismo vocabulario que los filtros del listado de vacantes: texto apagado en reposo, borde y
+   superficie cuando está activo. */
+.onlyChosen {
+  min-height: 2.25rem;
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.onlyChosen:hover {
+  color: var(--text);
+}
+
+.onlyChosen[aria-pressed='true'] {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+  font-weight: 550;
+}
+
 .search {
   position: relative;
   display: flex;
@@ -90,6 +122,40 @@
   color: var(--text-muted);
 }
 
+.groupToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 1.5rem;
+  margin-left: calc(var(--space-2xs) * -1);
+  padding: 0 var(--space-2xs);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.groupToggle:hover {
+  color: var(--text);
+  background: var(--surface-sunken);
+}
+
+/* Apunta a la derecha plegada y hacia abajo abierta: el mismo gesto que cualquier árbol. */
+.groupChevron {
+  flex: none;
+  transform: rotate(-90deg);
+  transition: transform var(--duration) var(--ease-out);
+}
+
+.groupChevron[data-open] {
+  transform: none;
+}
+
 .groupCount {
   font-weight: 400;
   letter-spacing: 0;
@@ -107,6 +173,11 @@
   padding: 0;
   list-style: none;
   font-size: 0.9375rem;
+}
+
+/* `display: grid` le gana al atributo `hidden` del navegador; sin esto plegar no esconde nada. */
+.items[hidden] {
+  display: none;
 }
 
 .item {
@@ -294,4 +365,33 @@
   50% {
     opacity: 0.4;
   }
+}
+
+/* ── confirmación en línea ────────────────────────────────────────────────── */
+
+/* Calcada de `.confirm` en Ui.module.css: tiene que verse igual que InlineConfirm. */
+.confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  margin: var(--space-md) 0;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.confirmText {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 0.875rem;
+  color: var(--text);
+}
+
+.confirmActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
 }

@@ -1,8 +1,8 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import {
   getCultureQuestions,
   getVacancyCompetencies,
@@ -84,6 +84,7 @@ function Competencies({
   const [editing, setEditing] = useState<boolean | null>(null);
   const [selection, setSelection] = useState<Set<number> | null>(null);
   const [term, setTerm] = useState('');
+  const [onlyChosen, setOnlyChosen] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
 
   const chosen = useQuery({
@@ -154,6 +155,7 @@ function Competencies({
     setSelection(null);
     setEditing(false);
     setTerm('');
+    setOnlyChosen(false);
     save.reset();
   }
 
@@ -192,7 +194,12 @@ function Competencies({
           </Button>
         )}
 
-        {isEditing && <CompetencySearch term={term} onChange={setTerm} />}
+        {isEditing && (
+          <div className={styles.tools}>
+            <OnlySelectedToggle pressed={onlyChosen} onChange={setOnlyChosen} />
+            <CompetencySearch term={term} onChange={setTerm} />
+          </div>
+        )}
       </div>
 
       {saved && !isEditing && (
@@ -207,6 +214,7 @@ function Competencies({
           selected={current}
           scored={scored}
           term={term}
+          onlySelected={onlyChosen}
           onToggle={toggle}
         />
       ) : (
@@ -315,22 +323,62 @@ export function CompetencySearch({
 }
 
 /**
+ * «Ver solo las elegidas»: con cincuenta competencias en pantalla, repasar las ocho marcadas
+ * obligaba a recorrer la lista entera. Botón con `aria-pressed`, como los filtros del listado.
+ */
+export function OnlySelectedToggle({
+  pressed,
+  onChange,
+}: {
+  pressed: boolean;
+  onChange: (pressed: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={styles.onlyChosen}
+      aria-pressed={pressed}
+      onClick={() => onChange(!pressed)}
+    >
+      Ver solo las elegidas
+    </button>
+  );
+}
+
+/**
  * Exportada para el formulario de nueva vacante: crear y editar el alcance son la misma decisión
  * y tienen que verse igual. Al crear no hay nada calificado, así que `scored` llega vacío.
+ *
+ * Cada categoría se pliega desde su título. El conteo «x de y» queda a la vista aun plegada,
+ * porque es lo que se mira para saber si a una categoría le falta algo.
  */
 export function EditableList({
   catalog,
   selected,
   scored,
   term,
+  onlySelected = false,
   onToggle,
 }: {
   catalog: ReturnType<typeof useQuery<Awaited<ReturnType<typeof listCompetencies>>>>;
   selected: ReadonlySet<number>;
   scored: ReadonlySet<number>;
   term: string;
+  onlySelected?: boolean;
   onToggle: (competencyId: number) => void;
 }) {
+  const baseId = useId();
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+
+  function toggleGroup(category: string) {
+    setCollapsed((value) => {
+      const next = new Set(value);
+      if (next.has(category)) next.delete(category);
+      else next.add(category);
+      return next;
+    });
+  }
+
   if (catalog.isPending) return <ListSkeleton />;
 
   if (catalog.isError) {
@@ -352,29 +400,60 @@ export function EditableList({
 
   const visible = groups
     .map(([category, list]) => {
-      const matches = needle ? list.filter((item) => matchesTerm(item, needle)) : list;
+      const matches = list.filter(
+        (item) =>
+          (!onlySelected || selected.has(item.id)) && (!needle || matchesTerm(item, needle)),
+      );
       return [category, list, matches] as const;
     })
     .filter(([, , matches]) => matches.length > 0);
 
   if (visible.length === 0) {
-    return <p className={styles.blocker}>Ninguna competencia coincide con «{term.trim()}».</p>;
+    return (
+      <p className={styles.blocker}>
+        {needle
+          ? `Ninguna ${onlySelected ? 'de las elegidas ' : ''}coincide con «${term.trim()}».`
+          : 'Todavía no hay ninguna elegida.'}
+      </p>
+    );
   }
 
   return (
     <div className={styles.groups}>
-      {visible.map(([category, list, matches]) => {
+      {visible.map(([category, list, matches], index) => {
         const chosenHere = list.filter((item) => selected.has(item.id)).length;
+        const isOpen = !collapsed.has(category);
+        const listId = `${baseId}-group-${index}`;
 
         return (
           <fieldset key={category} className={styles.group}>
             <legend className={styles.groupName}>
-              {category}{' '}
+              <button
+                type="button"
+                className={styles.groupToggle}
+                aria-expanded={isOpen}
+                aria-controls={listId}
+                onClick={() => toggleGroup(category)}
+              >
+                <ChevronDown
+                  size={14}
+                  aria-hidden
+                  className={styles.groupChevron}
+                  data-open={isOpen || undefined}
+                />
+                {category}
+              </button>
               <span className={styles.groupCount} data-numeric>
                 {chosenHere} de {list.length}
               </span>
+              {/* Plegada no esconde lo que se está buscando: avisa que adentro hay coincidencias. */}
+              {!isOpen && needle && (
+                <span className={styles.groupCount} data-numeric>
+                  · {matches.length === 1 ? '1 coincide' : `${matches.length} coinciden`}
+                </span>
+              )}
             </legend>
-            <ul className={styles.items}>
+            <ul id={listId} className={styles.items} hidden={!isOpen}>
               {matches.map((item) => (
                 <CompetencyChoice
                   key={item.id}
@@ -658,6 +737,48 @@ function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolea
 }
 
 /* ── compartido ───────────────────────────────────────────────────────────── */
+
+/**
+ * InlineConfirm abre desde su propio botón; acá la pregunta la dispara otra cosa (elegir una
+ * vacante de partida, cerrar el formulario desde la cabecera), así que se controla desde afuera.
+ * Se ve igual a propósito. Los botones son `type="button"`: viven dentro del formulario de nueva
+ * vacante, y el `submit` por defecto creaba la vacante al responder la pregunta.
+ */
+export function ConfirmPanel({
+  consequence,
+  confirmLabel,
+  cancelLabel = 'Cancelar',
+  onConfirm,
+  onCancel,
+}: {
+  consequence: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+
+  // El foco va a la pregunta: si no, quien usa teclado sigue parado en el control que la abrió y
+  // no se entera de que algo espera respuesta.
+  useEffect(() => {
+    panel.current?.focus();
+  }, []);
+
+  return (
+    <div className={styles.confirm} role="group" aria-label="Confirmar" ref={panel} tabIndex={-1}>
+      <p className={styles.confirmText}>{consequence}</p>
+      <div className={styles.confirmActions}>
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          {cancelLabel}
+        </Button>
+        <Button type="button" variant="primary" onClick={onConfirm}>
+          {confirmLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 function groupByCategory<T extends { categoryName: string }>(items: T[]): [string, T[]][] {
   const groups = new Map<string, T[]>();

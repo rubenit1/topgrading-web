@@ -69,6 +69,26 @@
   color: var(--text-muted);
 }
 
+.competenciesTools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+/* El punto de partida va antes de la lista y con el ancho de un campo: es una acción sobre la
+   selección, no un filtro de lo que se ve. */
+.source {
+  max-width: 34rem;
+  margin-bottom: var(--space-lg);
+}
+
+.sourceNote {
+  margin: var(--space-xs) 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
 .fieldError {
   margin: var(--space-sm) 0 0;
   font-size: 0.8125rem;

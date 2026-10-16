@@ -1,22 +1,29 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Plus } from 'lucide-react';
 import {
   createVacancy,
+  getVacancyCompetencies,
   listClients,
   listRecruiters,
   listVacancies,
   vacancyKeys,
+  type Vacancy,
 } from '@/lib/api/vacancy';
 import { formatSalary } from '@/lib/snapshot/geometry';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
 import { catalogKeys, listCompetencies } from '@/lib/api/catalog';
-import { CompetencySearch, EditableList } from '@/components/vacancy/EvaluationScope';
+import {
+  CompetencySearch,
+  ConfirmPanel,
+  EditableList,
+  OnlySelectedToggle,
+} from '@/components/vacancy/EvaluationScope';
 import {
   Button,
   EmptyState,
@@ -151,6 +158,27 @@ export default function VacanciesPage() {
 /** Al crear todavía no hay nada calificado que proteger. */
 const NOTHING_SCORED: ReadonlySet<number> = new Set();
 
+/** Lo que trae una vacante de partida, ya separado entre lo que se puede precargar y lo que no. */
+type SourceProposal = {
+  vacancyId: string;
+  label: string;
+  ids: number[];
+  /** Nombres de las que esa vacante evalúa pero ya se dieron de baja del catálogo. */
+  dropped: string[];
+};
+
+function competencias(count: number) {
+  return count === 1 ? '1 competencia' : `${count} competencias`;
+}
+
+/** «A», «A y B», «A, B y C». */
+function listNames(names: string[]) {
+  const quoted = names.map((name) => `«${name}»`);
+  return quoted.length <= 1
+    ? (quoted[0] ?? '')
+    : `${quoted.slice(0, -1).join(', ')} y ${quoted[quoted.length - 1]}`;
+}
+
 type FormValues = {
   clientId: string;
   positionName: string;
@@ -164,6 +192,15 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
   const [failure, setFailure] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [term, setTerm] = useState('');
+  const [onlyChosen, setOnlyChosen] = useState(false);
+  // «Partir de»: lo que muestra el desplegable, la vacante que se aplicó por última vez, la que
+  // espera confirmación y lo que no se pudo precargar.
+  const [sourceId, setSourceId] = useState('');
+  const [appliedSourceId, setAppliedSourceId] = useState('');
+  const [pendingSource, setPendingSource] = useState<SourceProposal | null>(null);
+  const [sourceNote, setSourceNote] = useState<string | null>(null);
+  const [sourceFailure, setSourceFailure] = useState<string | null>(null);
+  const latestPick = useRef('');
   // El aviso de "elegí al menos una" espera al primer intento de guardar, como los demás campos.
   const [triedSubmit, setTriedSubmit] = useState(false);
 
@@ -173,6 +210,11 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
   const catalog = useQuery({
     queryKey: catalogKeys.competencies(true),
     queryFn: () => listCompetencies(true),
+  });
+  // Todas, cerradas incluidas: una vacante cerrada es justamente el puesto que se vuelve a abrir.
+  const pastVacancies = useQuery({
+    queryKey: vacancyKeys.list(null, null),
+    queryFn: () => listVacancies({ open: null }),
   });
 
   const missingCompetencies = triedSubmit && selected.size === 0;
@@ -190,8 +232,84 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
     register,
     handleSubmit,
     getValues,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>();
+
+  const clientId = watch('clientId');
+
+  function applySource(proposal: SourceProposal) {
+    setSelected(new Set(proposal.ids));
+    setAppliedSourceId(proposal.vacancyId);
+    setSourceId(proposal.vacancyId);
+    setPendingSource(null);
+    setSourceNote(
+      proposal.dropped.length === 0
+        ? null
+        : proposal.dropped.length === 1
+          ? `No se precargó ${listNames(proposal.dropped)}: se dio de baja del catálogo.`
+          : `No se precargaron ${listNames(proposal.dropped)}: se dieron de baja del catálogo.`,
+    );
+  }
+
+  /**
+   * Precargar reemplaza la selección: no se suma, porque «partir de» es empezar desde ahí. Si ya
+   * había algo marcado se pregunta antes, en línea; si no, se aplica de una.
+   *
+   * Sólo se precargan las activas: el servidor rechaza la vacante entera (40401) si una de las
+   * competencias se dio de baja, y precargarla sería armarle el error a la reclutadora.
+   */
+  async function pickSource(vacancyId: string) {
+    setSourceId(vacancyId);
+    setSourceFailure(null);
+    setPendingSource(null);
+    latestPick.current = vacancyId;
+    if (!vacancyId) return;
+
+    const source = pastVacancies.data?.find((vacancy) => String(vacancy.id) === vacancyId);
+    let items;
+    try {
+      items = await queryClient.fetchQuery({
+        queryKey: vacancyKeys.competencies(Number(vacancyId)),
+        queryFn: () => getVacancyCompetencies(Number(vacancyId)),
+      });
+    } catch {
+      if (latestPick.current !== vacancyId) return;
+      setSourceId(appliedSourceId);
+      setSourceFailure('No se pudieron traer las competencias de esa vacante. Probá de nuevo.');
+      return;
+    }
+    // Si eligió otra mientras esta cargaba, gana la última.
+    if (latestPick.current !== vacancyId) return;
+
+    const active = new Set(
+      (catalog.data ?? []).filter((item) => item.active).map((item) => item.id),
+    );
+    const proposal: SourceProposal = {
+      vacancyId,
+      label: source?.positionName ?? 'esa vacante',
+      ids: items.filter((item) => active.has(item.competencyId)).map((item) => item.competencyId),
+      dropped: items.filter((item) => !active.has(item.competencyId)).map((item) => item.name),
+    };
+
+    if (proposal.ids.length === 0) {
+      setSourceId(appliedSourceId);
+      setSourceFailure(
+        'Esa vacante no tiene competencias activas para precargar: todas se dieron de baja.',
+      );
+      return;
+    }
+
+    const same =
+      proposal.ids.length === selected.size && proposal.ids.every((id) => selected.has(id));
+    if (selected.size === 0 || same) applySource(proposal);
+    else setPendingSource(proposal);
+  }
+
+  function keepMine() {
+    setPendingSource(null);
+    setSourceId(appliedSourceId);
+  }
 
   const create = useMutation({
     mutationFn: createVacancy,
@@ -342,14 +460,66 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
               {selected.size === 1 ? '1 elegida' : `${selected.size} elegidas`}
             </p>
           </div>
-          <CompetencySearch term={term} onChange={setTerm} />
+          <div className={styles.competenciesTools}>
+            <OnlySelectedToggle pressed={onlyChosen} onChange={setOnlyChosen} />
+            <CompetencySearch term={term} onChange={setTerm} />
+          </div>
         </div>
+
+        {/* Sin vacantes anteriores no hay de dónde partir, y un desplegable vacío sólo estorba. */}
+        {(pastVacancies.data?.length ?? 0) > 0 && (
+          <div className={styles.source}>
+            <Field
+              label="Partir de"
+              hint="Precarga las competencias de otra vacante, abierta o cerrada. Después se ajustan."
+            >
+              {(fieldProps) => (
+                <Select
+                  {...fieldProps}
+                  value={sourceId}
+                  disabled={!catalog.isSuccess}
+                  onChange={(event) => pickSource(event.target.value)}
+                >
+                  <option value="">Ninguna, elijo a mano</option>
+                  {sourceGroups(pastVacancies.data ?? [], clientId).map(([groupLabel, list]) => (
+                    <optgroup key={groupLabel} label={groupLabel}>
+                      {list.map((vacancy) => (
+                        <option key={vacancy.id} value={vacancy.id}>
+                          {sourceOptionLabel(vacancy, clientId)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </Select>
+              )}
+            </Field>
+
+            {pendingSource && (
+              <ConfirmPanel
+                consequence={`¿Reemplazar ${
+                  selected.size === 1
+                    ? 'la competencia que elegiste'
+                    : `las ${selected.size} competencias que elegiste`
+                } por ${
+                  pendingSource.ids.length === 1 ? 'la' : `las ${pendingSource.ids.length}`
+                } de «${pendingSource.label}»? Lo que marcaste a mano se pierde.`}
+                cancelLabel="Conservar las mías"
+                confirmLabel="Reemplazar"
+                onCancel={keepMine}
+                onConfirm={() => applySource(pendingSource)}
+              />
+            )}
+            {sourceNote && !pendingSource && <p className={styles.sourceNote}>{sourceNote}</p>}
+            {sourceFailure && <ErrorNote>{sourceFailure}</ErrorNote>}
+          </div>
+        )}
 
         <EditableList
           catalog={catalog}
           selected={selected}
           scored={NOTHING_SCORED}
           term={term}
+          onlySelected={onlyChosen}
           onToggle={toggle}
         />
 
@@ -372,4 +542,24 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
       </div>
     </form>
   );
+}
+
+/**
+ * Las de la empresa elegida van primero: lo más probable es que se repita un puesto de la misma
+ * empresa. Sin empresa elegida, una sola lista.
+ */
+function sourceGroups(vacancies: Vacancy[], clientId: string): [string, Vacancy[]][] {
+  const own = vacancies.filter((vacancy) => clientId && String(vacancy.clientId) === clientId);
+  const others = vacancies.filter((vacancy) => !own.includes(vacancy));
+  if (own.length === 0) return [['Vacantes anteriores', others]];
+  const groups: [string, Vacancy[]][] = [[`De ${own[0].clientName}`, own]];
+  if (others.length > 0) groups.push(['De otras empresas', others]);
+  return groups;
+}
+
+function sourceOptionLabel(vacancy: Vacancy, clientId: string) {
+  const parts = [vacancy.positionName];
+  if (String(vacancy.clientId) !== clientId) parts.push(vacancy.clientName);
+  parts.push(competencias(vacancy.competencyCount));
+  return parts.join(' · ') + (vacancy.open ? '' : ' (cerrada)');
 }
