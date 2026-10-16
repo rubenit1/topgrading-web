@@ -283,3 +283,59 @@ describe('QuestionList: una baja que falla no deja la pregunta trabada', () => {
     expect(screen.queryByText('Guardando…')).toBeNull();
   });
 });
+
+describe('QuestionList: últimos bordes de la cola', () => {
+  it('tras una baja fallida, lo que iba en camino se reenvía solo y termina en "Guardado"', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    let rejectRemoval: (error: Error) => void = () => {};
+    vi.spyOn(catalogApi, 'deactivateQuestion').mockImplementation(
+      () => new Promise((_r, j) => (rejectRemoval = j)),
+    );
+    const pending: Array<(value: { message: string }) => void> = [];
+    const update = vi
+      .spyOn(catalogApi, 'updateQuestion')
+      .mockImplementation(() => new Promise((r) => pending.push(r)));
+    renderList();
+
+    const input = await screen.findByDisplayValue(question.questionText);
+    fireEvent.change(input, { target: { value: 'B' } });
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole('button', { name: 'Dar de baja esta pregunta' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dar de baja' }));
+    await waitFor(() => expect(catalogApi.deactivateQuestion).toHaveBeenCalled());
+
+    // La respuesta de B llega con la baja en curso y se ignora; después la baja falla.
+    await act(async () => pending[0]({ message: 'ok' }));
+    await act(async () => rejectRemoval(new Error('red')));
+
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenLastCalledWith(7, 'B');
+    await act(async () => pending[1]({ message: 'ok' }));
+    expect(await screen.findByText('Guardado')).toBeDefined();
+  });
+
+  it('si volvió al texto guardado y lo que iba en camino falla, no avisa nada', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    let reject: (error: Error) => void = () => {};
+    vi.spyOn(catalogApi, 'updateQuestion').mockImplementation(() => new Promise((_r, j) => (reject = j)));
+    const onSaveFailed = vi.fn();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <QuestionList competencyId={1} onSaveFailed={onSaveFailed} />
+      </QueryClientProvider>,
+    );
+
+    const input = await screen.findByDisplayValue(question.questionText);
+    fireEvent.change(input, { target: { value: 'B' } });
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: question.questionText } });
+    fireEvent.blur(input);
+
+    await act(async () => reject(new Error('red')));
+    expect(onSaveFailed).not.toHaveBeenCalled();
+    expect(screen.queryByText(/No se guardó/)).toBeNull();
+  });
+});

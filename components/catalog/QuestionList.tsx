@@ -217,6 +217,12 @@ function QuestionRow({
       // Lo que se pierde es lo más nuevo: lo pendiente, o lo que acaba de fallar.
       const lost = wanted.current ?? sent;
       wanted.current = null;
+      // Si mientras tanto volvió al texto guardado, no se perdió nada: el servidor ya lo tiene.
+      if (lost === persisted.current) {
+        setSaveState('idle');
+        onSaved?.(id);
+        return;
+      }
       setSaveState('failed');
       onSaveFailed?.(id, { text: lost, position });
       return;
