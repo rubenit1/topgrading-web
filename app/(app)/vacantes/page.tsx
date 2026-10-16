@@ -1,10 +1,11 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { Plus } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import {
   createVacancy,
   getVacancyCompetencies,
@@ -22,6 +23,8 @@ import {
   CompetencySearch,
   ConfirmPanel,
   EditableList,
+  findRetiredAfterRefresh,
+  listNames,
   OnlySelectedToggle,
 } from '@/components/vacancy/EvaluationScope';
 import {
@@ -45,6 +48,7 @@ type Filter = 'open' | 'closed' | 'all';
 export default function VacanciesPage() {
   const [filter, setFilter] = useState<Filter>('open');
   const [creating, setCreating] = useState(false);
+  const form = useRef<NewVacancyFormHandle>(null);
 
   const open = filter === 'all' ? null : filter === 'open';
 
@@ -59,16 +63,25 @@ export default function VacanciesPage() {
         title="Vacantes"
         subtitle="Cada vacante es un proceso: sus competencias se fijan al crearla y sus candidatos se evalúan contra ellas."
         actions={
-          <Button variant="primary" onClick={() => setCreating((value) => !value)}>
-            <Plus size={16} aria-hidden />
-            Nueva vacante
-          </Button>
+          // Abierto, el mismo botón cierra, y lo dice: «Nueva vacante» sobre un formulario ya
+          // abierto se leía como «empezar otra» y descartaba en silencio lo que había.
+          creating ? (
+            <Button onClick={() => form.current?.requestClose()}>
+              <X size={16} aria-hidden />
+              Cerrar formulario
+            </Button>
+          ) : (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              <Plus size={16} aria-hidden />
+              Nueva vacante
+            </Button>
+          )
         }
       />
 
       {/* Inline rather than a modal: creating a vacancy is a normal step of the work, and a
           dialog would hide the list she is comparing against while she types. */}
-      {creating && <NewVacancyForm onDone={() => setCreating(false)} />}
+      {creating && <NewVacancyForm ref={form} onDone={() => setCreating(false)} />}
 
       <div className={styles.filters} role="group" aria-label="Filtrar vacantes">
         {(
@@ -171,14 +184,6 @@ function competencias(count: number) {
   return count === 1 ? '1 competencia' : `${count} competencias`;
 }
 
-/** «A», «A y B», «A, B y C». */
-function listNames(names: string[]) {
-  const quoted = names.map((name) => `«${name}»`);
-  return quoted.length <= 1
-    ? (quoted[0] ?? '')
-    : `${quoted.slice(0, -1).join(', ')} y ${quoted[quoted.length - 1]}`;
-}
-
 type FormValues = {
   clientId: string;
   positionName: string;
@@ -187,8 +192,22 @@ type FormValues = {
   salaryMax: string;
 };
 
-function NewVacancyForm({ onDone }: { onDone: () => void }) {
+/** Lo que la cabecera le puede pedir al formulario: cerrarse, preguntando si hay algo cargado. */
+type NewVacancyFormHandle = { requestClose: () => void };
+
+function NewVacancyForm({
+  ref,
+  onDone,
+}: {
+  ref?: Ref<NewVacancyFormHandle>;
+  onDone: () => void;
+}) {
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const competenciesRef = useRef<HTMLElement>(null);
+  // Dónde se preguntó si descartar: arriba si lo pidió la cabecera, abajo si fue «Cancelar». La
+  // pregunta aparece junto a lo que se tocó, no en la otra punta de un formulario largo.
+  const [discardAsked, setDiscardAsked] = useState<'top' | 'bottom' | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [term, setTerm] = useState('');
@@ -237,6 +256,27 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
   } = useForm<FormValues>();
 
   const clientId = watch('clientId');
+  const values = watch();
+  const hasContent =
+    selected.size > 0 || Object.values(values).some((value) => String(value ?? '').trim() !== '');
+
+  /**
+   * Cerrar con algo cargado pregunta antes: el formulario lleva un rato armarlo (los datos y diez
+   * o veinte competencias elegidas) y un clic de más lo tiraba entero. Vacío, cierra sin más.
+   */
+  function requestClose(from: 'top' | 'bottom') {
+    if (hasContent) setDiscardAsked(from);
+    else onDone();
+  }
+
+  useImperativeHandle(ref, () => ({ requestClose: () => requestClose('top') }));
+
+  const discardConsequence =
+    selected.size === 0
+      ? '¿Descartar la vacante a medio armar? Se pierde lo que cargaste.'
+      : `¿Descartar la vacante a medio armar? Se pierde lo que cargaste, incluidas ${
+          selected.size === 1 ? 'la competencia elegida' : `las ${selected.size} competencias elegidas`
+        }.`;
 
   function applySource(proposal: SourceProposal) {
     setSelected(new Set(proposal.ids));
@@ -313,21 +353,37 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
 
   const create = useMutation({
     mutationFn: createVacancy,
-    onSuccess: () => {
+    // Recién creada, lo que sigue es configurarla e inscribir candidatos: eso pasa en su detalle.
+    // Volver al listado obligaba a buscarla para entrar.
+    onSuccess: ({ id }) => {
       queryClient.invalidateQueries({ queryKey: ['vacancy'] });
-      onDone();
+      router.push(`/vacantes/${id}`);
     },
-    onError: (error) => {
+    onError: async (error, variables) => {
       if (error instanceof ApiError && error.is(ErrorCode.duplicate)) {
         setFailure('Ya existe una vacante con ese puesto para esta empresa.');
         return;
       }
-      // Al crear, fn_crud_vacancy sólo devuelve 40401 por una competencia retirada del catálogo
-      // entre que se cargó la lista y se guardó. Reintentar igual fallaría otra vez.
+      // Al crear, fn_crud_vacancy sólo devuelve 40401 por una competencia dada de baja entre que
+      // se cargó la lista y se guardó. Reintentar igual fallaría otra vez, y mandar a recargar
+      // tiraba el formulario entero: se recarga el catálogo, se desmarcan solas las que ya no
+      // están activas y lo demás queda como estaba.
       if (error instanceof ApiError && error.is(ErrorCode.notFound)) {
+        const retired = await findRetiredAfterRefresh(queryClient, variables.competencyIds);
+        if (retired.length === 0) {
+          setFailure(
+            'Una de las competencias elegidas ya no está en el catálogo, pero no se pudo averiguar ' +
+              'cuál. Revisá la lista y volvé a intentar.',
+          );
+          return;
+        }
+        const gone = new Set(retired.map((item) => item.id));
+        setSelected((value) => new Set([...value].filter((id) => !gone.has(id))));
+        const names = listNames(retired.map((item) => item.name));
         setFailure(
-          'Una de las competencias elegidas se retiró del catálogo mientras armabas la vacante. ' +
-            'Recargá la página y volvé a elegirlas.',
+          retired.length === 1
+            ? `Mientras armabas la vacante se dio de baja ${names} y se desmarcó. Lo demás quedó como estaba: revisá las competencias y volvé a crearla.`
+            : `Mientras armabas la vacante se dieron de baja ${names} y se desmarcaron. Lo demás quedó como estaba: revisá las competencias y volvé a crearla.`,
         );
         return;
       }
@@ -340,7 +396,12 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
   // `mutate` y no `mutateAsync`: el fallo ya lo muestra onError, y con la promesa handleSubmit lo
   // relanzaba como rechazo sin manejar.
   const submit = handleSubmit((values) => {
-    if (selected.size === 0) return;
+    // Los campos inválidos los enfoca react-hook-form; si lo único que falta son competencias, el
+    // foco va al bloque, que con cincuenta filas puede estar fuera de la pantalla.
+    if (selected.size === 0) {
+      competenciesRef.current?.focus();
+      return;
+    }
     create.mutate({
       clientId: Number(values.clientId),
       positionName: values.positionName.trim(),
@@ -357,9 +418,20 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
       onSubmit={(event) => {
         setTriedSubmit(true);
         setFailure(null);
+        setDiscardAsked(null);
         return submit(event);
       }}
     >
+      {discardAsked === 'top' && (
+        <ConfirmPanel
+          consequence={discardConsequence}
+          cancelLabel="Seguir editando"
+          confirmLabel="Descartar"
+          onCancel={() => setDiscardAsked(null)}
+          onConfirm={onDone}
+        />
+      )}
+
       <div className={styles.formGrid}>
         <Field label="Puesto" error={errors.positionName?.message}>
           {(fieldProps) => (
@@ -447,6 +519,8 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
       {/* Se eligen acá y quedan fijas al crear; después se ajustan desde el detalle mientras
           el proceso siga abierto. No hay plantilla de por medio (V022). */}
       <section
+        ref={competenciesRef}
+        tabIndex={-1}
         className={styles.competencies}
         aria-labelledby="nueva-vacante-competencias"
         aria-describedby={missingCompetencies ? 'nueva-vacante-competencias-error' : undefined}
@@ -532,14 +606,24 @@ function NewVacancyForm({ onDone }: { onDone: () => void }) {
 
       {failure && <ErrorNote>{failure}</ErrorNote>}
 
-      <div className={styles.formActions}>
-        <Button type="button" variant="ghost" onClick={onDone}>
-          Cancelar
-        </Button>
-        <Button type="submit" variant="primary" loading={isSubmitting || create.isPending}>
-          Crear vacante
-        </Button>
-      </div>
+      {discardAsked === 'bottom' ? (
+        <ConfirmPanel
+          consequence={discardConsequence}
+          cancelLabel="Seguir editando"
+          confirmLabel="Descartar"
+          onCancel={() => setDiscardAsked(null)}
+          onConfirm={onDone}
+        />
+      ) : (
+        <div className={styles.formActions}>
+          <Button type="button" variant="ghost" onClick={() => requestClose('bottom')}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="primary" loading={isSubmitting || create.isPending}>
+            Crear vacante
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

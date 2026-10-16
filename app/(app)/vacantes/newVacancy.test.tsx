@@ -9,9 +9,15 @@ import * as catalogApi from '../../../lib/api/catalog';
 import { ApiError } from '../../../lib/api/client';
 import { ErrorCode } from '../../../lib/api/problem';
 
+const mockPush = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush, replace: vi.fn() }),
+}));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  mockPush.mockReset();
 });
 
 function competency(
@@ -160,16 +166,73 @@ describe('Nueva vacante: competencias elegidas a mano (V022)', () => {
     expect(body).not.toHaveProperty('positionTemplateId');
   });
 
-  it('una competencia retirada mientras se armaba la vacante se explica, no se pide reintentar', async () => {
+  it('al crear con éxito lleva al detalle de la vacante nueva', async () => {
+    vi.spyOn(vacancyApi, 'createVacancy').mockResolvedValue({ id: 9, message: 'ok' });
+    await openAndFill();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/vacantes/9'));
+  });
+
+  it('sin competencias el foco va al bloque de competencias', async () => {
+    vi.spyOn(vacancyApi, 'createVacancy').mockResolvedValue({ id: 9, message: 'ok' });
+    await openAndFill();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
+
+    const block = screen.getByRole('region', { name: 'Competencias a evaluar' });
+    await waitFor(() => expect(document.activeElement).toBe(block));
+  });
+
+  it('con un campo vacío el foco va al campo, no a las competencias', async () => {
+    vi.spyOn(vacancyApi, 'createVacancy').mockResolvedValue({ id: 9, message: 'ok' });
+    await openAndFill();
+    fireEvent.change(screen.getByLabelText('Puesto'), { target: { value: '' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Puesto')));
+  });
+
+  it('una competencia dada de baja mientras se armaba se desmarca sola y el resto se conserva', async () => {
+    vi.spyOn(vacancyApi, 'createVacancy').mockRejectedValue(
+      new ApiError(404, ErrorCode.notFound, 'Not found'),
+    );
+    const catalog = vi.spyOn(catalogApi, 'listCompetencies');
+    await openAndFill();
+    // La segunda lectura del catálogo, la que dispara el 40401, ya trae Juicio dada de baja.
+    catalog.mockResolvedValue(
+      CATALOG.map((item) => (item.id === 2 ? { ...item, active: false } : item)),
+    );
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Inteligencia/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
+
+    expect(await screen.findByText(/se dio de baja «Juicio» y se desmarcó/)).toBeDefined();
+    expect(catalog).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('checkbox', { name: /Juicio/ })).toBeNull();
+    expect((screen.getByRole('checkbox', { name: /Inteligencia/ }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText(/^1 elegida$/)).toBeDefined();
+    expect((screen.getByLabelText('Puesto') as HTMLInputElement).value).toBe(
+      'Generalista de Recursos Humanos',
+    );
+    expect(screen.queryByText(/Recargá/)).toBeNull();
+  });
+
+  it('si el catálogo recargado no explica el 40401, no inventa cuál fue ni desmarca nada', async () => {
     vi.spyOn(vacancyApi, 'createVacancy').mockRejectedValue(
       new ApiError(404, ErrorCode.notFound, 'Not found'),
     );
     await openAndFill();
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /Inteligencia/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
 
-    expect(await screen.findByText(/se retiró del catálogo/)).toBeDefined();
+    expect(await screen.findByText(/no se pudo averiguar cuál/)).toBeDefined();
+    expect((screen.getByRole('checkbox', { name: /Juicio/ }) as HTMLInputElement).checked).toBe(true);
   });
 
   // El 40401 se agregó delante de los otros mensajes: no tiene que taparlos.
@@ -373,5 +436,75 @@ describe('Selector de competencias: ver solo las elegidas y plegar', () => {
 
     fireEvent.click(intelectual);
     expect(screen.getByRole('checkbox', { name: /Juicio/ })).toBeDefined();
+  });
+});
+
+describe('Nueva vacante: no se pierde lo cargado por un clic', () => {
+  function puesto() {
+    return screen.queryByLabelText('Puesto');
+  }
+
+  it('mientras está abierto, el botón de cabecera dice que cierra', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /Nueva vacante/ }));
+
+    expect(screen.queryByRole('button', { name: /Nueva vacante/ })).toBeNull();
+    // Vacío, cierra sin preguntar.
+    fireEvent.click(screen.getByRole('button', { name: /Cerrar formulario/ }));
+    expect(puesto()).toBeNull();
+    expect(screen.getByRole('button', { name: /Nueva vacante/ })).toBeDefined();
+  });
+
+  it('cerrar desde la cabecera con algo cargado pregunta antes', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /Nueva vacante/ }));
+    fireEvent.change(screen.getByLabelText('Puesto'), { target: { value: 'Contador' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Cerrar formulario/ }));
+
+    const confirm = screen.getByRole('group', { name: 'Confirmar' });
+    expect(document.activeElement).toBe(confirm);
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }));
+    expect((puesto() as HTMLInputElement).value).toBe('Contador');
+
+    fireEvent.click(screen.getByRole('button', { name: /Cerrar formulario/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    expect(puesto()).toBeNull();
+  });
+
+  it('«Cancelar» con competencias elegidas pregunta y lo dice', async () => {
+    await openAndFill();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Liderazgo/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.getByRole('group', { name: 'Confirmar' }).textContent).toMatch(
+      /las 2 competencias elegidas/,
+    );
+    expect(puesto()).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    expect(puesto()).toBeNull();
+  });
+
+  it('«Cancelar» con sólo una competencia marcada también pregunta', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /Nueva vacante/ }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Juicio/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.getByRole('group', { name: 'Confirmar' })).toBeDefined();
+    expect(puesto()).not.toBeNull();
+  });
+
+  it('«Cancelar» con el formulario vacío cierra sin preguntar', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /Nueva vacante/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByRole('group', { name: 'Confirmar' })).toBeNull();
+    expect(puesto()).toBeNull();
   });
 });

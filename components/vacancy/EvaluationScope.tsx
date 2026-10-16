@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ChevronDown, Search } from 'lucide-react';
 import {
   getCultureQuestions,
@@ -737,6 +737,43 @@ function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolea
 }
 
 /* ── compartido ───────────────────────────────────────────────────────────── */
+
+/**
+ * Después de un 40401 al guardar competencias: vuelve a pedir el catálogo y devuelve cuáles de
+ * `ids` ya no están activas, con su nombre. Lista vacía si todas siguen activas (el 40401 vino
+ * por otra cosa) o si el catálogo no se pudo recargar.
+ *
+ * Mandar a recargar la página tiraba todo lo cargado en el formulario por una sola competencia;
+ * con esto se desmarca esa y el resto queda donde estaba.
+ */
+export async function findRetiredAfterRefresh(
+  queryClient: QueryClient,
+  ids: readonly number[],
+): Promise<{ id: number; name: string }[]> {
+  const key = catalogKeys.competencies(true);
+  // Lo de antes sirve para nombrar una que desapareció del catálogo en lugar de quedar inactiva.
+  const before = queryClient.getQueryData<Competency[]>(key) ?? [];
+  await queryClient.invalidateQueries({ queryKey: key, exact: true });
+
+  // Si la recarga falló, `data` sigue siendo la vieja y no dice nada nuevo: no se adivina.
+  if (queryClient.getQueryState(key)?.status !== 'success') return [];
+
+  const fresh = queryClient.getQueryData<Competency[]>(key) ?? [];
+  const byId = new Map([...before, ...fresh].map((item) => [item.id, item]));
+  const active = new Set(fresh.filter((item) => item.active).map((item) => item.id));
+
+  return ids
+    .filter((id) => !active.has(id))
+    .map((id) => ({ id, name: byId.get(id)?.name ?? `la competencia ${id}` }));
+}
+
+/** «A», «A y B», «A, B y C». */
+export function listNames(names: readonly string[]): string {
+  const quoted = names.map((name) => `«${name}»`);
+  return quoted.length <= 1
+    ? (quoted[0] ?? '')
+    : `${quoted.slice(0, -1).join(', ')} y ${quoted[quoted.length - 1]}`;
+}
 
 /**
  * InlineConfirm abre desde su propio botón; acá la pregunta la dispara otra cosa (elegir una
