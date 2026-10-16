@@ -218,3 +218,17 @@ describe('Las clases que se usan existen en su hoja', () => {
     expect([...used].filter((name) => !defined.has(name))).toEqual([]);
   });
 });
+
+describe('La definición entera con teclado', () => {
+  // jsdom no aplica CSS: se comprueba la regla. Con `:focus-within`, un clic también la expandía
+  // y la fila empujaba la grilla bajo el cursor; sólo el foco de teclado la abre.
+  it('se abre con :focus-visible de la casilla, no con cualquier foco de la fila', () => {
+    const css = readFileSync(
+      path.resolve(__dirname, 'EvaluationScope.module.css'),
+      'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+
+    expect(css).toMatch(/\.choice:has\(input:focus-visible\) \.definition\s*\{[^}]*line-clamp: unset/);
+    expect(css).not.toMatch(/\.choice:focus-within/);
+  });
+});

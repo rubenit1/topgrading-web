@@ -49,6 +49,9 @@ export default function VacanciesPage() {
   const [filter, setFilter] = useState<Filter>('open');
   const [creating, setCreating] = useState(false);
   const form = useRef<NewVacancyFormHandle>(null);
+  // El ref va en un envoltorio y no en el botón: Button pasa `ref` al <button> en tiempo de
+  // ejecución (React 19 lo trata como prop y Button lo esparce), pero su tipo no lo declara y TS lo
+  // rechaza. Agregarlo es tocar Ui.tsx, compartido con otras pantallas; queda para cuando se pueda.
   const headerAction = useRef<HTMLSpanElement>(null);
   const wasCreating = useRef(false);
 
@@ -81,9 +84,12 @@ export default function VacanciesPage() {
           // Abierto, el mismo botón cierra, y lo dice: «Nueva vacante» sobre un formulario ya
           // abierto se leía como «empezar otra» y descartaba en silencio lo que había. Es un solo
           // elemento que cambia de texto, no dos: así el foco no se pierde al alternar.
+          // Patrón disclosure: el botón dice si el formulario está abierto y cuál es.
           <span ref={headerAction} className={styles.headerAction}>
             <Button
               variant={creating ? 'secondary' : 'primary'}
+              aria-expanded={creating}
+              aria-controls={creating ? NEW_VACANCY_FORM_ID : undefined}
               onClick={() => (creating ? form.current?.requestClose() : setCreating(true))}
             >
               {creating ? <X size={16} aria-hidden /> : <Plus size={16} aria-hidden />}
@@ -188,6 +194,8 @@ export default function VacanciesPage() {
   );
 }
 
+const NEW_VACANCY_FORM_ID = 'nueva-vacante';
+
 /** Al crear todavía no hay nada calificado que proteger. */
 const NOTHING_SCORED: ReadonlySet<number> = new Set();
 
@@ -226,6 +234,17 @@ function NewVacancyForm({
   onDone: () => void;
 }) {
   const actionsRef = useRef<HTMLDivElement>(null);
+  // Marcado al entrar al envío, de forma sincrónica: `create.isPending` es del render anterior y
+  // la validación es asíncrona, así que dos submits seguidos pasaban los dos. Se libera si falla.
+  const submitting = useRef(false);
+  // Al descartar, el foco lo devuelve la página (el formulario desaparece); el panel no lo toca,
+  // para que haya un solo responsable.
+  const discarding = useRef(false);
+
+  function discard() {
+    discarding.current = true;
+    onDone();
+  }
   const sourceRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -390,6 +409,7 @@ function NewVacancyForm({
       router.push(`/vacantes/${id}`);
     },
     onError: async (error, variables) => {
+      submitting.current = false;
       if (error instanceof ApiError && error.is(ErrorCode.duplicate)) {
         setFailure('Ya existe una vacante con ese puesto para esta empresa.');
         return;
@@ -435,13 +455,14 @@ function NewVacancyForm({
   const submit = handleSubmit((values) => {
     // El botón deshabilitado no alcanza: un submit puede llegar por otra vía (Enter en un campo,
     // un doble clic que entra antes del render).
-    if (create.isPending || create.isSuccess) return;
+    if (submitting.current) return;
     // Los campos inválidos los enfoca react-hook-form; si lo único que falta son competencias, el
     // foco va al bloque, que con cincuenta filas puede estar fuera de la pantalla.
     if (selected.size === 0) {
       competenciesRef.current?.focus();
       return;
     }
+    submitting.current = true;
     create.mutate({
       clientId: Number(values.clientId),
       positionName: values.positionName.trim(),
@@ -454,6 +475,7 @@ function NewVacancyForm({
 
   return (
     <form method="post"
+      id={NEW_VACANCY_FORM_ID}
       className={styles.form}
       onSubmit={(event) => {
         setTriedSubmit(true);
@@ -468,8 +490,8 @@ function NewVacancyForm({
           cancelLabel="Seguir editando"
           confirmLabel="Descartar"
           onCancel={() => setDiscardAsked(null)}
-          onConfirm={onDone}
-          restoreFocus={headerButton}
+          onConfirm={discard}
+          restoreFocus={() => (discarding.current ? null : headerButton())}
         />
       )}
 
@@ -592,7 +614,9 @@ function NewVacancyForm({
                 <Select
                   {...fieldProps}
                   value={sourceId}
-                  disabled={!catalog.isSuccess}
+                  // Por `data` y no por `isSuccess`: una recarga fallida deja la consulta en error
+                  // con el catálogo anterior, que sigue sirviendo, y el campo quedaba trabado.
+                  disabled={catalog.data === undefined}
                   onChange={(event) => pickSource(event.target.value)}
                 >
                   <option value="">Ninguna, elijo a mano</option>
@@ -654,10 +678,10 @@ function NewVacancyForm({
           cancelLabel="Seguir editando"
           confirmLabel="Descartar"
           onCancel={() => setDiscardAsked(null)}
-          onConfirm={onDone}
+          onConfirm={discard}
           // «Cancelar» vuelve a aparecer en el lugar del panel. Si se descartó, ya no existe, y el
           // foco lo devuelve la página al botón de cabecera.
-          restoreFocus={() => actionsRef.current?.querySelector('button')}
+          restoreFocus={() => (discarding.current ? null : actionsRef.current?.querySelector('button'))}
         />
       ) : (
         <div ref={actionsRef} className={styles.formActions}>

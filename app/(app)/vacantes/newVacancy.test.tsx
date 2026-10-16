@@ -202,6 +202,35 @@ describe('Nueva vacante: competencias elegidas a mano (V022)', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it('dos envíos seguidos, antes de que nada se vuelva a dibujar, crean una sola vacante', async () => {
+    const create = vi.spyOn(vacancyApi, 'createVacancy').mockResolvedValue({ id: 9, message: 'ok' });
+    await openAndFill();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+
+    const form = screen.getByRole('button', { name: 'Crear vacante' }).closest('form') as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('tras un fallo se puede volver a enviar', async () => {
+    const create = vi
+      .spyOn(vacancyApi, 'createVacancy')
+      .mockRejectedValueOnce(new ApiError(500, ErrorCode.internal, 'Error'))
+      .mockResolvedValue({ id: 9, message: 'ok' });
+    await openAndFill();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
+    await screen.findByText(/No se pudo crear la vacante/);
+    fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
+
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+  });
+
   it('sin competencias el foco va al bloque de competencias', async () => {
     vi.spyOn(vacancyApi, 'createVacancy').mockResolvedValue({ id: 9, message: 'ok' });
     await openAndFill();
@@ -397,6 +426,21 @@ describe('Nueva vacante: punto de partida', () => {
     expect(screen.queryByRole('group', { name: /^¿Reemplazar/ })).toBeNull();
   });
 
+  it('si la recarga del catálogo falla, «Partir de» sigue disponible con el catálogo anterior', async () => {
+    vi.spyOn(vacancyApi, 'createVacancy').mockRejectedValue(
+      new ApiError(404, ErrorCode.notFound, 'Not found'),
+    );
+    const catalog = vi.spyOn(catalogApi, 'listCompetencies');
+    await openWithSources();
+    catalog.mockRejectedValue(new ApiError(500, ErrorCode.internal, 'Error'));
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
+    await screen.findByText(/no se pudo recargar el catálogo/);
+
+    expect((screen.getByLabelText('Partir de') as HTMLSelectElement).disabled).toBe(false);
+  });
+
   it('con algo marcado pregunta antes de reemplazar, y conservar no toca nada', async () => {
     await openWithSources();
     fireEvent.click(screen.getByRole('checkbox', { name: /Liderazgo/ }));
@@ -571,6 +615,33 @@ describe('Nueva vacante: no se pierde lo cargado por un clic', () => {
   function puesto() {
     return screen.queryByLabelText('Puesto');
   }
+
+  it('el botón de cabecera es un disclosure del formulario', async () => {
+    renderPage();
+    const toggle = screen.getByRole('button', { name: /Nueva vacante/ });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const controls = toggle.getAttribute('aria-controls');
+    expect(controls && document.getElementById(controls)?.tagName).toBe('FORM');
+  });
+
+  it('descartar desde la cabecera devuelve el foco una sola vez', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /Nueva vacante/ }));
+    fireEvent.change(screen.getByLabelText('Puesto'), { target: { value: 'Contador' } });
+    const toggle = screen.getByRole('button', { name: /Cerrar formulario/ });
+    fireEvent.click(toggle);
+
+    const focus = vi.spyOn(toggle, 'focus');
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
 
   it('mientras está abierto, el botón de cabecera dice que cierra', async () => {
     renderPage();

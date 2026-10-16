@@ -261,8 +261,10 @@
   overflow-wrap: anywhere;
 }
 
-/* Sin puntero no hay `title`: con el foco en la casilla, la fila muestra la definición entera. */
-.choice:focus-within .definition {
+/* Sin puntero no hay `title`: con el foco de teclado en la casilla, la fila muestra la definición
+   entera. `:focus-visible` y no `:focus-within`: con un clic también se enfoca, y la fila crecía y
+   empujaba la grilla bajo el cursor. */
+.choice:has(input:focus-visible) .definition {
   display: block;
   -webkit-line-clamp: unset;
   overflow: visible;
