@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import VacanciesPage from './page';
@@ -54,6 +54,15 @@ function vacancy(
     open, active: true, createdAt: '2026-09-01T00:00:00Z', clientActive: true,
     salaryMin: 1, salaryMax: 2, closeReasonId: null, closeReasonName: null, finalSalary: null,
   };
+}
+
+/** Una promesa que se resuelve cuando el test lo decide, para fijar el orden de las respuestas. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }
 
 function chosen(competencyId: number, name: string) {
@@ -175,6 +184,22 @@ describe('Nueva vacante: competencias elegidas a mano (V022)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/vacantes/9'));
+  });
+
+  it('mientras navega tras crear, un segundo clic no crea otra', async () => {
+    const create = vi.spyOn(vacancyApi, 'createVacancy').mockResolvedValue({ id: 9, message: 'ok' });
+    await openAndFill();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+
+    // `router.push` es un mock: el formulario sigue montado, como mientras carga el detalle.
+    const submit = screen.getByRole('button', { name: 'Crear vacante' }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.submit(submit.closest('form') as HTMLFormElement);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it('sin competencias el foco va al bloque de competencias', async () => {
@@ -394,6 +419,41 @@ describe('Nueva vacante: punto de partida', () => {
     expect(isChecked(/Liderazgo/)).toBe(true);
     expect(isChecked(/Inteligencia/)).toBe(false);
     expect((screen.getByLabelText('Partir de') as HTMLSelectElement).value).toBe('');
+  });
+
+  it('si se cambia de vacante mientras carga, gana la última aunque la primera responda después', async () => {
+    const first = deferred<vacancyApi.VacancyCompetency[]>();
+    const second = deferred<vacancyApi.VacancyCompetency[]>();
+    vi.spyOn(vacancyApi, 'getVacancyCompetencies').mockImplementation((id) =>
+      id === 31 ? first.promise : second.promise,
+    );
+    await openWithSources();
+
+    fireEvent.change(screen.getByLabelText('Partir de'), { target: { value: '31' } });
+    fireEvent.change(screen.getByLabelText('Partir de'), { target: { value: '30' } });
+
+    await act(async () => second.resolve([chosen(4, 'Liderazgo')]));
+    await waitFor(() => expect(isChecked(/Liderazgo/)).toBe(true));
+    await act(async () => first.resolve([chosen(1, 'Inteligencia'), chosen(2, 'Juicio')]));
+
+    expect(isChecked(/Liderazgo/)).toBe(true);
+    expect(isChecked(/Inteligencia/)).toBe(false);
+    expect(screen.queryByRole('group', { name: /^¿Reemplazar/ })).toBeNull();
+    expect((screen.getByLabelText('Partir de') as HTMLSelectElement).value).toBe('30');
+  });
+
+  it('lo marcado mientras cargaba la vacante de partida no se pisa sin preguntar', async () => {
+    const pending = deferred<vacancyApi.VacancyCompetency[]>();
+    vi.spyOn(vacancyApi, 'getVacancyCompetencies').mockReturnValue(pending.promise);
+    await openWithSources();
+
+    fireEvent.change(screen.getByLabelText('Partir de'), { target: { value: '31' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Liderazgo/ }));
+    await act(async () => pending.resolve([chosen(1, 'Inteligencia')]));
+
+    expect(await screen.findByRole('group', { name: /^¿Reemplazar/ })).toBeDefined();
+    expect(isChecked(/Liderazgo/)).toBe(true);
+    expect(isChecked(/Inteligencia/)).toBe(false);
   });
 
   it('confirmar reemplaza la selección por la de la vacante elegida', async () => {

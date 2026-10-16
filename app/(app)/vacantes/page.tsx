@@ -245,6 +245,10 @@ function NewVacancyForm({
   const [sourceNote, setSourceNote] = useState<string | null>(null);
   const [sourceFailure, setSourceFailure] = useState<string | null>(null);
   const latestPick = useRef('');
+  // La selección vigente, para leerla cuando llega una respuesta: el `selected` de la clausura es
+  // el de cuando se eligió la vacante, y lo marcado mientras cargaba se pisaba sin preguntar.
+  const selectedNow = useRef(selected);
+  selectedNow.current = selected;
   // El aviso de "elegí al menos una" espera al primer intento de guardar, como los demás campos.
   const [triedSubmit, setTriedSubmit] = useState(false);
 
@@ -365,9 +369,10 @@ function NewVacancyForm({
       return;
     }
 
+    const current = selectedNow.current;
     const same =
-      proposal.ids.length === selected.size && proposal.ids.every((id) => selected.has(id));
-    if (selected.size === 0 || same) applySource(proposal);
+      proposal.ids.length === current.size && proposal.ids.every((id) => current.has(id));
+    if (current.size === 0 || same) applySource(proposal);
     else setPendingSource(proposal);
   }
 
@@ -428,6 +433,9 @@ function NewVacancyForm({
   // `mutate` y no `mutateAsync`: el fallo ya lo muestra onError, y con la promesa handleSubmit lo
   // relanzaba como rechazo sin manejar.
   const submit = handleSubmit((values) => {
+    // El botón deshabilitado no alcanza: un submit puede llegar por otra vía (Enter en un campo,
+    // un doble clic que entra antes del render).
+    if (create.isPending || create.isSuccess) return;
     // Los campos inválidos los enfoca react-hook-form; si lo único que falta son competencias, el
     // foco va al bloque, que con cincuenta filas puede estar fuera de la pantalla.
     if (selected.size === 0) {
@@ -656,7 +664,13 @@ function NewVacancyForm({
           <Button type="button" variant="ghost" onClick={() => requestClose('bottom')}>
             Cancelar
           </Button>
-          <Button type="submit" variant="primary" loading={isSubmitting || create.isPending}>
+          {/* También tras el éxito: mientras navega al detalle el formulario sigue en pantalla, y
+              un segundo clic creaba otra vacante (o chocaba con el duplicado). */}
+          <Button
+            type="submit"
+            variant="primary"
+            loading={isSubmitting || create.isPending || create.isSuccess}
+          >
             Crear vacante
           </Button>
         </div>
