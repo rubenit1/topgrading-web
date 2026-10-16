@@ -475,7 +475,7 @@ function NewVacancyForm({
         {/* Comercial, no funcional: el candidato y la empresa cliente nunca ven este rango. Se
             pide acá y no cambia después, mismo tratamiento que el cliente o el perfil. */}
         <Field
-          label="Rango salarial ofrecido — mínimo"
+          label="Rango salarial ofrecido: mínimo"
           hint="En quetzales (GTQ). No lo ve el candidato ni la empresa."
           error={errors.salaryMin?.message}
         >
@@ -495,7 +495,7 @@ function NewVacancyForm({
           )}
         </Field>
 
-        <Field label="Rango salarial ofrecido — máximo" error={errors.salaryMax?.message}>
+        <Field label="Rango salarial ofrecido: máximo" error={errors.salaryMax?.message}>
           {(fieldProps) => (
             <TextInput
               {...fieldProps}
