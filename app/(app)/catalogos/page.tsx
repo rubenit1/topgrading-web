@@ -135,7 +135,9 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
     const needle = fold(term.trim()).replace(/^#/, '');
 
     return (competencies.data ?? []).filter((competency) => {
-      if (onlyMissing && competency.questionCount > 0) return false;
+      // La fila abierta no se va del filtro: al cargarle la primera pregunta desaparecía
+      // mientras la Admin seguía escribiendo.
+      if (onlyMissing && competency.questionCount > 0 && competency.id !== expanded) return false;
       if (!needle) return true;
 
       return (
@@ -145,7 +147,7 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
         fold(competency.definition).includes(needle)
       );
     });
-  }, [competencies.data, term, onlyMissing]);
+  }, [competencies.data, term, onlyMissing, expanded]);
 
   const byCategory = useMemo(() => {
     const groups = new Map<string, Competency[]>();
@@ -164,6 +166,7 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
             type="search"
             value={term}
             onChange={(event) => setTerm(event.target.value)}
+            id={SEARCH_ID}
             placeholder="Buscar por nombre, número, categoría o definición"
             aria-label="Buscar competencias"
             className={styles.search}
@@ -178,9 +181,10 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
                   type="checkbox"
                   checked={onlyMissing}
                   onChange={(event) => setOnlyMissing(event.target.checked)}
+                  aria-label={`Sólo las que no tienen preguntas (${missingCount})`}
                 />
                 Sólo las que no tienen preguntas
-                <span className={styles.toggleCount} data-numeric>
+                <span className={styles.toggleCount} data-numeric aria-hidden>
                   {missingCount}
                 </span>
               </label>
@@ -204,14 +208,33 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
         </ErrorNote>
       )}
 
-      {competencies.data && filtered.length === 0 && term.trim() !== '' && (
+      {competencies.data && competencies.data.length === 0 && (
         <EmptyState
-          title={`Ninguna competencia coincide con "${term}"`}
-          body="Probá con parte del nombre, del número, de la categoría o de la definición."
+          title="El catálogo todavía no tiene competencias"
+          body={
+            admin
+              ? 'Las competencias del método se cargan con la base de datos. Si ves esto, avisá a quien administra el sistema.'
+              : 'Cuando estén cargadas vas a poder consultarlas aquí.'
+          }
         />
       )}
 
-      {competencies.data && filtered.length === 0 && term.trim() === '' && onlyMissing && (
+      {competencies.data && competencies.data.length > 0 && filtered.length === 0 && term.trim() !== '' && (
+        <EmptyState
+          title={
+            onlyMissing
+              ? `Ninguna competencia sin preguntas coincide con "${term}"`
+              : `Ninguna competencia coincide con "${term}"`
+          }
+          body={
+            onlyMissing
+              ? 'Probá con otra búsqueda o desmarcá "Sólo las que no tienen preguntas".'
+              : 'Probá con parte del nombre, del número, de la categoría o de la definición.'
+          }
+        />
+      )}
+
+      {competencies.data && competencies.data.length > 0 && filtered.length === 0 && term.trim() === '' && onlyMissing && (
         <EmptyState
           title="Todas las competencias tienen preguntas"
           body="Desmarcá el filtro para ver el catálogo completo."
@@ -239,6 +262,13 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
                 admin={admin}
                 expanded={expanded === competency.id}
                 onToggle={() => setExpanded(expanded === competency.id ? null : competency.id)}
+                onDeactivated={() => {
+                  // Con las dadas de baja ocultas la fila desaparece y el foco quedaba en la nada.
+                  if (!showInactive) {
+                    setExpanded(null);
+                    document.getElementById(SEARCH_ID)?.focus();
+                  }
+                }}
               />
             ))}
           </ul>
@@ -247,6 +277,8 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
     </>
   );
 }
+
+const SEARCH_ID = 'competency-search';
 
 /** Minúsculas y sin tildes: "comunicacion" encuentra "Comunicación". */
 function fold(text: string) {
@@ -258,14 +290,19 @@ function CompetencyRow({
   admin,
   expanded,
   onToggle,
+  onDeactivated,
 }: {
   competency: Competency;
   admin: boolean;
   expanded: boolean;
   onToggle: () => void;
+  onDeactivated: () => void;
 }) {
   const queryClient = useQueryClient();
   const [failure, setFailure] = useState<string | null>(null);
+  // Vive en la fila y no en la pregunta: cerrar la fila mientras se guarda desmonta la pregunta,
+  // y un error ahí no lo vería nadie. Lleva el texto para que no se pierda.
+  const [unsaved, setUnsaved] = useState<string | null>(null);
   const definitionId = `competency-definition-${competency.id}`;
 
   const toggleActive = useMutation({
@@ -273,6 +310,7 @@ function CompetencyRow({
       competency.active ? deactivateCompetency(competency.id) : reactivateCompetency(competency.id),
     onSuccess: () => {
       setFailure(null);
+      if (competency.active) onDeactivated();
       queryClient.invalidateQueries({ queryKey: ['competency'] });
     },
     onError: () => setFailure('No se pudo cambiar el estado de la competencia.'),
@@ -286,11 +324,13 @@ function CompetencyRow({
           onClick={onToggle}
           className={styles.disclosure}
           aria-expanded={expanded}
-          aria-controls={`competency-questions-${competency.id}`}
+          // Sólo con la fila abierta: cerrada, el panel no existe y la definición ya no se anuncia
+          // en cada botón de la lista.
+          aria-controls={expanded ? `competency-questions-${competency.id}` : undefined}
           // El nombre accesible es el de la competencia, no la definición entera: con ella dentro,
           // un lector de pantalla leía un párrafo por cada botón de la lista.
           aria-label={`${competency.name}, número ${competency.number}${competency.active ? '' : ', dada de baja'}`}
-          aria-describedby={definitionId}
+          aria-describedby={expanded ? definitionId : undefined}
         >
           {expanded ? (
             <ChevronDown size={18} aria-hidden />
@@ -323,11 +363,23 @@ function CompetencyRow({
         </div>
       </div>
 
+      {unsaved !== null && (
+        <div className={styles.rowNote}>
+          <ErrorNote>
+            No se guardó el cambio a una pregunta. Lo que escribiste: “{unsaved}”
+          </ErrorNote>
+        </div>
+      )}
+
       {expanded && (
         <div id={`competency-questions-${competency.id}`} className={styles.panel}>
           {admin ? (
             <>
-              <QuestionList competencyId={competency.id} />
+              <QuestionList
+                competencyId={competency.id}
+                onSaveFailed={setUnsaved}
+                onSaved={() => setUnsaved(null)}
+              />
 
               {/* Dentro de la fila abierta, lejos del clic que la abre: dar de baja es raro y
                   no debería competir con leer. */}

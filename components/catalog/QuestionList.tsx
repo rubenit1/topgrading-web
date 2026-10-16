@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
 import {
@@ -19,7 +19,16 @@ import styles from './Catalog.module.css';
  * them the evaluation screen has a competency to score and nothing to ask about it, which is the
  * state the seed ships in today.
  */
-export function QuestionList({ competencyId }: { competencyId: number }) {
+export function QuestionList({
+  competencyId,
+  onSaveFailed,
+  onSaved,
+}: {
+  competencyId: number;
+  /** Recibe el texto que no se pudo guardar. Lo muestra quien sigue montado si se cierra la fila. */
+  onSaveFailed?: (text: string) => void;
+  onSaved?: () => void;
+}) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState('');
   const [failed, setFailed] = useState(false);
@@ -62,6 +71,8 @@ export function QuestionList({ competencyId }: { competencyId: number }) {
             id={question.id}
             text={question.questionText}
             onChanged={refresh}
+            onSaveFailed={onSaveFailed}
+            onSaved={onSaved}
           />
         ))}
       </ul>
@@ -77,7 +88,7 @@ export function QuestionList({ competencyId }: { competencyId: number }) {
         <TextInput
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Por ejemplo: Cuénteme de una ocasión en la que tuvo que defender una decisión impopular."
+          placeholder="Ej.: Cuénteme de una ocasión en la que defendió una decisión impopular."
           aria-label="Nueva pregunta"
         />
         <Button type="submit" disabled={draft.trim() === ''} loading={add.isPending}>
@@ -131,12 +142,20 @@ function QuestionRow({
   id,
   text,
   onChanged,
+  onSaveFailed,
+  onSaved,
 }: {
   id: number;
   text: string;
   onChanged: () => void;
+  onSaveFailed?: (text: string) => void;
+  onSaved?: () => void;
 }) {
   const [value, setValue] = useState(text);
+  /** Lo último que se mandó: blur y Enter no reenvían el mismo texto mientras va en camino. */
+  const lastSent = useRef<string | null>(null);
+  /** El valor de ahora, para saber al volver la respuesta si se siguió escribiendo. */
+  const current = useRef(text);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('idle');
 
@@ -146,12 +165,21 @@ function QuestionRow({
    */
   const save = useMutation({
     mutationFn: (next: string) => updateQuestion(id, next),
-    onMutate: () => setSaveState('saving'),
-    onSuccess: () => {
-      setSaveState('saved');
+    onMutate: (next) => {
+      lastSent.current = next;
+      setSaveState('saving');
+    },
+    onSuccess: (_result, sent) => {
+      // "Guardado" sólo si lo que está en el campo es lo que se guardó.
+      setSaveState(current.current.trim() === sent ? 'saved' : 'idle');
+      onSaved?.();
       onChanged();
     },
-    onError: () => setSaveState('failed'),
+    onError: (_error, sent) => {
+      lastSent.current = null;
+      setSaveState('failed');
+      onSaveFailed?.(sent);
+    },
   });
 
   const remove = useMutation({
@@ -168,9 +196,11 @@ function QuestionRow({
     // Vaciar el campo no borra la pregunta: para eso está la X. Vuelve al texto guardado.
     if (next === '') {
       setValue(text);
+      current.current = text;
       return;
     }
-    if (next !== text) save.mutate(next);
+    if (next === (lastSent.current ?? text)) return;
+    save.mutate(next);
   }
 
   return (
@@ -179,6 +209,7 @@ function QuestionRow({
         value={value}
         onChange={(event) => {
           setValue(event.target.value);
+          current.current = event.target.value;
           if (saveState !== 'saving') setSaveState('idle');
         }}
         onBlur={commit}

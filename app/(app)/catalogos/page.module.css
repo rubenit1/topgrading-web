@@ -132,7 +132,7 @@
 
 .groupCount {
   font-variant-numeric: tabular-nums;
-  color: var(--text-faint);
+  color: var(--text-muted);
 }
 
 .rows {
@@ -265,6 +265,12 @@
 .trainability {
   width: 10.5rem;
   color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rowNote {
+  padding: 0 var(--space-md) var(--space-sm) var(--space-2xl);
 }
 
 .trainabilityKey {

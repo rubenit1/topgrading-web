@@ -2,7 +2,7 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CatalogPage from './page';
@@ -92,7 +92,7 @@ describe('Catálogo de competencias: quién puede qué', () => {
 
     // Ni pestañas de empresas, ni bajas, ni edición de preguntas.
     expect(screen.queryByText('Empresas cliente')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Dar de baja|Reactivar|Agregar|Guardar/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Dar de baja|Reactivar|Agregar/ })).toBeNull();
     expect(screen.queryByLabelText('Mostrar las dadas de baja')).toBeNull();
     expect(screen.queryByLabelText(/no tienen preguntas/)).toBeNull();
     expect(screen.queryByRole('textbox', { name: /pregunta/i })).toBeNull();
@@ -183,8 +183,7 @@ describe('La pantalla dice su trabajo', () => {
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     renderPage();
 
-    const filter = await screen.findByLabelText(/Sólo las que no tienen preguntas/);
-    expect(filter.closest('label')?.textContent).toContain('1');
+    const filter = await screen.findByRole('checkbox', { name: 'Sólo las que no tienen preguntas (1)' });
 
     fireEvent.click(filter);
 
@@ -198,6 +197,7 @@ describe('La pantalla dice su trabajo', () => {
     ['por la definición', 'claridad frente'],
     ['por la definición sin tildes', 'conversacion'],
     ['por número', '12'],
+    ['por número con almohadilla', '#12'],
     ['por categoría', 'interpersonal'],
   ])('el buscador encuentra %s', async (_case, term) => {
     signInAs('RECRUITER');
@@ -232,12 +232,20 @@ describe('La pantalla dice su trabajo', () => {
 });
 
 describe('Fila de competencia: accesibilidad', () => {
-  it('el botón se llama por nombre y número, y la definición es su descripción', async () => {
+  it('el botón se llama por nombre y número, y la definición lo describe sólo abierta', async () => {
     signInAs('RECRUITER');
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([]);
     renderPage();
 
     const button = await screen.findByRole('button', { name: 'Inteligencia, número 1' });
+    // Cerrada: ni descripción ni un aria-controls que apunte a un panel que no existe.
+    expect(button.getAttribute('aria-describedby')).toBeNull();
+    expect(button.getAttribute('aria-controls')).toBeNull();
+
+    fireEvent.click(button);
+    const controls = button.getAttribute('aria-controls') ?? '';
+    expect(document.getElementById(controls)).not.toBeNull();
     const describedBy = button.getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(describedBy)?.textContent).toBe(
       'Capacidad de adquirir y aplicar conocimientos con rapidez.',
@@ -258,6 +266,98 @@ describe('Fila de competencia: accesibilidad', () => {
     expect(button.textContent).toContain('Dada de baja');
 
     const css = readFileSync(join(process.cwd(), 'app', '(app)', 'catalogos', 'page.module.css'), 'utf8');
-    expect(css).not.toMatch(/opacity\s*:/);
+    const rule = css.match(/\.rowInactive\s*\{([^}]*)\}/)?.[1];
+    expect(rule).toBeDefined();
+    expect(rule).not.toMatch(/opacity/);
+  });
+});
+
+describe('Correcciones de la revisión', () => {
+  it('la fila abierta no se va del filtro "sin preguntas" al cargarle la primera', async () => {
+    signInAs('ADMIN');
+    const withQuestion = catalogue.map((c) => (c.id === 2 ? { ...c, questionCount: 1 } : c));
+    const list = vi
+      .spyOn(catalogApi, 'listCompetencies')
+      .mockResolvedValueOnce(catalogue)
+      .mockResolvedValue(withQuestion);
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([]);
+    vi.spyOn(catalogApi, 'addQuestion').mockResolvedValue({ id: 50, message: 'ok' });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: /no tienen preguntas/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Comunicación oral/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nueva pregunta' }), {
+      target: { value: '¿Cómo explica algo técnico a quien no lo es?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Agregar/ }));
+
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByText('1 pregunta')).toBeDefined());
+    expect(screen.getByRole('button', { name: /Comunicación oral/ })).toBeDefined();
+  });
+
+  it('si se cierra la fila y el guardado falla, el error y el texto quedan a la vista', async () => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([
+      { id: 7, competencyId: 1, questionText: 'Original', sortOrder: 1, active: true },
+    ]);
+    vi.spyOn(catalogApi, 'updateQuestion').mockRejectedValue(new Error('red'));
+    renderPage();
+
+    const row = await screen.findByRole('button', { name: /Inteligencia/ });
+    fireEvent.click(row);
+    const input = await screen.findByDisplayValue('Original');
+    fireEvent.change(input, { target: { value: 'Texto nuevo' } });
+    // El clic para cerrar dispara el blur, que guarda; la fila se cierra antes de la respuesta.
+    fireEvent.blur(input);
+    fireEvent.click(row);
+
+    expect(await screen.findByText(/No se guardó el cambio a una pregunta/)).toBeDefined();
+    expect(screen.getByText(/Texto nuevo/)).toBeDefined();
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('al dar de baja con las bajas ocultas, el foco vuelve al buscador', async () => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([]);
+    vi.spyOn(catalogApi, 'deactivateCompetency').mockResolvedValue({ message: 'ok' });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Inteligencia/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dar de baja la competencia' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dar de baja' }));
+
+    const search = screen.getByRole('searchbox', { name: 'Buscar competencias' });
+    await waitFor(() => expect(document.activeElement).toBe(search));
+  });
+
+  it('catálogo vacío, y búsqueda con filtro que nombra el filtro', async () => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue([]);
+    renderPage();
+    expect(await screen.findByText('El catálogo todavía no tiene competencias')).toBeDefined();
+
+    cleanup();
+    vi.restoreAllMocks();
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    renderPage();
+    fireEvent.click(await screen.findByRole('checkbox', { name: /no tienen preguntas/ }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar competencias' }), {
+      target: { value: 'inteligencia' },
+    });
+    expect(screen.getByText('Ninguna competencia sin preguntas coincide con "inteligencia"')).toBeDefined();
+    expect(screen.getByText(/desmarcá "Sólo las que no tienen preguntas"/)).toBeDefined();
+  });
+
+  it('la entrenabilidad larga se recorta en su columna y el conteo de grupo cumple AA', () => {
+    const css = readFileSync(join(process.cwd(), 'app', '(app)', 'catalogos', 'page.module.css'), 'utf8');
+    const rules = [...css.matchAll(/\.trainability\s*\{([^}]*)\}/g)].map((m) => m[1]).join('');
+    expect(rules).toMatch(/overflow:\s*hidden/);
+    expect(rules).toMatch(/text-overflow:\s*ellipsis/);
+    const groupCount = css.match(/\.groupCount\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(groupCount).not.toMatch(/--text-faint/);
   });
 });

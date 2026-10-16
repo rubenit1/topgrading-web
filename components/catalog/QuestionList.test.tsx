@@ -59,6 +59,7 @@ describe('QuestionList', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     expect(await screen.findByText('Guardado')).toBeDefined();
+    expect(update).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledWith(7, 'Otra');
   });
 
@@ -99,5 +100,43 @@ describe('QuestionList', () => {
     expect(input.placeholder).not.toMatch(/…$/);
     expect(input.placeholder).toMatch(/\.$/);
     expect(input.placeholder).toContain('en la que');
+    expect(input.placeholder.length).toBeLessThanOrEqual(75);
+  });
+});
+
+describe('QuestionList: un envío por texto', () => {
+  it('no reenvía el mismo texto mientras el guardado va en camino', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    let resolve: (value: { message: string }) => void = () => {};
+    const update = vi
+      .spyOn(catalogApi, 'updateQuestion')
+      .mockImplementation(() => new Promise((r) => (resolve = r)));
+    renderList();
+
+    const input = await screen.findByDisplayValue(question.questionText);
+    fireEvent.change(input, { target: { value: 'Otra' } });
+    fireEvent.blur(input);
+    await screen.findByText('Guardando…');
+    fireEvent.blur(input);
+    fireEvent.blur(input);
+
+    await act(async () => resolve({ message: 'ok' }));
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('no dice "Guardado" si se siguió escribiendo mientras se guardaba', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    let resolve: (value: { message: string }) => void = () => {};
+    vi.spyOn(catalogApi, 'updateQuestion').mockImplementation(() => new Promise((r) => (resolve = r)));
+    renderList();
+
+    const input = await screen.findByDisplayValue(question.questionText);
+    fireEvent.change(input, { target: { value: 'Otra' } });
+    fireEvent.blur(input);
+    await screen.findByText('Guardando…');
+    fireEvent.change(input, { target: { value: 'Otra cosa' } });
+
+    await act(async () => resolve({ message: 'ok' }));
+    expect(screen.queryByText('Guardado')).toBeNull();
   });
 });
