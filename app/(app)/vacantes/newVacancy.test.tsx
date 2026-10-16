@@ -62,20 +62,58 @@ async function openAndFill() {
 }
 
 describe('Nueva vacante: competencias elegidas a mano (V022)', () => {
-  it('ya no pide plantilla y no ofrece competencias retiradas', async () => {
+  it('ya no pide plantilla ni la consulta, y no ofrece competencias retiradas', async () => {
+    const templates = vi.spyOn(vacancyApi, 'listTemplates').mockResolvedValue([]);
     await openAndFill();
 
     expect(screen.queryByLabelText('Perfil de competencias')).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: /Retirada/ })).toBeNull();
+    expect(templates).not.toHaveBeenCalled();
+    // Una competencia inactiva sólo se dibuja con la etiqueta "retirada del catálogo".
+    expect(screen.queryByText('retirada del catálogo')).toBeNull();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
   });
 
-  it('no envía nada sin al menos una competencia y dice por qué', async () => {
-    const create = vi.spyOn(vacancyApi, 'createVacancy');
+  it('el buscador filtra la lista', async () => {
+    await openAndFill();
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar competencia' }), {
+      target: { value: 'juic' },
+    });
+
+    expect(screen.getByRole('checkbox', { name: /Juicio/ })).toBeDefined();
+    expect(screen.queryByRole('checkbox', { name: /Inteligencia/ })).toBeNull();
+  });
+
+  it('no envía nada sin al menos una competencia, dice por qué y el aviso se va al elegir', async () => {
+    // Con mock: si alguna vez se llamara, no debe salir un fetch real desde jsdom.
+    const create = vi.spyOn(vacancyApi, 'createVacancy').mockResolvedValue({ id: 9, message: 'ok' });
     await openAndFill();
 
     fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
 
     expect(await screen.findByText(/Elegí al menos una competencia/)).toBeDefined();
+    // handleSubmit es asíncrono: se le da la vuelta completa antes de afirmar que no llamó.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(create).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+    expect(screen.queryByText(/Elegí al menos una competencia/)).toBeNull();
+  });
+
+  it('marcar y desmarcar deja otra vez cero elegidas y vuelve a bloquear el envío', async () => {
+    const create = vi.spyOn(vacancyApi, 'createVacancy').mockResolvedValue({ id: 9, message: 'ok' });
+    await openAndFill();
+
+    const juicio = screen.getByRole('checkbox', { name: /Juicio/ });
+    fireEvent.click(juicio);
+    expect(screen.getByText(/^1 elegida$/)).toBeDefined();
+    fireEvent.click(juicio);
+    expect(screen.getByText(/^0 elegidas$/)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
+
+    expect(await screen.findByText(/Elegí al menos una competencia/)).toBeDefined();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -84,7 +122,7 @@ describe('Nueva vacante: competencias elegidas a mano (V022)', () => {
     await openAndFill();
 
     fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
-    expect(screen.getByText('1 elegida')).toBeDefined();
+    expect(screen.getByText(/^1 elegida$/)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
 
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
@@ -103,5 +141,19 @@ describe('Nueva vacante: competencias elegidas a mano (V022)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
 
     expect(await screen.findByText(/se retiró del catálogo/)).toBeDefined();
+  });
+
+  // El 40401 se agregó delante de los otros mensajes: no tiene que taparlos.
+  it.each([
+    [new ApiError(409, ErrorCode.duplicate, 'Duplicate'), /Ya existe una vacante con ese puesto/],
+    [new ApiError(500, ErrorCode.internal, 'Error'), /No se pudo crear la vacante. Intentá de nuevo./],
+  ])('los demás fallos conservan su mensaje (%s)', async (error, message) => {
+    vi.spyOn(vacancyApi, 'createVacancy').mockRejectedValue(error);
+    await openAndFill();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Inteligencia/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
+
+    expect(await screen.findByText(message)).toBeDefined();
   });
 });
