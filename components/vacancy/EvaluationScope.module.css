@@ -340,6 +340,19 @@
   color: var(--text);
 }
 
+/* «Reintentar» dentro del aviso de error: hereda su color y se comporta como el enlace que
+   aparenta. Mismo patrón que `.retry` en Ui.module.css; sin esta regla el botón salía con el
+   aspecto del navegador. */
+.retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
 
 
 .skeleton {

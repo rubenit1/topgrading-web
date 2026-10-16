@@ -36,7 +36,7 @@ function competency(
 const CATALOG = [
   competency(1, 'Inteligencia', 'Intelectual', true, 'Adquiere y entiende información con rapidez.'),
   competency(2, 'Juicio', 'Intelectual', true, 'Toma decisiones sensatas con información incompleta.'),
-  competency(3, 'Retirada', 'Intelectual', false),
+  competency(3, 'Negociación', 'Intelectual', false),
   competency(4, 'Liderazgo', 'Gestión de personas', true, 'Fija la dirección y consigue que la sigan.'),
   competency(5, 'Comunicación oral', 'Interpersonal'),
 ];
@@ -97,14 +97,15 @@ async function openAndFill() {
 }
 
 describe('Nueva vacante: competencias elegidas a mano (V022)', () => {
-  it('ya no pide plantilla ni la consulta, y no ofrece competencias retiradas', async () => {
+  it('ya no pide plantilla ni la consulta, y no ofrece competencias dadas de baja', async () => {
     const templates = vi.spyOn(vacancyApi, 'listTemplates').mockResolvedValue([]);
     await openAndFill();
 
     expect(screen.queryByLabelText('Perfil de competencias')).toBeNull();
     expect(templates).not.toHaveBeenCalled();
-    // Una competencia inactiva sólo se dibuja con la etiqueta "retirada del catálogo".
-    expect(screen.queryByText('retirada del catálogo')).toBeNull();
+    // Una competencia inactiva sólo se dibuja con la etiqueta "dada de baja".
+    expect(screen.queryByText(/dada de baja/)).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /Negociación/ })).toBeNull();
     expect(screen.getAllByRole('checkbox')).toHaveLength(4);
   });
 
@@ -319,10 +320,10 @@ describe('Nueva vacante: punto de partida', () => {
       vacancy(30, 'Contador general', 8, 'Cementos del Norte'),
       vacancy(31, 'Generalista de RRHH', 4, 'Polinsa', false),
     ]);
-    // La 31 evalúa Inteligencia, Juicio y una que ya se dio de baja.
+    // La 31 evalúa Inteligencia, Juicio y Negociación, que ya se dio de baja.
     vi.spyOn(vacancyApi, 'getVacancyCompetencies').mockImplementation(async (id) =>
       id === 31
-        ? [chosen(1, 'Inteligencia'), chosen(2, 'Juicio'), chosen(3, 'Retirada')]
+        ? [chosen(1, 'Inteligencia'), chosen(2, 'Juicio'), chosen(3, 'Negociación')]
         : [chosen(4, 'Liderazgo')],
     );
   });
@@ -353,7 +354,7 @@ describe('Nueva vacante: punto de partida', () => {
     await waitFor(() => expect(isChecked(/Inteligencia/)).toBe(true));
     expect(isChecked(/Juicio/)).toBe(true);
     expect(screen.getByText(/^2 elegidas$/)).toBeDefined();
-    expect(screen.getByText(/No se precargó «Retirada»: se dio de baja/)).toBeDefined();
+    expect(screen.getByText(/No se precargó «Negociación»: se dio de baja/)).toBeDefined();
     expect(screen.queryByRole('group', { name: 'Confirmar' })).toBeNull();
   });
 
@@ -431,7 +432,7 @@ describe('Selector de competencias: ver solo las elegidas y plegar', () => {
     expect(screen.queryByRole('checkbox', { name: /Inteligencia/ })).toBeNull();
     // Las otras categorías no se pliegan.
     expect(screen.getByRole('checkbox', { name: /Liderazgo/ })).toBeDefined();
-    // Retirada no se ofrece, así que Intelectual cuenta 2.
+    // Negociación está dada de baja y no se ofrece, así que Intelectual cuenta 2.
     expect(intelectual.closest('legend')?.textContent).toContain('1 de 2');
 
     fireEvent.click(intelectual);

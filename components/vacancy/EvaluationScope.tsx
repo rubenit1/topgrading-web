@@ -86,6 +86,7 @@ function Competencies({
   const [term, setTerm] = useState('');
   const [onlyChosen, setOnlyChosen] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
 
   const chosen = useQuery({
     queryKey: vacancyKeys.competencies(vacancyId),
@@ -100,7 +101,7 @@ function Competencies({
   /**
    * Se pide el catálogo COMPLETO, inactivas incluidas, y después se filtran.
    *
-   * Con sólo las activas, una competencia que la Admin retiró pero que esta vacante todavía
+   * Con sólo las activas, una competencia que la Admin dio de baja pero que esta vacante todavía
    * evalúa no se dibujaba en ninguna fila: no había cómo desmarcarla, y como el servidor rechaza
    * cualquier lista que la contenga (40401), el alcance de esa vacante quedaba imposible de editar
    * para siempre. Se muestra sólo si ya está en el conjunto, marcada, para poder sacarla.
@@ -126,18 +127,44 @@ function Competencies({
     current.size !== baseline.size || [...current].some((id) => !baseline.has(id));
 
   const save = useMutation({
-    mutationFn: () => setVacancyCompetencies(vacancyId, [...current]),
-    onSuccess: () => {
+    mutationFn: (ids: number[]) => setVacancyCompetencies(vacancyId, ids),
+    onMutate: () => setFailure(null),
+    onSuccess: (_, ids) => {
       // Por prefijo: cubre las competencias, la vacante y el listado, que muestra
       // `competencyCount` y quedaba con el conteo viejo al volver.
       queryClient.invalidateQueries({ queryKey: ['vacancy'] });
       setSaved(
-        current.size === 1
+        ids.length === 1
           ? 'Listo. Esta vacante evalúa 1 competencia.'
-          : `Listo. Esta vacante evalúa ${current.size} competencias.`,
+          : `Listo. Esta vacante evalúa ${ids.length} competencias.`,
       );
       setSelection(null);
       setEditing(false);
+    },
+    onError: async (error, ids) => {
+      if (!(error instanceof ApiError && error.is(ErrorCode.notFound))) {
+        setFailure(competencyFailure(error));
+        return;
+      }
+      // 40401 lo da tanto una competencia dada de baja como una vacante que ya no está, y el
+      // código no las separa. El catálogo recargado sí: si alguna de las que se mandaban ya no
+      // está activa, fue eso, y se desmarca sola en vez de mandar a recargar la página. Las ya
+      // calificadas no se tocan: quitarlas lo rechaza el servidor por otra regla.
+      const retired = (await findRetiredAfterRefresh(queryClient, ids)).filter(
+        (item) => !scored.has(item.id),
+      );
+      if (retired.length === 0) {
+        setFailure(competencyFailure(error));
+        return;
+      }
+      const gone = new Set(retired.map((item) => item.id));
+      setSelection((value) => new Set([...(value ?? baseline)].filter((id) => !gone.has(id))));
+      const names = listNames(retired.map((item) => item.name));
+      setFailure(
+        retired.length === 1
+          ? `Mientras editabas se dio de baja ${names} y se desmarcó. Revisá la selección y guardá de nuevo.`
+          : `Mientras editabas se dieron de baja ${names} y se desmarcaron. Revisá la selección y guardá de nuevo.`,
+      );
     },
   });
 
@@ -156,6 +183,7 @@ function Competencies({
     setEditing(false);
     setTerm('');
     setOnlyChosen(false);
+    setFailure(null);
     save.reset();
   }
 
@@ -221,7 +249,7 @@ function Competencies({
         <ReadableList items={chosen.data ?? []} />
       )}
 
-      {save.isError && <ErrorNote>{competencyFailure(save.error)}</ErrorNote>}
+      {failure && <ErrorNote>{failure}</ErrorNote>}
 
       {isEditing && (
         <div className={styles.actions}>
@@ -237,7 +265,7 @@ function Competencies({
             variant="primary"
             loading={save.isPending}
             disabled={!dirty || current.size === 0}
-            onClick={() => save.mutate()}
+            onClick={() => save.mutate([...current])}
           >
             Guardar competencias
           </Button>
@@ -260,10 +288,10 @@ function competencyFailure(error: unknown): string {
   if (error instanceof ApiError && error.is(ErrorCode.businessRule)) {
     return 'Mientras editabas, alguien calificó una de las competencias que estabas quitando. Ya no se puede quitar: recargá la lista y volvé a intentar.';
   }
-  // 40401 lo devuelve tanto una competencia desconocida o retirada como una vacante que ya no
-  // está (`fn_vacancy_set_competencies`), y el código no las separa.
+  // Llega acá sólo si el catálogo recargado no explica el 40401 (ver `onError`): entonces lo
+  // que ya no está es la vacante misma, y recargar no la va a traer de vuelta.
   if (error instanceof ApiError && error.is(ErrorCode.notFound)) {
-    return 'Algo de lo que se está guardando ya no existe: una competencia retirada del catálogo, o la vacante misma. Recargá la página.';
+    return 'No se pudo guardar: esta vacante ya no está disponible. Volvé al listado de vacantes.';
   }
   return 'No se pudieron guardar las competencias. Nada cambió; intentá de nuevo.';
 }
@@ -393,7 +421,7 @@ export function EditableList({
   }
 
   const needle = fold(term.trim());
-  // Una competencia retirada sólo aparece si esta vacante todavía la evalúa: hay que poder
+  // Una competencia dada de baja sólo aparece si esta vacante todavía la evalúa: hay que poder
   // sacarla, pero no volver a agregarla.
   const offered = (catalog.data ?? []).filter((item) => item.active || selected.has(item.id));
   const groups = groupByCategory(offered);
@@ -512,8 +540,20 @@ function CompetencyChoice({
             </span>{' '}
             {item.name}
             {/* Se explica en palabras, no con un ícono: es una razón, no una insignia. */}
-            {locked && <span className={styles.scoredTag}> ya calificada</span>}
-            {!item.active && <span className={styles.scoredTag}> retirada del catálogo</span>}
+            {/* El espacio va fuera de la etiqueta: adentro, el nombre accesible quedaba pegado
+                («Juiciodada de baja»). */}
+            {locked && (
+              <>
+                {' '}
+                <span className={styles.scoredTag}>ya calificada</span>
+              </>
+            )}
+            {!item.active && (
+              <>
+                {' '}
+                <span className={styles.scoredTag}>dada de baja</span>
+              </>
+            )}
           </span>
           {definition && (
             <span id={`${id}-definition`} className={styles.definition} title={definition}>
