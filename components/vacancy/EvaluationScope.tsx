@@ -851,6 +851,9 @@ export function listNames(names: readonly string[]): string {
  * vacante de partida, cerrar el formulario desde la cabecera), así que se controla desde afuera.
  * Se ve igual a propósito. Los botones son `type="button"`: viven dentro del formulario de nueva
  * vacante, y el `submit` por defecto creaba la vacante al responder la pregunta.
+ *
+ * El grupo se nombra con la pregunta misma: «Confirmar» no le decía nada a quien llega con el
+ * lector de pantalla. Escape es la respuesta segura (`onCancel`), la que no pierde nada.
  */
 export function ConfirmPanel({
   consequence,
@@ -858,24 +861,56 @@ export function ConfirmPanel({
   cancelLabel = 'Cancelar',
   onConfirm,
   onCancel,
+  restoreFocus,
 }: {
   consequence: string;
   confirmLabel: string;
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /**
+   * A dónde vuelve el foco al cerrarse: el control que abrió la pregunta, o algo sensato si ese ya
+   * no existe. Se consulta al desmontar, cuando el DOM ya refleja la respuesta.
+   */
+  restoreFocus?: () => HTMLElement | null | undefined;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const questionId = useId();
+  const restore = useRef(restoreFocus);
+  restore.current = restoreFocus;
 
   // El foco va a la pregunta: si no, quien usa teclado sigue parado en el control que la abrió y
-  // no se entera de que algo espera respuesta.
+  // no se entera de que algo espera respuesta. Al cerrarse, el foco quedaba en un botón que ya no
+  // existe, o sea en el <body>, y había que tabular desde el principio de la página.
   useEffect(() => {
     panel.current?.focus();
+    return () => {
+      // Sólo si el foco se perdió con el panel: si ya está en otra parte (se escribió en un
+      // campo y se apretó Enter), moverlo sería robárselo.
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      const target = restore.current?.();
+      if (target?.isConnected) target.focus();
+    };
   }, []);
 
   return (
-    <div className={styles.confirm} role="group" aria-label="Confirmar" ref={panel} tabIndex={-1}>
-      <p className={styles.confirmText}>{consequence}</p>
+    <div
+      className={styles.confirm}
+      role="group"
+      aria-labelledby={questionId}
+      ref={panel}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          onCancel();
+        }
+      }}
+    >
+      <p id={questionId} className={styles.confirmText}>
+        {consequence}
+      </p>
       <div className={styles.confirmActions}>
         <Button type="button" variant="ghost" onClick={onCancel}>
           {cancelLabel}

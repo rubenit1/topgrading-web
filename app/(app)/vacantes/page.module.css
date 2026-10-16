@@ -1,3 +1,8 @@
+/* Sólo para poder encontrar el botón de cabecera y devolverle el foco; no participa del layout. */
+.headerAction {
+  display: contents;
+}
+
 .filters {
   display: flex;
   gap: var(--space-2xs);

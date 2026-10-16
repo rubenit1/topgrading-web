@@ -1,6 +1,6 @@
 'use client';
 
-import { useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -49,6 +49,21 @@ export default function VacanciesPage() {
   const [filter, setFilter] = useState<Filter>('open');
   const [creating, setCreating] = useState(false);
   const form = useRef<NewVacancyFormHandle>(null);
+  const headerAction = useRef<HTMLSpanElement>(null);
+  const wasCreating = useRef(false);
+
+  const headerButton = () => headerAction.current?.querySelector('button');
+
+  // Al cerrarse el formulario desde adentro («Cancelar», «Descartar») el botón que tenía el foco
+  // desaparece con él y el foco cae al <body>. Se devuelve al botón de cabecera, que es el que lo
+  // abrió y el que lo vuelve a abrir.
+  useEffect(() => {
+    if (wasCreating.current && !creating) {
+      const active = document.activeElement;
+      if (!active || active === document.body) headerButton()?.focus();
+    }
+    wasCreating.current = creating;
+  }, [creating]);
 
   const open = filter === 'all' ? null : filter === 'open';
 
@@ -64,24 +79,29 @@ export default function VacanciesPage() {
         subtitle="Cada vacante es un proceso: sus competencias se fijan al crearla y sus candidatos se evalúan contra ellas."
         actions={
           // Abierto, el mismo botón cierra, y lo dice: «Nueva vacante» sobre un formulario ya
-          // abierto se leía como «empezar otra» y descartaba en silencio lo que había.
-          creating ? (
-            <Button onClick={() => form.current?.requestClose()}>
-              <X size={16} aria-hidden />
-              Cerrar formulario
+          // abierto se leía como «empezar otra» y descartaba en silencio lo que había. Es un solo
+          // elemento que cambia de texto, no dos: así el foco no se pierde al alternar.
+          <span ref={headerAction} className={styles.headerAction}>
+            <Button
+              variant={creating ? 'secondary' : 'primary'}
+              onClick={() => (creating ? form.current?.requestClose() : setCreating(true))}
+            >
+              {creating ? <X size={16} aria-hidden /> : <Plus size={16} aria-hidden />}
+              {creating ? 'Cerrar formulario' : 'Nueva vacante'}
             </Button>
-          ) : (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus size={16} aria-hidden />
-              Nueva vacante
-            </Button>
-          )
+          </span>
         }
       />
 
       {/* Inline rather than a modal: creating a vacancy is a normal step of the work, and a
           dialog would hide the list she is comparing against while she types. */}
-      {creating && <NewVacancyForm ref={form} onDone={() => setCreating(false)} />}
+      {creating && (
+        <NewVacancyForm
+          ref={form}
+          headerButton={headerButton}
+          onDone={() => setCreating(false)}
+        />
+      )}
 
       <div className={styles.filters} role="group" aria-label="Filtrar vacantes">
         {(
@@ -197,11 +217,16 @@ type NewVacancyFormHandle = { requestClose: () => void };
 
 function NewVacancyForm({
   ref,
+  headerButton,
   onDone,
 }: {
   ref?: Ref<NewVacancyFormHandle>;
+  /** Adónde vuelve el foco cuando la pregunta de descartar la abrió la cabecera. */
+  headerButton: () => HTMLElement | null | undefined;
   onDone: () => void;
 }) {
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const sourceRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const router = useRouter();
   const competenciesRef = useRef<HTMLElement>(null);
@@ -436,6 +461,7 @@ function NewVacancyForm({
           confirmLabel="Descartar"
           onCancel={() => setDiscardAsked(null)}
           onConfirm={onDone}
+          restoreFocus={headerButton}
         />
       )}
 
@@ -549,7 +575,7 @@ function NewVacancyForm({
 
         {/* Sin vacantes anteriores no hay de dónde partir, y un desplegable vacío sólo estorba. */}
         {(pastVacancies.data?.length ?? 0) > 0 && (
-          <div className={styles.source}>
+          <div ref={sourceRef} className={styles.source}>
             <Field
               label="Partir de"
               hint="Precarga las competencias de otra vacante, abierta o cerrada. Después se ajustan."
@@ -588,6 +614,7 @@ function NewVacancyForm({
                 confirmLabel="Reemplazar"
                 onCancel={keepMine}
                 onConfirm={() => applySource(pendingSource)}
+                restoreFocus={() => sourceRef.current?.querySelector('select')}
               />
             )}
             {sourceNote && !pendingSource && <p className={styles.sourceNote}>{sourceNote}</p>}
@@ -620,9 +647,12 @@ function NewVacancyForm({
           confirmLabel="Descartar"
           onCancel={() => setDiscardAsked(null)}
           onConfirm={onDone}
+          // «Cancelar» vuelve a aparecer en el lugar del panel. Si se descartó, ya no existe, y el
+          // foco lo devuelve la página al botón de cabecera.
+          restoreFocus={() => actionsRef.current?.querySelector('button')}
         />
       ) : (
-        <div className={styles.formActions}>
+        <div ref={actionsRef} className={styles.formActions}>
           <Button type="button" variant="ghost" onClick={() => requestClose('bottom')}>
             Cancelar
           </Button>

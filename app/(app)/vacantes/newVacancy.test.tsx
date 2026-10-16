@@ -371,7 +371,7 @@ describe('Nueva vacante: punto de partida', () => {
     expect(isChecked(/Juicio/)).toBe(true);
     expect(screen.getByText(/^2 elegidas$/)).toBeDefined();
     expect(screen.getByText(/No se precargó «Negociación»: se dio de baja/)).toBeDefined();
-    expect(screen.queryByRole('group', { name: 'Confirmar' })).toBeNull();
+    expect(screen.queryByRole('group', { name: /^¿Reemplazar/ })).toBeNull();
   });
 
   it('con algo marcado pregunta antes de reemplazar, y conservar no toca nada', async () => {
@@ -380,14 +380,17 @@ describe('Nueva vacante: punto de partida', () => {
 
     fireEvent.change(screen.getByLabelText('Partir de'), { target: { value: '31' } });
 
-    const confirm = await screen.findByRole('group', { name: 'Confirmar' });
+    const confirm = await screen.findByRole('group', { name: /^¿Reemplazar/ });
     expect(confirm.textContent).toMatch(/Reemplazar la competencia que elegiste por las 2/);
     expect(isChecked(/Liderazgo/)).toBe(true);
     expect(isChecked(/Inteligencia/)).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Conservar las mías' }));
 
-    expect(screen.queryByRole('group', { name: 'Confirmar' })).toBeNull();
+    // El foco vuelve al desplegable que abrió la pregunta, no al <body>.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Partir de')));
+
+    expect(screen.queryByRole('group', { name: /^¿Reemplazar/ })).toBeNull();
     expect(isChecked(/Liderazgo/)).toBe(true);
     expect(isChecked(/Inteligencia/)).toBe(false);
     expect((screen.getByLabelText('Partir de') as HTMLSelectElement).value).toBe('');
@@ -400,6 +403,7 @@ describe('Nueva vacante: punto de partida', () => {
 
     fireEvent.change(screen.getByLabelText('Partir de'), { target: { value: '31' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Reemplazar' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Partir de')));
 
     expect(isChecked(/Liderazgo/)).toBe(false);
     expect(isChecked(/Inteligencia/)).toBe(true);
@@ -479,14 +483,20 @@ describe('Nueva vacante: no se pierde lo cargado por un clic', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Cerrar formulario/ }));
 
-    const confirm = screen.getByRole('group', { name: 'Confirmar' });
+    const confirm = screen.getByRole('group', { name: /^¿Descartar la vacante/ });
     expect(document.activeElement).toBe(confirm);
     fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }));
     expect((puesto() as HTMLInputElement).value).toBe('Contador');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /Cerrar formulario/ })),
+    );
 
     fireEvent.click(screen.getByRole('button', { name: /Cerrar formulario/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
     expect(puesto()).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /Nueva vacante/ })),
+    );
   });
 
   it('«Cancelar» con competencias elegidas pregunta y lo dice', async () => {
@@ -496,12 +506,55 @@ describe('Nueva vacante: no se pierde lo cargado por un clic', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
 
-    expect(screen.getByRole('group', { name: 'Confirmar' }).textContent).toMatch(
+    expect(screen.getByRole('group', { name: /^¿Descartar la vacante/ }).textContent).toMatch(
       /las 2 competencias elegidas/,
     );
     expect(puesto()).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
     expect(puesto()).toBeNull();
+  });
+
+  it('«Seguir editando» desde abajo devuelve el foco a «Cancelar» y no envía nada', async () => {
+    const create = vi.spyOn(vacancyApi, 'createVacancy').mockResolvedValue({ id: 9, message: 'ok' });
+    await openAndFill();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }));
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' })),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(create).not.toHaveBeenCalled();
+    expect(puesto()).not.toBeNull();
+  });
+
+  it('«Descartar» desde abajo deja el foco en el botón de cabecera', async () => {
+    await openAndFill();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+
+    expect(puesto()).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /Nueva vacante/ })),
+    );
+  });
+
+  it('Escape es la respuesta segura: no descarta y la pregunta se va', async () => {
+    await openAndFill();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.keyDown(screen.getByRole('group', { name: /^¿Descartar la vacante/ }), {
+      key: 'Escape',
+    });
+
+    expect(screen.queryByRole('group', { name: /^¿Descartar la vacante/ })).toBeNull();
+    expect(puesto()).not.toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' })),
+    );
   });
 
   it('«Cancelar» con sólo una competencia marcada también pregunta', async () => {
@@ -511,7 +564,7 @@ describe('Nueva vacante: no se pierde lo cargado por un clic', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
 
-    expect(screen.getByRole('group', { name: 'Confirmar' })).toBeDefined();
+    expect(screen.getByRole('group', { name: /^¿Descartar la vacante/ })).toBeDefined();
     expect(puesto()).not.toBeNull();
   });
 
@@ -521,7 +574,7 @@ describe('Nueva vacante: no se pierde lo cargado por un clic', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
 
-    expect(screen.queryByRole('group', { name: 'Confirmar' })).toBeNull();
+    expect(screen.queryByRole('group', { name: /^¿Descartar la vacante/ })).toBeNull();
     expect(puesto()).toBeNull();
   });
 });
