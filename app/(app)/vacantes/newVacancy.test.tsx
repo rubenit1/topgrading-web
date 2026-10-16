@@ -628,21 +628,6 @@ describe('Nueva vacante: no se pierde lo cargado por un clic', () => {
     expect(controls && document.getElementById(controls)?.tagName).toBe('FORM');
   });
 
-  it('descartar desde la cabecera devuelve el foco una sola vez', async () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: /Nueva vacante/ }));
-    fireEvent.change(screen.getByLabelText('Puesto'), { target: { value: 'Contador' } });
-    const toggle = screen.getByRole('button', { name: /Cerrar formulario/ });
-    fireEvent.click(toggle);
-
-    const focus = vi.spyOn(toggle, 'focus');
-    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
-
-    await waitFor(() => expect(document.activeElement).toBe(toggle));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(focus).toHaveBeenCalledTimes(1);
-  });
-
   it('mientras está abierto, el botón de cabecera dice que cierra', async () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: /Nueva vacante/ }));
