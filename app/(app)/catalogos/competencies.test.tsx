@@ -475,3 +475,32 @@ describe('Reabrir la fila con un cambio sin guardar', () => {
     expect(screen.getByText(/No se guardó\./)).toBeDefined();
   });
 });
+
+describe('Volver al texto guardado descarta el aviso', () => {
+  it.each([
+    ['escribiendo el texto guardado', 'Original'],
+    ['vaciando el campo', '   '],
+  ])('%s', async (_case, typed) => {
+    signInAs('ADMIN');
+    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([
+      { id: 7, competencyId: 1, questionText: 'Original', sortOrder: 1, active: true },
+    ]);
+    vi.spyOn(catalogApi, 'updateQuestion').mockRejectedValue(new Error('red'));
+    renderPage();
+
+    const row = await screen.findByRole('button', { name: /Inteligencia/ });
+    fireEvent.click(row);
+    const input = await screen.findByDisplayValue('Original');
+    fireEvent.change(input, { target: { value: 'Texto nuevo' } });
+    fireEvent.blur(input);
+    expect(await screen.findByText(/No se guardó\./)).toBeDefined();
+
+    fireEvent.change(input, { target: { value: typed } });
+    fireEvent.blur(input);
+    expect(screen.queryByText(/No se guardó\./)).toBeNull();
+
+    fireEvent.click(row);
+    expect(screen.queryByText(/No se guardó el cambio a una pregunta/)).toBeNull();
+  });
+});

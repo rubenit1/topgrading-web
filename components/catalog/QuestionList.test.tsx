@@ -248,3 +248,38 @@ describe('QuestionList: la cola no sobrevive a vaciar ni a dar de baja', () => {
     expect(screen.queryByText(/No se guardó/)).toBeNull();
   });
 });
+
+describe('QuestionList: una baja que falla no deja la pregunta trabada', () => {
+  it('con un PUT en camino y la baja rechazada, el cambio siguiente sí sale', async () => {
+    vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([question]);
+    vi.spyOn(catalogApi, 'deactivateQuestion').mockRejectedValue(new Error('red'));
+    const pending: Array<(value: { message: string }) => void> = [];
+    const update = vi
+      .spyOn(catalogApi, 'updateQuestion')
+      .mockImplementation(() => new Promise((r) => pending.push(r)));
+    renderList();
+
+    const input = await screen.findByDisplayValue(question.questionText);
+    fireEvent.change(input, { target: { value: 'B' } });
+    // El clic en la X dispara el blur: el PUT sale antes de la baja.
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole('button', { name: 'Dar de baja esta pregunta' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dar de baja' }));
+    await act(async () => pending[0]({ message: 'ok' }));
+    expect(await screen.findByText('No se pudo dar de baja la pregunta.')).toBeDefined();
+
+    fireEvent.change(input, { target: { value: 'C' } });
+    fireEvent.blur(input);
+    // Según el orden de las respuestas, B puede reenviarse antes (su respuesta se ignoró durante
+    // la baja). Se contestan los envíos de a uno hasta que salga C; si la cola se trabó, no sale.
+    for (let answered = 1; answered <= 3 && update.mock.lastCall?.[1] !== 'C'; answered++) {
+      if (pending.length > answered) {
+        await act(async () => pending[answered]({ message: 'ok' }));
+      }
+    }
+    expect(update).toHaveBeenLastCalledWith(7, 'C');
+    await act(async () => pending[pending.length - 1]({ message: 'ok' }));
+    expect(await screen.findByText('Guardado')).toBeDefined();
+    expect(screen.queryByText('Guardando…')).toBeNull();
+  });
+});

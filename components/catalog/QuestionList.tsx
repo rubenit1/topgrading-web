@@ -167,67 +167,80 @@ function QuestionRow({
   const [value, setValue] = useState(unsavedText ?? text);
   /** El valor de ahora, para saber al volver la respuesta si se siguió escribiendo. */
   const current = useRef(unsavedText ?? text);
-  /** Dada de baja: lo que estaba en fila no sale y las respuestas tardías se ignoran. */
-  const removed = useRef(false);
   /** Lo último que quedó guardado en el servidor. */
   const persisted = useRef(text);
-  /** Lo que va en camino, o null si no hay envío en curso. */
+  /** Lo que va en camino, o null si no hay envío en curso. Nunca hay dos a la vez. */
   const inFlight = useRef<string | null>(null);
-  /** Lo que se escribió mientras otro envío iba en camino: sale cuando ese termina. */
-  const queued = useRef<string | null>(null);
+  /** Lo que la Admin quiere guardado y todavía no salió, o null si no hay nada pendiente. */
+  const wanted = useRef<string | null>(null);
+  /** Dada de baja (o en camino de serlo): no sale nada y las respuestas se ignoran. */
+  const removed = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>(unsavedText !== undefined ? 'failed' : 'idle');
 
   /**
-   * Un solo modelo: se guarda al salir del campo (o con Enter), como el resto de lo que se edita
-   * en línea. Los envíos van en fila, nunca dos a la vez: con dos PUT en carrera el servidor podía
-   * quedarse con el viejo mientras la pantalla decía "Guardado" con el nuevo.
+   * Un solo modelo: se guarda al salir del campo (o con Enter). Los envíos van de a uno: con dos
+   * PUT en carrera el servidor podía quedarse con el viejo mientras la pantalla decía "Guardado"
+   * con el nuevo.
+   *
+   * Dos piezas y nada más: `pump` decide si sale algo, y `finish` se ejecuta al volver cualquier
+   * envío, libera el turno siempre (antes de cualquier otra cosa) y vuelve a llamar a `pump`.
+   * Lo pendiente vive en un solo lugar, `wanted`.
    *
    * Sin useMutation a propósito: la respuesta puede llegar con la fila ya cerrada, y el aviso de
    * falla tiene que llegarle igual a la fila, que sigue montada.
    */
-  function send(next: string) {
-    if (removed.current) return;
+  function pump() {
+    if (removed.current || inFlight.current !== null) return;
+
+    const next = wanted.current;
+    wanted.current = null;
+    if (next === null || next === persisted.current) {
+      // Nada que mandar: si quedó "Guardando…" de un envío ignorado, se apaga.
+      setSaveState((state) => (state === 'saving' ? 'idle' : state));
+      return;
+    }
+
     inFlight.current = next;
     setSaveState('saving');
-
     updateQuestion(id, next).then(
-      () => {
-        if (removed.current) return;
-        persisted.current = next;
-        inFlight.current = null;
-        onSaved?.(id);
-
-        const waiting = queued.current;
-        queued.current = null;
-        if (waiting !== null && waiting !== next) {
-          send(waiting);
-          return;
-        }
-
-        // "Guardado" sólo si lo que está en el campo es lo último que quedó guardado.
-        setSaveState(current.current.trim() === next ? 'saved' : 'idle');
-        onChanged();
-      },
-      () => {
-        if (removed.current) return;
-        inFlight.current = null;
-        // Lo que se pierde es lo más nuevo: lo que esperaba en fila, o lo que acaba de fallar.
-        const lost = queued.current ?? next;
-        queued.current = null;
-        setSaveState('failed');
-        onSaveFailed?.(id, { text: lost, position });
-      },
+      () => finish(next, true),
+      () => finish(next, false),
     );
+  }
+
+  function finish(sent: string, ok: boolean) {
+    inFlight.current = null;
+    if (removed.current) return;
+
+    if (!ok) {
+      // Lo que se pierde es lo más nuevo: lo pendiente, o lo que acaba de fallar.
+      const lost = wanted.current ?? sent;
+      wanted.current = null;
+      setSaveState('failed');
+      onSaveFailed?.(id, { text: lost, position });
+      return;
+    }
+
+    persisted.current = sent;
+    onSaved?.(id);
+    if (wanted.current !== null && wanted.current !== sent) {
+      pump();
+      return;
+    }
+    wanted.current = null;
+    // "Guardado" sólo si lo que está en el campo es lo último que quedó guardado.
+    setSaveState(current.current.trim() === sent ? 'saved' : 'idle');
+    onChanged();
   }
 
   const remove = useMutation({
     mutationFn: () => deactivateQuestion(id),
     onMutate: () => {
-      // Nada de lo que estaba en fila tiene sentido para una pregunta dada de baja, y una falla
-      // tardía mostraría un "No se guardó" sobre algo que ya no existe.
+      // Nada de lo pendiente tiene sentido para una pregunta dada de baja, y una falla tardía
+      // mostraría un "No se guardó" sobre algo que ya no existe.
       removed.current = true;
-      queued.current = null;
+      wanted.current = null;
     },
     onSuccess: () => {
       setError(null);
@@ -237,27 +250,39 @@ function QuestionRow({
     onError: () => {
       removed.current = false;
       setError('No se pudo dar de baja la pregunta.');
+      // La respuesta de lo que iba en camino se ignoró: lo que está en el campo vuelve a salir.
+      const shown = current.current.trim();
+      wanted.current = shown === '' ? null : shown;
+      pump();
     },
   });
 
   function commit() {
     const next = value.trim();
-    // Vaciar el campo no borra la pregunta: para eso está la X. Vuelve al texto guardado.
+    // Vaciar el campo no borra la pregunta: para eso está la X. Vuelve a lo que va en camino o a
+    // lo último guardado, y lo pendiente se descarta.
     if (next === '') {
-      // Vuelve a lo que va en camino o a lo último guardado, y lo que esperaba en fila no sale.
       const restore = inFlight.current ?? persisted.current;
-      queued.current = null;
+      wanted.current = null;
       setValue(restore);
       current.current = restore;
+      if (inFlight.current === null) {
+        setSaveState('idle');
+        onSaved?.(id);
+      }
       return;
     }
-    if (inFlight.current !== null) {
-      // Si vuelve al texto que va en camino, al terminar no se reenvía (ver send).
-      queued.current = next;
+
+    // Volver al texto guardado también descarta lo pendiente, y con eso el aviso de la fila.
+    if (inFlight.current === null && next === persisted.current) {
+      wanted.current = null;
+      setSaveState('idle');
+      onSaved?.(id);
       return;
     }
-    if (next === persisted.current) return;
-    send(next);
+
+    wanted.current = next;
+    pump();
   }
 
   return (
