@@ -147,12 +147,47 @@
   background: var(--surface-sunken);
 }
 
+/* Con definición la fila crece a dos o tres líneas: la casilla se alinea con el nombre, no con el
+   centro del bloque. */
+.choice:has(.definition) {
+  align-items: flex-start;
+}
+
+.choice:has(.definition) input {
+  margin-top: 0.1875rem;
+}
+
 .choice input {
+  flex: none;
   inline-size: 1.0625rem;
   block-size: 1.0625rem;
   margin: 0;
   accent-color: var(--accent);
   cursor: inherit;
+}
+
+.choiceText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.choiceName .number {
+  display: inline-block;
+}
+
+/* Gris y recortada a dos líneas: se lee para decidir, no compite con el nombre. El recorte es
+   sólo visual; el texto entero está en el DOM y en el `title`. */
+.definition {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
 .choice[data-locked] {

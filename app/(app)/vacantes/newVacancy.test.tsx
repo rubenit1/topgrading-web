@@ -14,12 +14,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function competency(id: number, name: string, categoryName: string, active = true) {
+function competency(
+  id: number,
+  name: string,
+  categoryName: string,
+  active = true,
+  definition = '',
+) {
   return {
-    id, number: id, name, definition: '', categoryName,
+    id, number: id, name, definition, categoryName,
     trainabilityCode: null, trainabilityName: null, questionCount: 0, active,
   };
 }
+
+const CATALOG = [
+  competency(1, 'Inteligencia', 'Intelectual', true, 'Adquiere y entiende información con rapidez.'),
+  competency(2, 'Juicio', 'Intelectual', true, 'Toma decisiones sensatas con información incompleta.'),
+  competency(3, 'Retirada', 'Intelectual', false),
+  competency(4, 'Liderazgo', 'Gestión de personas', true, 'Fija la dirección y consigue que la sigan.'),
+  competency(5, 'Comunicación oral', 'Interpersonal'),
+];
 
 beforeEach(() => {
   vi.spyOn(vacancyApi, 'listVacancies').mockResolvedValue([]);
@@ -27,11 +41,7 @@ beforeEach(() => {
     { id: 4, name: 'Polinsa', vacancyCount: 0, openCount: 0, active: true, createdAt: '2026-10-01T00:00:00Z' },
   ]);
   vi.spyOn(vacancyApi, 'listRecruiters').mockResolvedValue([{ id: 12, fullName: 'Daphnee Lamadrid' }]);
-  vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue([
-    competency(1, 'Inteligencia', 'Intelectual'),
-    competency(2, 'Juicio', 'Intelectual'),
-    competency(3, 'Retirada', 'Intelectual', false),
-  ]);
+  vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(CATALOG);
 });
 
 function renderPage() {
@@ -70,7 +80,7 @@ describe('Nueva vacante: competencias elegidas a mano (V022)', () => {
     expect(templates).not.toHaveBeenCalled();
     // Una competencia inactiva sólo se dibuja con la etiqueta "retirada del catálogo".
     expect(screen.queryByText('retirada del catálogo')).toBeNull();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(4);
   });
 
   it('el buscador filtra la lista', async () => {
@@ -155,5 +165,68 @@ describe('Nueva vacante: competencias elegidas a mano (V022)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
 
     expect(await screen.findByText(message)).toBeDefined();
+  });
+});
+
+describe('Selector de competencias: definición y búsqueda', () => {
+  function search(value: string) {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar competencia' }), {
+      target: { value },
+    });
+  }
+
+  function offered() {
+    return screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-labelledby') && box);
+  }
+
+  it('cada competencia muestra su definición, que describe la casilla sin alargar su nombre', async () => {
+    await openAndFill();
+
+    const juicio = screen.getByRole('checkbox', { name: '2 Juicio' });
+    const definition = document.getElementById(juicio.getAttribute('aria-describedby') ?? '');
+    expect(definition?.textContent).toBe('Toma decisiones sensatas con información incompleta.');
+    expect(definition?.getAttribute('title')).toBe(
+      'Toma decisiones sensatas con información incompleta.',
+    );
+    // Sin definición no se describe con un nodo vacío.
+    expect(
+      screen.getByRole('checkbox', { name: /Comunicación oral/ }).getAttribute('aria-describedby'),
+    ).toBeNull();
+  });
+
+  it('ignora tildes y mayúsculas', async () => {
+    await openAndFill();
+
+    search('COMUNICACION');
+
+    expect(offered()).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /Comunicación oral/ })).toBeDefined();
+  });
+
+  it('busca en la definición', async () => {
+    await openAndFill();
+
+    search('sensatas');
+
+    expect(offered()).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /Juicio/ })).toBeDefined();
+  });
+
+  it('busca en la categoría, también sin tildes', async () => {
+    await openAndFill();
+
+    search('gestion');
+
+    expect(offered()).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /Liderazgo/ })).toBeDefined();
+  });
+
+  it('busca por número', async () => {
+    await openAndFill();
+
+    search('4');
+
+    expect(offered()).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /Liderazgo/ })).toBeDefined();
   });
 });

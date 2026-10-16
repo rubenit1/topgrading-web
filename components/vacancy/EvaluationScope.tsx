@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import {
@@ -10,7 +10,7 @@ import {
   setVacancyCompetencies,
   vacancyKeys,
 } from '@/lib/api/vacancy';
-import { catalogKeys, listCompetencies } from '@/lib/api/catalog';
+import { catalogKeys, listCompetencies, type Competency } from '@/lib/api/catalog';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
 import { Button, ErrorNote, TextInput } from '@/components/ui/Ui';
@@ -344,7 +344,7 @@ export function EditableList({
     );
   }
 
-  const needle = term.trim().toLowerCase();
+  const needle = fold(term.trim());
   // Una competencia retirada sólo aparece si esta vacante todavía la evalúa: hay que poder
   // sacarla, pero no volver a agregarla.
   const offered = (catalog.data ?? []).filter((item) => item.active || selected.has(item.id));
@@ -352,12 +352,7 @@ export function EditableList({
 
   const visible = groups
     .map(([category, list]) => {
-      const matches = needle
-        ? list.filter(
-            (item) =>
-              item.name.toLowerCase().includes(needle) || String(item.number).includes(needle),
-          )
-        : list;
+      const matches = needle ? list.filter((item) => matchesTerm(item, needle)) : list;
       return [category, list, matches] as const;
     })
     .filter(([, , matches]) => matches.length > 0);
@@ -380,36 +375,93 @@ export function EditableList({
               </span>
             </legend>
             <ul className={styles.items}>
-              {matches.map((item) => {
-                const locked = scored.has(item.id);
-
-                return (
-                  <li key={item.id}>
-                    <label className={styles.choice} data-locked={locked || undefined}>
-                      <input
-                        type="checkbox"
-                        checked={selected.has(item.id)}
-                        disabled={locked}
-                        onChange={() => onToggle(item.id)}
-                      />
-                      <span className={styles.number} data-numeric>
-                        {item.number}
-                      </span>
-                      <span>{item.name}</span>
-                      {/* Se explica en palabras, no con un ícono: es una razón, no una insignia. */}
-                      {locked && <span className={styles.scoredTag}>ya calificada</span>}
-                      {!item.active && (
-                        <span className={styles.scoredTag}>retirada del catálogo</span>
-                      )}
-                    </label>
-                  </li>
-                );
-              })}
+              {matches.map((item) => (
+                <CompetencyChoice
+                  key={item.id}
+                  item={item}
+                  checked={selected.has(item.id)}
+                  locked={scored.has(item.id)}
+                  onToggle={onToggle}
+                />
+              ))}
             </ul>
           </fieldset>
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Una fila del selector. La definición va debajo del nombre porque el nombre solo no alcanza para
+ * elegir: «Juicio» y «Toma de decisiones» suenan a lo mismo hasta que se lee qué mide cada una.
+ *
+ * Se recorta a dos líneas para que cincuenta filas no se vuelvan un muro; el recorte es sólo
+ * visual, así que el lector de pantalla la oye entera, y con el puntero el `title` la muestra
+ * completa. La casilla se nombra con el número y el nombre, y la definición la describe: metida
+ * en el nombre, cada casilla se anunciaba con un párrafo.
+ */
+function CompetencyChoice({
+  item,
+  checked,
+  locked,
+  onToggle,
+}: {
+  item: Competency;
+  checked: boolean;
+  locked: boolean;
+  onToggle: (competencyId: number) => void;
+}) {
+  const id = useId();
+  const definition = item.definition?.trim();
+
+  return (
+    <li>
+      <label className={styles.choice} data-locked={locked || undefined}>
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={locked}
+          aria-labelledby={`${id}-name`}
+          aria-describedby={definition ? `${id}-definition` : undefined}
+          onChange={() => onToggle(item.id)}
+        />
+        <span className={styles.choiceText}>
+          <span id={`${id}-name`} className={styles.choiceName}>
+            <span className={styles.number} data-numeric>
+              {item.number}
+            </span>{' '}
+            {item.name}
+            {/* Se explica en palabras, no con un ícono: es una razón, no una insignia. */}
+            {locked && <span className={styles.scoredTag}> ya calificada</span>}
+            {!item.active && <span className={styles.scoredTag}> retirada del catálogo</span>}
+          </span>
+          {definition && (
+            <span id={`${id}-definition`} className={styles.definition} title={definition}>
+              {definition}
+            </span>
+          )}
+        </span>
+      </label>
+    </li>
+  );
+}
+
+/**
+ * Minúsculas y sin tildes: «decision» tiene que encontrar «Toma de decisiones» y «liderazgo»
+ * a «Liderazgo». NFD separa la tilde de la letra y después se quita la marca suelta.
+ */
+function fold(text: string): string {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+}
+
+/** Por nombre, número, categoría o definición: se busca por lo que se recuerda, no por el rótulo. */
+function matchesTerm(item: Competency, needle: string): boolean {
+  return (
+    fold(item.name).includes(needle) ||
+    String(item.number).includes(needle) ||
+    fold(item.categoryName).includes(needle) ||
+    fold(item.definition ?? '').includes(needle)
   );
 }
 
