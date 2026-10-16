@@ -95,7 +95,9 @@ describe('Editor del alcance: 40401 al guardar', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Análisis/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar competencias' }));
 
-    expect(await screen.findByText(/se dio de baja «Análisis» y se desmarcó/)).toBeDefined();
+    expect(await screen.findByText(/«Análisis» se dio de baja del catálogo y se desmarcó/)).toBeDefined();
+    // No afirma cuándo: pudo estar dada de baja desde antes de abrir el editor.
+    expect(screen.queryByText(/Mientras editabas/)).toBeNull();
     expect(save).toHaveBeenCalledWith(7, [1, 2, 3]);
     expect(screen.queryByRole('checkbox', { name: /Análisis/ })).toBeNull();
     expect(isChecked(/Inteligencia/)).toBe(true);
@@ -115,6 +117,47 @@ describe('Editor del alcance: 40401 al guardar', () => {
     expect(await screen.findByText(/esta vacante ya no está disponible/)).toBeDefined();
     expect(isChecked(/Análisis/)).toBe(true);
     expect(screen.queryByText(/Recargá/)).toBeNull();
+  });
+
+  it('si el catálogo no se puede recargar, no afirma que la vacante ya no existe', async () => {
+    vi.spyOn(vacancyApi, 'setVacancyCompetencies').mockRejectedValue(
+      new ApiError(404, ErrorCode.notFound, 'Not found'),
+    );
+    const catalog = vi.spyOn(catalogApi, 'listCompetencies');
+    await renderEditor();
+    catalog.mockRejectedValue(new ApiError(500, ErrorCode.internal, 'Error'));
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Análisis/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar competencias' }));
+
+    expect(await screen.findByText(/no se pudo recargar el catálogo para saber qué/)).toBeDefined();
+    expect(screen.queryByText(/ya no está disponible\. Volvé al listado/)).toBeNull();
+    expect(isChecked(/Análisis/)).toBe(true);
+  });
+
+  it('una ya calificada y dada de baja traba el alcance, y lo dice en vez de culpar a la vacante', async () => {
+    vi.spyOn(vacancyApi, 'getVacancyCompetencies').mockResolvedValue([
+      { competencyId: 1, number: 1, name: 'Inteligencia', categoryName: 'Intelectual', scored: false },
+      { competencyId: 2, number: 2, name: 'Juicio', categoryName: 'Intelectual', scored: true },
+    ]);
+    vi.spyOn(vacancyApi, 'setVacancyCompetencies').mockRejectedValue(
+      new ApiError(404, ErrorCode.notFound, 'Not found'),
+    );
+    const catalog = vi.spyOn(catalogApi, 'listCompetencies');
+    await renderEditor();
+    catalog.mockResolvedValue(
+      CATALOG.map((item) => (item.id === 2 ? { ...item, active: false } : item)),
+    );
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Análisis/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar competencias' }));
+
+    expect(
+      await screen.findByText(/«Juicio» ya se calificó y se dio de baja.*Pedile a una Admin que la reactive/),
+    ).toBeDefined();
+    expect(screen.queryByText(/ya no está disponible\. Volvé al listado/)).toBeNull();
+    // Sigue marcada: quitarla borraría su calificación.
+    expect(isChecked(/Juicio/)).toBe(true);
   });
 
   it('los demás fallos conservan su mensaje', async () => {

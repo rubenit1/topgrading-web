@@ -212,7 +212,7 @@ describe('Nueva vacante: competencias elegidas a mano (V022)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
 
-    expect(await screen.findByText(/se dio de baja «Juicio» y se desmarcó/)).toBeDefined();
+    expect(await screen.findByText(/«Juicio» se dio de baja del catálogo y se desmarcó/)).toBeDefined();
     expect(catalog).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('checkbox', { name: /Juicio/ })).toBeNull();
     expect((screen.getByRole('checkbox', { name: /Inteligencia/ }) as HTMLInputElement).checked).toBe(true);
@@ -221,6 +221,22 @@ describe('Nueva vacante: competencias elegidas a mano (V022)', () => {
       'Generalista de Recursos Humanos',
     );
     expect(screen.queryByText(/Recargá/)).toBeNull();
+  });
+
+  it('si el catálogo no se puede recargar, lo dice y no desmarca nada', async () => {
+    vi.spyOn(vacancyApi, 'createVacancy').mockRejectedValue(
+      new ApiError(404, ErrorCode.notFound, 'Not found'),
+    );
+    const catalog = vi.spyOn(catalogApi, 'listCompetencies');
+    await openAndFill();
+    catalog.mockRejectedValue(new ApiError(500, ErrorCode.internal, 'Error'));
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Juicio/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crear vacante' }));
+
+    expect(await screen.findByText(/no se pudo recargar el catálogo para saber cuál/)).toBeDefined();
+    expect(screen.queryByText(/no se pudo averiguar cuál/)).toBeNull();
+    expect((screen.getByRole('checkbox', { name: /Juicio/ }) as HTMLInputElement).checked).toBe(true);
   });
 
   it('si el catálogo recargado no explica el 40401, no inventa cuál fue ni desmarca nada', async () => {

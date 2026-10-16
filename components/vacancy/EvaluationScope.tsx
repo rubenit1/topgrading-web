@@ -148,23 +148,51 @@ function Competencies({
       }
       // 40401 lo da tanto una competencia dada de baja como una vacante que ya no está, y el
       // código no las separa. El catálogo recargado sí: si alguna de las que se mandaban ya no
-      // está activa, fue eso, y se desmarca sola en vez de mandar a recargar la página. Las ya
-      // calificadas no se tocan: quitarlas lo rechaza el servidor por otra regla.
-      const retired = (await findRetiredAfterRefresh(queryClient, ids)).filter(
-        (item) => !scored.has(item.id),
-      );
+      // está activa, fue eso, y se desmarca sola en vez de mandar a recargar la página.
+      const retired = await findRetiredAfterRefresh(queryClient, ids);
+      if (retired === null) {
+        setFailure(
+          'No se pudieron guardar las competencias: algo de lo que se mandaba ya no está ' +
+            'disponible y no se pudo recargar el catálogo para saber qué. Nada cambió; intentá de nuevo.',
+        );
+        return;
+      }
       if (retired.length === 0) {
         setFailure(competencyFailure(error));
         return;
       }
-      const gone = new Set(retired.map((item) => item.id));
-      setSelection((value) => new Set([...(value ?? baseline)].filter((id) => !gone.has(id))));
-      const names = listNames(retired.map((item) => item.name));
-      setFailure(
-        retired.length === 1
-          ? `Mientras editabas se dio de baja ${names} y se desmarcó. Revisá la selección y guardá de nuevo.`
-          : `Mientras editabas se dieron de baja ${names} y se desmarcaron. Revisá la selección y guardá de nuevo.`,
-      );
+
+      // Una ya calificada no se puede quitar (42201) y con ella adentro el servidor rechaza la
+      // lista entera (40401): el alcance queda trabado hasta que alguien la reactive. Desmarcar
+      // las otras no lo destraba, pero se hace igual para que lo que quede pendiente sea sólo eso.
+      const stuck = retired.filter((item) => scored.has(item.id));
+      const removable = retired.filter((item) => !scored.has(item.id));
+      const gone = new Set(removable.map((item) => item.id));
+      if (gone.size > 0) {
+        setSelection((value) => new Set([...(value ?? baseline)].filter((id) => !gone.has(id))));
+      }
+
+      // Neutro a propósito: pudo darse de baja antes de abrir el editor, no sólo mientras.
+      const parts: string[] = [];
+      if (removable.length > 0) {
+        const names = listNames(removable.map((item) => item.name));
+        parts.push(
+          removable.length === 1
+            ? `${names} se dio de baja del catálogo y se desmarcó.`
+            : `${names} se dieron de baja del catálogo y se desmarcaron.`,
+        );
+      }
+      if (stuck.length > 0) {
+        const names = listNames(stuck.map((item) => item.name));
+        parts.push(
+          stuck.length === 1
+            ? `${names} ya se calificó y se dio de baja: mientras siga en esta vacante no se puede guardar ningún cambio, y quitarla borraría su calificación. Pedile a una Admin que la reactive.`
+            : `${names} ya se calificaron y se dieron de baja: mientras sigan en esta vacante no se puede guardar ningún cambio, y quitarlas borraría sus calificaciones. Pedile a una Admin que las reactive.`,
+        );
+      } else {
+        parts.push('Revisá la selección y guardá de nuevo.');
+      }
+      setFailure(parts.join(' '));
     },
   });
 
@@ -409,7 +437,9 @@ export function EditableList({
 
   if (catalog.isPending) return <ListSkeleton />;
 
-  if (catalog.isError) {
+  // Sólo sin datos: una recarga que falla (la del 40401, o al volver a la pestaña) deja `isError`
+  // con la lista anterior todavía en `data`, y cambiarla por el aviso tiraba la selección de vista.
+  if (catalog.isError && catalog.data === undefined) {
     return (
       <ErrorNote>
         No se pudo cargar el catálogo de competencias.{' '}
@@ -781,7 +811,8 @@ function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolea
 /**
  * Después de un 40401 al guardar competencias: vuelve a pedir el catálogo y devuelve cuáles de
  * `ids` ya no están activas, con su nombre. Lista vacía si todas siguen activas (el 40401 vino
- * por otra cosa) o si el catálogo no se pudo recargar.
+ * por otra cosa); `null` si el catálogo no se pudo recargar, que no es lo mismo: ahí no se sabe
+ * nada, y tratarlo como «todas activas» hacía afirmar que la vacante ya no existía.
  *
  * Mandar a recargar la página tiraba todo lo cargado en el formulario por una sola competencia;
  * con esto se desmarca esa y el resto queda donde estaba.
@@ -789,14 +820,14 @@ function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolea
 export async function findRetiredAfterRefresh(
   queryClient: QueryClient,
   ids: readonly number[],
-): Promise<{ id: number; name: string }[]> {
+): Promise<{ id: number; name: string }[] | null> {
   const key = catalogKeys.competencies(true);
   // Lo de antes sirve para nombrar una que desapareció del catálogo en lugar de quedar inactiva.
   const before = queryClient.getQueryData<Competency[]>(key) ?? [];
   await queryClient.invalidateQueries({ queryKey: key, exact: true });
 
   // Si la recarga falló, `data` sigue siendo la vieja y no dice nada nuevo: no se adivina.
-  if (queryClient.getQueryState(key)?.status !== 'success') return [];
+  if (queryClient.getQueryState(key)?.status !== 'success') return null;
 
   const fresh = queryClient.getQueryData<Competency[]>(key) ?? [];
   const byId = new Map([...before, ...fresh].map((item) => [item.id, item]));

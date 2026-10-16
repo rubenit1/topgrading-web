@@ -370,6 +370,13 @@ function NewVacancyForm({
       // están activas y lo demás queda como estaba.
       if (error instanceof ApiError && error.is(ErrorCode.notFound)) {
         const retired = await findRetiredAfterRefresh(queryClient, variables.competencyIds);
+        if (retired === null) {
+          setFailure(
+            'No se pudo crear la vacante: una de las competencias elegidas ya no está disponible y ' +
+              'no se pudo recargar el catálogo para saber cuál. Intentá de nuevo.',
+          );
+          return;
+        }
         if (retired.length === 0) {
           setFailure(
             'Una de las competencias elegidas ya no está en el catálogo, pero no se pudo averiguar ' +
@@ -382,8 +389,8 @@ function NewVacancyForm({
         const names = listNames(retired.map((item) => item.name));
         setFailure(
           retired.length === 1
-            ? `Mientras armabas la vacante se dio de baja ${names} y se desmarcó. Lo demás quedó como estaba: revisá las competencias y volvé a crearla.`
-            : `Mientras armabas la vacante se dieron de baja ${names} y se desmarcaron. Lo demás quedó como estaba: revisá las competencias y volvé a crearla.`,
+            ? `${names} se dio de baja del catálogo y se desmarcó. Lo demás quedó como estaba: revisá las competencias y volvé a crear la vacante.`
+            : `${names} se dieron de baja del catálogo y se desmarcaron. Lo demás quedó como estaba: revisá las competencias y volvé a crear la vacante.`,
         );
         return;
       }
