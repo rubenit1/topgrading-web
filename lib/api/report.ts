@@ -1,4 +1,5 @@
 import { api } from './client';
+import { saveDownload } from './download';
 
 export type ClientReportRow = {
   clientId: number;
@@ -80,7 +81,7 @@ export function getFunnelReport(
   return api.get<FunnelReport>(`/report/funnel${qs ? `?${qs}` : ''}`);
 }
 
-export async function downloadReportCsv(
+export function downloadReportCsv(
   type: 'client' | 'recruiter' | 'funnel',
   params: { from?: string; to?: string; clientId?: number; recruiterId?: number },
   accessToken: string,
@@ -92,27 +93,10 @@ export async function downloadReportCsv(
   if (params.recruiterId) query.set('recruiterId', String(params.recruiterId));
   const qs = query.toString();
 
-  const response = await fetch(`/api/report/${type}/csv${qs ? `?${qs}` : ''}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    credentials: 'same-origin',
-  });
-
-  if (!response.ok) throw new Error('No se pudo descargar el archivo CSV');
-
-  const blob = await response.blob();
-  const name =
-    response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ??
-    `Reporte-${type}.csv`;
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
+  return saveDownload(`/api/report/${type}/csv${qs ? `?${qs}` : ''}`, accessToken, `Reporte-${type}.csv`);
 }
 
-export async function downloadReportPdf(
+export function downloadReportPdf(
   type: 'empresa' | 'reclutadora' | 'embudo',
   params: { desde?: string; hasta?: string; clienteId?: number; reclutadoraId?: number },
   accessToken: string,
@@ -124,22 +108,5 @@ export async function downloadReportPdf(
   if (params.reclutadoraId) query.set('reclutadoraId', String(params.reclutadoraId));
   const qs = query.toString();
 
-  const response = await fetch(`/descargar/reporte/${type}${qs ? `?${qs}` : ''}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    credentials: 'same-origin',
-  });
-
-  if (!response.ok) throw new Error('No se pudo generar el PDF del reporte');
-
-  const blob = await response.blob();
-  const name =
-    response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ??
-    `Reporte-${type}.pdf`;
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
+  return saveDownload(`/descargar/reporte/${type}${qs ? `?${qs}` : ''}`, accessToken, `Reporte-${type}.pdf`);
 }

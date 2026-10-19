@@ -1,4 +1,5 @@
 import { api } from './client';
+import { saveDownload } from './download';
 
 /** Mirrors `Topgrading.Api/DTOs/Snapshot`. Dates arrive as `yyyy-MM-dd`. */
 export type SnapshotHeader = {
@@ -122,62 +123,27 @@ export function toSheet(snapshot: Snapshot): SnapshotSheet {
   };
 }
 
-/**
- * Pide el PDF impreso en el servidor y lo entrega como descarga.
- *
- * Va por `fetch` y no por un enlace directo porque el token de acceso viaja en la cabecera: un
- * `<a href>` lo obligaría a ir en la URL, que es justo lo que la regla del proyecto prohíbe.
- */
-export async function downloadSheetPdf(
+/** El Snapshot de una persona como PDF, impreso en el servidor. */
+export function downloadSheetPdf(
   applicationId: number,
   options: { withDetail: boolean },
   accessToken: string,
 ): Promise<void> {
-  const response = await fetch(
+  return saveDownload(
     `/descargar/${applicationId}?detalle=${options.withDetail ? '1' : '0'}`,
-    { headers: { Authorization: `Bearer ${accessToken}` }, credentials: 'same-origin' },
+    accessToken,
+    `Assertive 360 Talent Profile ${applicationId}.pdf`,
   );
-
-  if (!response.ok) throw new Error('No se pudo generar el PDF');
-
-  const blob = await response.blob();
-  const name =
-    response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ??
-    `Assertive 360 Talent Profile ${applicationId}.pdf`;
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 /** La lámina comparativa como PDF. `detailed` son los candidatos que van con su trayectoria. */
-export async function downloadComparisonPdf(
+export function downloadComparisonPdf(
   ids: number[],
   detailed: number[],
   accessToken: string,
 ): Promise<void> {
   const query = new URLSearchParams({ ids: ids.join(','), detalle: detailed.join(',') });
-  const response = await fetch(`/descargar/comparar?${query}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    credentials: 'same-origin',
-  });
-
-  if (!response.ok) throw new Error('No se pudo generar el PDF');
-
-  const blob = await response.blob();
-  const name =
-    response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ??
-    'Comparativo.pdf';
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
+  return saveDownload(`/descargar/comparar?${query}`, accessToken, 'Comparativo.pdf');
 }
 
 /**
