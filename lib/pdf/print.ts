@@ -101,6 +101,22 @@ export async function printSheet(
   }
 }
 
+/**
+ * La dirección desde la que el navegador headless carga la hoja: el propio servidor, por HTTP y
+ * en el bucle local.
+ *
+ * Antes se armaba con el origen de la petición (`request.nextUrl.origin`). Detrás del proxy de
+ * Azure ese origen sale como `https://0.0.0.0:3000`: el esquema lo pone el proxy y el host es el
+ * HOSTNAME en el que escucha el contenedor. Chromium hablaba TLS contra un servidor que sólo
+ * habla HTTP y fallaba con ERR_SSL_PROTOCOL_ERROR, así que el PDF no salía nunca en producción.
+ * El servidor que imprime es el mismo que sirve la hoja: no hace falta salir a internet ni pasar
+ * otra vez por el proxy.
+ */
+export function sheetUrl(pathAndQuery: string): string {
+  const port = process.env.PORT || '3000';
+  return `http://127.0.0.1:${port}${pathAndQuery}`;
+}
+
 /** Cabeceras de una descarga que lleva el historial laboral de una persona. */
 export function pdfResponse(pdf: Uint8Array<ArrayBuffer>, name: string): Response {
   return new Response(pdf, {

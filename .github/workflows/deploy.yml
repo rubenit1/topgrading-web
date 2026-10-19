@@ -1,10 +1,16 @@
-# Despliegue del frontend a Azure App Service (nativo, Node).
+# Despliegue del frontend a Azure App Service como CONTENEDOR.
 #
-# Se publica la salida `standalone` de Next: sólo el servidor y las dependencias que realmente usa,
-# en vez de node_modules entero.
+# Fue nativo (Node) un tiempo y el PDF del Snapshot dejó de funcionar en silencio: el PDF se
+# imprime con Chromium dentro de este servicio, y App Service en modo código no trae las
+# bibliotecas nativas que Chromium necesita. El Dockerfile parte de la imagen de Playwright, que
+# sí las trae. No volver a nativo sin mover antes la impresión a otro lado.
 #
-# Ninguna URL viaja en el paquete: `API_ORIGIN` se lee en cada petición desde la configuración de
+# Ninguna URL viaja en la imagen: `API_ORIGIN` se lee en cada petición desde la configuración de
 # la aplicación (ver app/api/[...ruta]/route.ts).
+#
+# Autenticación con Azure por OIDC: GitHub no guarda ninguna contraseña. La identidad
+# `gh-topgrading-web-deploy` sólo puede subir imágenes a topgradingacrgt (AcrPush) y tocar esta
+# aplicación (Website Contributor), y sólo desde el environment `produccion` de este repo.
 
 name: Desplegar frontend
 
@@ -16,6 +22,13 @@ on:
 
 env:
   APP: topgrading-web-gt
+  RG: topgrading-rg
+  REGISTRY: topgradingacrgt
+  IMAGE: topgradingacrgt.azurecr.io/topgrading-web
+
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   pruebas:
@@ -36,35 +49,28 @@ jobs:
     environment: produccion
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+
+      - uses: azure/login@v2
         with:
-          node-version: '22'
-          cache: npm
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - run: npm ci
-      - run: npm run build
-
-      # `standalone` no copia ni `static` ni `public`: hay que ponerlos al lado del servidor o la
-      # aplicación arranca sin estilos ni imágenes.
-      - name: Armar el paquete
+      # La etiqueta es el commit, no `latest`: así se sabe qué corre y se puede volver atrás
+      # apuntando a la etiqueta anterior.
+      - name: Construir y subir la imagen
         run: |
-          mkdir -p paquete
-          cp -R .next/standalone/. paquete/
-          mkdir -p paquete/.next
-          cp -R .next/static paquete/.next/static
-          cp -R public paquete/public
+          az acr login --name "$REGISTRY"
+          docker build --platform linux/amd64 -t "$IMAGE:${GITHUB_SHA::7}" .
+          docker push "$IMAGE:${GITHUB_SHA::7}"
 
-      - uses: azure/webapps-deploy@v3
-        with:
-          app-name: ${{ env.APP }}
-          publish-profile: ${{ secrets.AZURE_PUBLISH_PROFILE }}
-          package: paquete
+      # App Service baja la imagen con su propia identidad (AcrPull), sin usuario ni clave.
+      - name: Apuntar la aplicación a la imagen nueva
+        run: |
+          az webapp config container set -g "$RG" -n "$APP" \
+            --container-image-name "$IMAGE:${GITHUB_SHA::7}"
+          az webapp restart -g "$RG" -n "$APP"
 
-      # El zip deploy no siempre reinicia el proceso Node: quedó sirviendo rutas nuevas junto con
-      # un layout viejo —una pantalla recién agregada daba 404 y no aparecía en el menú— hasta que
-      # se reinició a mano. Mientras no haya OIDC para usar `az` desde aquí, si algo recién
-      # agregado no aparece tras desplegar:
-      #     az webapp restart -g topgrading-rg -n topgrading-web-gt
       - name: Comprobar que quedó vivo
         run: |
           for i in $(seq 1 20); do
@@ -73,3 +79,15 @@ jobs:
             sleep 12
           done
           echo "El frontend no respondió 200 tras el despliegue"; exit 1
+
+      # Con un token inválido la hoja no carga y la ruta responde 502. Si responde 500 es que
+      # Chromium no arrancó, que es justo cómo se rompió el PDF la vez pasada sin que nadie lo viera.
+      - name: Comprobar que el PDF puede imprimirse
+        run: |
+          code=$(curl -s -o /dev/null -m 90 -w '%{http_code}' \
+            -H 'Authorization: Bearer token-de-prueba-invalido' \
+            "https://${APP}.azurewebsites.net/descargar/1?detalle=0" || true)
+          echo "descargar respondió $code"
+          if [ "$code" = "500" ] || [ "$code" = "000" ]; then
+            echo "Chromium no arranca en el contenedor: el PDF está roto"; exit 1
+          fi

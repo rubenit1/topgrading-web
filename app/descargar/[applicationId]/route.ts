@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { bearerFrom, fileName, pdfResponse, printSheet } from '@/lib/pdf/print';
+import { bearerFrom, fileName, pdfResponse, printSheet, sheetUrl } from '@/lib/pdf/print';
 
 /**
  * El Snapshot de una persona, como PDF.
@@ -32,7 +32,7 @@ export async function GET(
   }
 
   const withDetail = request.nextUrl.searchParams.get('detalle') !== '0';
-  const result = await printSheet(`${request.nextUrl.origin}/hoja/${id}`, token, withDetail);
+  const result = await printSheet(sheetUrl(`/hoja/${id}`), token, withDetail);
 
   if (!result.ok) {
     return Response.json({ title: result.title, status: result.status }, { status: result.status });

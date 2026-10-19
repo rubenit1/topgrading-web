@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { bearerFrom, fileName, pdfResponse, printSheet } from '@/lib/pdf/print';
+import { bearerFrom, fileName, pdfResponse, printSheet, sheetUrl } from '@/lib/pdf/print';
 
 /**
  * La lámina comparativa como PDF: la terna de una vacante en una hoja.
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 
   // `detalle` lleva los ids de quienes van con su trayectoria escrita; la lámina lo respeta.
   const detailed = request.nextUrl.searchParams.get('detalle') ?? '';
-  const url = `${request.nextUrl.origin}/hoja/comparar?ids=${ids.join(',')}&detalle=${detailed}`;
+  const url = sheetUrl(`/hoja/comparar?ids=${ids.join(',')}&detalle=${detailed}`);
 
   const result = await printSheet(url, token, detailed !== '');
 

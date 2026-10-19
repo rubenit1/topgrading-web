@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { bearerFrom, fileName, pdfResponse, printSheet } from '@/lib/pdf/print';
+import { bearerFrom, fileName, pdfResponse, printSheet, sheetUrl } from '@/lib/pdf/print';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,7 @@ export async function GET(
   }
 
   const searchParams = request.nextUrl.searchParams.toString();
-  const targetUrl = `${request.nextUrl.origin}/hoja/reporte/${tipo}${searchParams ? `?${searchParams}` : ''}`;
+  const targetUrl = sheetUrl(`/hoja/reporte/${tipo}${searchParams ? `?${searchParams}` : ''}`);
 
   const result = await printSheet(targetUrl, token, { landscape: false });
 
