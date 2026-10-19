@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 
   // `detalle` lleva los ids de quienes van con su trayectoria escrita; la lámina lo respeta.
   const detailed = request.nextUrl.searchParams.get('detalle') ?? '';
-  const url = sheetUrl(`/hoja/comparar?ids=${ids.join(',')}&detalle=${detailed}`);
+  const url = sheetUrl(`/hoja/comparar?ids=${ids.join(',')}&detalle=${encodeURIComponent(detailed)}`);
 
   const result = await printSheet(url, token, detailed !== '');
 

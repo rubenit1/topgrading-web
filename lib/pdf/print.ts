@@ -111,6 +111,10 @@ export async function printSheet(
  * habla HTTP y fallaba con ERR_SSL_PROTOCOL_ERROR, así que el PDF no salía nunca en producción.
  * El servidor que imprime es el mismo que sirve la hoja: no hace falta salir a internet ni pasar
  * otra vez por el proxy.
+ *
+ * Depende de que Chromium no promueva a https las peticiones a loopback: la CSP lleva
+ * `upgrade-insecure-requests` (next.config.ts). Hoy no las promueve; si un Chromium futuro lo
+ * hiciera, el PDF volvería a fallar con el mismo error, y la comprobación del despliegue lo vería.
  */
 export function sheetUrl(pathAndQuery: string): string {
   const port = process.env.PORT || '3000';

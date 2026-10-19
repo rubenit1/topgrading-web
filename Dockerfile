@@ -26,6 +26,10 @@ RUN npm run build
 
 # ── ejecución ─────────────────────────────────────────────────────────────────
 FROM base AS runner
+# El commit que se está construyendo; /version lo devuelve para que el despliegue confirme que
+# responde la imagen nueva.
+ARG GIT_SHA=desconocido
+ENV GIT_SHA=$GIT_SHA
 WORKDIR /app
 
 ENV NODE_ENV=production

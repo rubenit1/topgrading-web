@@ -26,9 +26,15 @@ env:
   REGISTRY: topgradingacrgt
   IMAGE: topgradingacrgt.azurecr.io/topgrading-web
 
+# id-token sólo en `publicar`: `pruebas` corre `npm ci`, con scripts de terceros, y no tiene por
+# qué poder pedir un token OIDC.
 permissions:
   contents: read
-  id-token: write
+
+# Dos pushes seguidos no se cruzan: el segundo espera, así nunca queda desplegado el más viejo.
+concurrency:
+  group: deploy-produccion
+  cancel-in-progress: false
 
 jobs:
   pruebas:
@@ -47,6 +53,9 @@ jobs:
     needs: pruebas
     runs-on: ubuntu-latest
     environment: produccion
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
 
@@ -56,38 +65,50 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      # La etiqueta es el commit, no `latest`: así se sabe qué corre y se puede volver atrás
-      # apuntando a la etiqueta anterior.
+      # La etiqueta es el commit completo, no `latest`: se cruza directo con el historial y se puede
+      # volver atrás apuntando a la anterior.
       - name: Construir y subir la imagen
         run: |
           az acr login --name "$REGISTRY"
-          docker build --platform linux/amd64 -t "$IMAGE:${GITHUB_SHA::7}" .
-          docker push "$IMAGE:${GITHUB_SHA::7}"
+          docker build --platform linux/amd64 --build-arg GIT_SHA="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
+          docker push "$IMAGE:$GITHUB_SHA"
+
+      # Se anota la imagen que corre ahora para poder volver a ella si la nueva no responde.
+      - name: Recordar la imagen anterior
+        run: |
+          echo "PREVIOUS=$(az webapp config show -g "$RG" -n "$APP" --query linuxFxVersion -o tsv | sed 's/^DOCKER|//')" >> "$GITHUB_ENV"
 
       # App Service baja la imagen con su propia identidad (AcrPull), sin usuario ni clave.
+      # `container set` ya reinicia la aplicación.
       - name: Apuntar la aplicación a la imagen nueva
-        run: |
-          az webapp config container set -g "$RG" -n "$APP" \
-            --container-image-name "$IMAGE:${GITHUB_SHA::7}"
-          az webapp restart -g "$RG" -n "$APP"
+        run: az webapp config container set -g "$RG" -n "$APP" --container-image-name "$IMAGE:$GITHUB_SHA"
 
-      - name: Comprobar que quedó vivo
+      # El contenedor viejo sigue atendiendo mientras el nuevo arranca: un 200 de /ingresar no dice
+      # cuál respondió. /version sí.
+      - name: Comprobar que responde la imagen nueva
         run: |
-          for i in $(seq 1 20); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "https://${APP}.azurewebsites.net/ingresar" || true)
-            if [ "$code" = "200" ]; then echo "frontend OK"; exit 0; fi
-            sleep 12
+          for i in $(seq 1 30); do
+            sha=$(curl -s -m 20 "https://${APP}.azurewebsites.net/version" | sed -n 's/.*"sha":"\([0-9a-f]*\)".*/\1/p' || true)
+            if [ "$sha" = "$GITHUB_SHA" ]; then echo "responde $sha"; exit 0; fi
+            sleep 15
           done
-          echo "El frontend no respondió 200 tras el despliegue"; exit 1
+          echo "La imagen nueva no quedó respondiendo"; exit 1
 
-      # Con un token inválido la hoja no carga y la ruta responde 502. Si responde 500 es que
-      # Chromium no arrancó, que es justo cómo se rompió el PDF la vez pasada sin que nadie lo viera.
+      # Con un token inválido la hoja arranca, no carga y la ruta responde 502 con ese título
+      # exacto: eso prueba que Chromium abrió la página. Cualquier otra respuesta es un fallo, incluido
+      # un 502 del frente de Azure (contenedor caído), que no trae ese cuerpo.
       - name: Comprobar que el PDF puede imprimirse
         run: |
-          code=$(curl -s -o /dev/null -m 90 -w '%{http_code}' \
+          code=$(curl -s -o body.json -m 90 -w '%{http_code}' \
             -H 'Authorization: Bearer token-de-prueba-invalido' \
             "https://${APP}.azurewebsites.net/descargar/1?detalle=0" || true)
-          echo "descargar respondió $code"
-          if [ "$code" = "500" ] || [ "$code" = "000" ]; then
-            echo "Chromium no arranca en el contenedor: el PDF está roto"; exit 1
+          echo "descargar respondió $code: $(head -c 200 body.json)"
+          if [ "$code" != "502" ] || ! grep -q 'La hoja no se pudo cargar' body.json; then
+            echo "El PDF no se puede imprimir en el contenedor"; exit 1
           fi
+
+      - name: Volver a la imagen anterior
+        if: failure() && env.PREVIOUS != ''
+        run: |
+          echo "Volviendo a $PREVIOUS"
+          az webapp config container set -g "$RG" -n "$APP" --container-image-name "$PREVIOUS"
