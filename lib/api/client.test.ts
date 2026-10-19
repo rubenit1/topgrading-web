@@ -93,4 +93,38 @@ describe('API Client & Token Refresh', () => {
     expect(mockHandler).toHaveBeenCalledTimes(1);
     expect(hasAccessToken()).toBe(true);
   });
+
+  function unauthorizedThenOk() {
+    let calls = 0;
+    return vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      calls++;
+      return (calls === 1
+        ? { status: 401, ok: false, text: async () => '' }
+        : { status: 200, ok: true, text: async () => JSON.stringify({ permissions: [] }) }) as unknown as Response;
+    });
+  }
+
+  test('/auth/me con el token vencido se renueva y se repite, como cualquier pedido', async () => {
+    setAccessToken('expired-token');
+    const handler = vi.fn().mockResolvedValue({ accessToken: 'refreshed-token' });
+    setRefreshHandler(handler);
+    const fetchSpy = unauthorizedThenOk();
+
+    await expect(api.get('/auth/me')).resolves.toEqual({ permissions: [] });
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  test.each(['/auth/login', '/auth/refresh', '/auth/logout'])(
+    '%s no se renueva ante un 401: es la sesión misma',
+    async (path) => {
+      const handler = vi.fn().mockResolvedValue({ accessToken: 'refreshed-token' });
+      setRefreshHandler(handler);
+      const fetchSpy = unauthorizedThenOk();
+
+      await expect(api.post(path)).rejects.toBeDefined();
+      expect(handler).not.toHaveBeenCalled();
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    },
+  );
 });

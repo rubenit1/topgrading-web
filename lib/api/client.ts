@@ -76,6 +76,9 @@ function withOriginLock(work: () => Promise<RefreshResult>): Promise<RefreshResu
   return navigator.locks.request('topgrading-refresh', work) as unknown as Promise<RefreshResult>;
 }
 
+/** Las rutas que crean, renuevan o cierran la sesión: un 401 ahí no se arregla renovando. */
+const SESSION_ROUTES = new Set(['/auth/login', '/auth/refresh', '/auth/logout']);
+
 type RequestOptions = {
   method?: string;
   body?: unknown;
@@ -109,10 +112,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   // An expired access token is ordinary — they last minutes by design. Renew and replay once.
   //
-  // Nunca para las rutas de autenticación. `/auth/refresh` responde 401 cuando no hay sesión, y
-  // reintentarlo dispara un refresh que espera al refresh en curso: se espera a sí mismo y la
-  // aplicación se queda cargando para siempre. Es lo que pasaba al abrir la página sin sesión.
-  if (response.status === 401 && !retrying && !path.startsWith('/auth/')) {
+  // Nunca para las rutas que manejan la sesión misma. `/auth/refresh` responde 401 cuando no hay
+  // sesión, y reintentarlo dispara un refresh que espera al refresh en curso: se espera a sí mismo
+  // y la aplicación se queda cargando para siempre. Es lo que pasaba al abrir la página sin sesión.
+  // El resto de `/auth/*` (`/auth/me` sobre todo) es un pedido como cualquiera: con el token
+  // vencido se renueva y se repite, o la barra lateral se quedaría sin permisos.
+  if (response.status === 401 && !retrying && !SESSION_ROUTES.has(path)) {
     const renewed = await ensureFreshToken();
     if (renewed) {
       setAccessToken(renewed.accessToken);
