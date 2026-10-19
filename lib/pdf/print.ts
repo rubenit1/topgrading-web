@@ -26,6 +26,9 @@ import { chromium, type Browser, type BrowserContext } from 'playwright-core';
 /** Si tarda más que esto, algo se atoró: mejor un error que una petición colgada. */
 const RENDER_TIMEOUT_MS = 20_000;
 
+/** Tope para esperar foto, imágenes y fuente una vez que la hoja dijo estar lista. */
+const ASSETS_TIMEOUT_MS = 8_000;
+
 /**
  * Cuánto dura vivo el navegador sin descargas. Abrir Chromium cuesta unos dos segundos en el plan
  * B1 (un núcleo) y se pagaba en cada PDF; tenerlo tibio lo evita (medido: 2078 ms → 0). Pasado
@@ -53,25 +56,24 @@ function launch(): Promise<Browser> {
 
 /**
  * El navegador compartido. Una sola promesa: dos descargas a la vez esperan el mismo arranque en
- * lugar de abrir dos Chromium. Si se cayó, el siguiente pedido abre otro.
+ * lugar de abrir dos Chromium. Si se cayó o no pudo abrir, el siguiente pedido abre otro.
  */
 async function getBrowser(): Promise<Browser> {
   if (idleTimer) clearTimeout(idleTimer);
-  if (shared) {
-    const browser = await shared.catch(() => null);
+  const current = shared;
+  if (current) {
+    const browser = await current.catch(() => null);
     if (browser?.isConnected()) return browser;
+    // Mientras se esperaba, otra descarga pudo haber abierto uno nuevo: se usa ese. Sin esto, las
+    // que esperaban un arranque fallido abrían cada una el suyo y el primero quedaba huérfano,
+    // ocupando memoria hasta reiniciar el contenedor.
+    if (shared !== current) return getBrowser();
   }
   const starting = launch();
   shared = starting;
-  starting
-    .then((browser) =>
-      browser.on('disconnected', () => {
-        if (shared === starting) shared = null;
-      }),
-    )
-    .catch(() => {
-      if (shared === starting) shared = null;
-    });
+  starting.catch(() => {
+    if (shared === starting) shared = null;
+  });
   return starting;
 }
 
@@ -156,6 +158,28 @@ export async function printSheet(
     if (await page.$('[data-sheet-ready="error"]')) {
       return { ok: false, status: 502, title: 'La hoja no se pudo cargar', timing: clock.header() };
     }
+
+    // `data-sheet-ready` dice que los datos y las leyendas están, no que llegaron la foto, las
+    // imágenes ni la fuente. Con `networkidle` eso se esperaba sin decirlo; ahora se espera a
+    // propósito. `eager` porque una imagen diferida fuera de la ventana no carga nunca y la espera
+    // se colgaría. Con tope propio: una imagen rota no puede trabar el PDF.
+    await page.evaluate(async (limitMs) => {
+      const images = Array.from(document.images);
+      for (const image of images) image.loading = 'eager';
+      const settled = Promise.all([
+        document.fonts.ready,
+        ...images.map((image) =>
+          image.complete
+            ? null
+            : new Promise((resolve) => {
+                image.addEventListener('load', resolve, { once: true });
+                image.addEventListener('error', resolve, { once: true });
+              }),
+        ),
+      ]);
+      await Promise.race([settled, new Promise((resolve) => setTimeout(resolve, limitMs))]);
+    }, ASSETS_TIMEOUT_MS);
+    clock.mark('imagenes');
 
     const pdf = await page.pdf({
       format: 'A4',
