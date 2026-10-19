@@ -14,6 +14,22 @@ export type Session = {
   mustChangePassword: boolean;
 };
 
+/**
+ * Quién es y qué puede hacer, según la API en este momento. Los permisos son los efectivos: los del
+ * rol más los ajustes por persona que se hacen en Usuarios, así que pueden cambiar sin que cambie el
+ * rol ni el token. Por eso se piden aparte y no se leen del JWT.
+ */
+export type Me = {
+  fullName: string;
+  role: RoleCode;
+  mustChangePassword: boolean;
+  permissions: string[];
+};
+
+export function me(): Promise<Me> {
+  return api.get<Me>('/auth/me');
+}
+
 export function login(email: string, password: string): Promise<Session> {
   return api.post<Session>('/auth/login', { email, password });
 }

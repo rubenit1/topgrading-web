@@ -9,9 +9,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ensureFreshToken, setAccessToken, setRefreshHandler } from '@/lib/api/client';
 import * as auth from '@/lib/api/auth';
 import type { RoleCode, Session } from '@/lib/api/auth';
+import { authKeys } from './keys';
 
 export type SessionUser = {
   id?: number;
@@ -51,6 +53,7 @@ const SessionContext = createContext<SessionState | null>(null);
  * what someone is allowed to have.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   /** When the current access token dies. Drives the renewal below. */
@@ -67,14 +70,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       mustChangePassword: session.mustChangePassword,
     };
     setUser(next);
+    // Cada login y cada refresh vuelven a preguntar qué puede hacer: entre un token y el siguiente
+    // la Admin pudo haberle quitado o dado un permiso en Usuarios, y el token no lo dice.
+    void queryClient.invalidateQueries({ queryKey: authKeys.meAll });
     return next;
-  }, []);
+  }, [queryClient]);
 
   const drop = useCallback(() => {
     setAccessToken(null);
     setUser(null);
     setExpiresAt(null);
-  }, []);
+    // Que la próxima persona en esta máquina no herede, ni por un instante, lo que veía la anterior.
+    queryClient.removeQueries({ queryKey: authKeys.meAll });
+  }, [queryClient]);
 
   /**
    * Renew a minute before expiry rather than waiting for a 401. The retry on 401 is the safety
@@ -172,6 +180,11 @@ export function useSession(): SessionState {
   return context;
 }
 
+/**
+ * El rol sólo separa dos áreas: la del candidato y la del equipo. Qué ve cada quien dentro del área
+ * del equipo lo deciden sus permisos (ver `lib/auth/permissions.ts`), nunca el rol: la Admin puede
+ * darle o quitarle permisos a una persona sin cambiarle el rol.
+ */
 export const isStaff = (role: RoleCode) => role === 'ADMIN' || role === 'RECRUITER';
 export const isAdmin = (role: RoleCode) => role === 'ADMIN';
 export const isCandidate = (role: RoleCode) => role === 'CANDIDATE';
