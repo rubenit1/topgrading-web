@@ -186,7 +186,6 @@ export function useSession(): SessionState {
  * darle o quitarle permisos a una persona sin cambiarle el rol.
  */
 export const isStaff = (role: RoleCode) => role === 'ADMIN' || role === 'RECRUITER';
-export const isAdmin = (role: RoleCode) => role === 'ADMIN';
 export const isCandidate = (role: RoleCode) => role === 'CANDIDATE';
 
 /** Where each role belongs when it lands on a page that is not theirs. */

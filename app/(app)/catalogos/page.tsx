@@ -18,7 +18,8 @@ import {
 } from '@/lib/api/catalog';
 import { QuestionList, QuestionReadList, type UnsavedEdit } from '@/components/catalog/QuestionList';
 import { trainabilityLabel } from '@/components/catalog/trainability';
-import { isAdmin, useSession } from '@/lib/auth/session';
+import { Perm } from '@/lib/auth/perm';
+import { useCan } from '@/lib/auth/permissions';
 import {
   Button,
   EmptyState,
@@ -36,8 +37,8 @@ function CatalogContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { user } = useSession();
-  const admin = user !== null && isAdmin(user.role);
+  const can = useCan();
+  const admin = can(Perm.catalogManage);
 
   const activeTab = searchParams.get('tab') === 'clientes' ? 'clientes' : 'competencias';
 

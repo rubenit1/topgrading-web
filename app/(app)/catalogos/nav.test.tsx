@@ -1,15 +1,24 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AppLayout from '../layout';
 import CatalogLayout from './layout';
 import ClientsLayout from './clientes/layout';
-import * as sessionModule from '../../../lib/auth/session';
-import type { RoleCode } from '../../../lib/api/auth';
+import { Perm } from '../../../lib/auth/perm';
+import {
+  ADMIN_PERMISSIONS,
+  RECRUITER_PERMISSIONS,
+  renderInStaffArea,
+  renderWithClient,
+  signInWith,
+  without,
+} from '@/test/session';
+
+const replace = vi.fn();
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace }),
   usePathname: () => '/vacantes',
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -17,63 +26,76 @@ vi.mock('next/navigation', () => ({
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  replace.mockReset();
 });
 
-function signInAs(role: RoleCode) {
-  vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-    user: { id: 1, fullName: 'Prueba', role, mustChangePassword: false },
-    loading: false,
-    signIn: vi.fn(),
-    signOut: vi.fn(),
-    clearPasswordChangeRequirement: vi.fn(),
-  });
+async function sidebarLinks() {
+  await screen.findByRole('link', { name: 'Tablero' });
+  return screen
+    .getAllByRole('link')
+    .map((link) => link.textContent)
+    .filter((text) => text && !text.includes('Saltar'));
 }
 
-const catalogLink = () =>
-  screen.getAllByRole('link').find((link) => link.getAttribute('href') === '/catalogos');
+describe('Barra lateral: un enlace por pantalla que la API dejaría cargar', () => {
+  it('la reclutadora con los permisos de su rol ve todo menos Usuarios', async () => {
+    signInWith(RECRUITER_PERMISSIONS);
+    renderWithClient(<AppLayout>contenido</AppLayout>);
 
-describe('Barra lateral: el catálogo', () => {
-  it('la Admin lo ve como Catálogos', () => {
-    signInAs('ADMIN');
-    render(<AppLayout>contenido</AppLayout>);
-
-    expect(catalogLink()?.textContent).toBe('Catálogos');
-    expect(screen.getByRole('link', { name: 'Usuarios' })).toBeDefined();
+    expect(await sidebarLinks()).toEqual(['Tablero', 'Vacantes', 'Candidatos', 'Reportes', 'Catálogos']);
   });
 
-  it('la reclutadora también lo ve, con el nombre de lo que va a encontrar', () => {
-    signInAs('RECRUITER');
-    render(<AppLayout>contenido</AppLayout>);
+  it('la Admin ve también Usuarios', async () => {
+    signInWith(ADMIN_PERMISSIONS, { role: 'ADMIN' });
+    renderWithClient(<AppLayout>contenido</AppLayout>);
 
-    expect(catalogLink()?.textContent).toBe('Competencias');
-    expect(screen.queryByRole('link', { name: 'Usuarios' })).toBeNull();
+    expect(await sidebarLinks()).toContain('Usuarios');
+  });
+
+  it('decide el permiso, no el rol: una Admin sin USER_READ no ve Usuarios', async () => {
+    signInWith(without(ADMIN_PERMISSIONS, Perm.userRead, Perm.reportRead), { role: 'ADMIN' });
+    renderWithClient(<AppLayout>contenido</AppLayout>);
+
+    const links = await sidebarLinks();
+    expect(links).not.toContain('Usuarios');
+    expect(links).not.toContain('Reportes');
+  });
+
+  it('una reclutadora a la que le dieron USER_READ ve Usuarios', async () => {
+    signInWith([...RECRUITER_PERMISSIONS, Perm.userRead]);
+    renderWithClient(<AppLayout>contenido</AppLayout>);
+
+    expect(await sidebarLinks()).toContain('Usuarios');
+  });
+
+  it('el tablero queda siempre: es el inicio del área', async () => {
+    signInWith([]);
+    renderWithClient(<AppLayout>contenido</AppLayout>);
+
+    expect(await sidebarLinks()).toEqual(['Tablero']);
   });
 });
 
 describe('Rutas del catálogo', () => {
-  it('la reclutadora entra al catálogo pero no a las fichas de empresas', () => {
-    signInAs('RECRUITER');
-    render(
-      <>
-        <CatalogLayout><span>competencias visibles</span></CatalogLayout>
-        <ClientsLayout><span>empresa visible</span></ClientsLayout>
-      </>,
-    );
+  it('con CATALOG_READ se entra al catálogo', async () => {
+    signInWith([Perm.catalogRead]);
+    renderInStaffArea(<CatalogLayout><span>catálogo visible</span></CatalogLayout>);
 
-    expect(screen.getByText('competencias visibles')).toBeDefined();
-    expect(screen.queryByText('empresa visible')).toBeNull();
+    expect(await screen.findByText('catálogo visible')).toBeDefined();
   });
 
-  it('la Admin entra a las dos', () => {
-    signInAs('ADMIN');
-    render(
-      <>
-        <CatalogLayout><span>competencias visibles</span></CatalogLayout>
-        <ClientsLayout><span>empresa visible</span></ClientsLayout>
-      </>,
-    );
+  it('sin CATALOG_READ se vuelve al inicio', async () => {
+    signInWith(without(RECRUITER_PERMISSIONS, Perm.catalogRead));
+    renderInStaffArea(<CatalogLayout><span>catálogo visible</span></CatalogLayout>);
 
-    expect(screen.getByText('competencias visibles')).toBeDefined();
-    expect(screen.getByText('empresa visible')).toBeDefined();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(screen.queryByText('catálogo visible')).toBeNull();
+  });
+
+  it('las fichas de empresa piden permiso propio', async () => {
+    signInWith(ADMIN_PERMISSIONS, { role: 'ADMIN' });
+    renderInStaffArea(<ClientsLayout><span>empresa visible</span></ClientsLayout>);
+
+    expect(await screen.findByText('empresa visible')).toBeDefined();
   });
 });

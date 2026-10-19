@@ -1,8 +1,12 @@
 'use client';
 
-import { RequireRole } from '@/components/auth/RequireRole';
+import { RequirePermission } from '@/components/auth/RequirePermission';
+import { Perm } from '@/lib/auth/perm';
 
-/** Sólo Admin, igual que la API: todas las escrituras de esta pantalla son AdminOnly. */
+/**
+ * Ver las cuentas pide USER_READ (`GET /user`). Crear, dar de baja y restablecer contraseñas pide
+ * USER_MANAGE, y cambiar los permisos de alguien PERMISSION_MANAGE: lo decide cada control.
+ */
 export default function UsuariosLayout({ children }: { children: React.ReactNode }) {
-  return <RequireRole allow={['ADMIN']}>{children}</RequireRole>;
+  return <RequirePermission perm={Perm.userRead}>{children}</RequirePermission>;
 }

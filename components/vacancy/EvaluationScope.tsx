@@ -36,12 +36,20 @@ export function EvaluationScope({
   vacancyId,
   templateName,
   open,
+  canEditCompetencies,
+  canEditCulture,
   hasApplications,
 }: {
   vacancyId: number;
   /** Null en las vacantes creadas eligiendo competencias, sin plantilla. */
   templateName: string | null;
   open: boolean;
+  /**
+   * Si la API le aceptaría a esta persona cambiar cada parte. Sin el permiso la sección se lee igual
+   * que la de un proceso cerrado: se ve qué se evalúa, sin botón para cambiarlo.
+   */
+  canEditCompetencies: boolean;
+  canEditCulture: boolean;
   /** Undefined while the shortlist is still loading. */
   hasApplications: boolean | undefined;
 }) {
@@ -63,8 +71,12 @@ export function EvaluationScope({
         </p>
       </div>
 
-      <Competencies vacancyId={vacancyId} open={open} hasApplications={hasApplications} />
-      <CultureQuestions vacancyId={vacancyId} open={open} />
+      <Competencies
+        vacancyId={vacancyId}
+        editable={open && canEditCompetencies}
+        hasApplications={hasApplications}
+      />
+      <CultureQuestions vacancyId={vacancyId} editable={open && canEditCulture} />
     </section>
   );
 }
@@ -73,11 +85,12 @@ export function EvaluationScope({
 
 function Competencies({
   vacancyId,
-  open,
+  editable,
   hasApplications,
 }: {
   vacancyId: number;
-  open: boolean;
+  /** Proceso abierto y permiso para cambiarlo. */
+  editable: boolean;
   hasApplications: boolean | undefined;
 }) {
   const queryClient = useQueryClient();
@@ -96,7 +109,7 @@ function Competencies({
   // A vacancy with nobody in it yet is being configured right now, so the section opens itself.
   // `editing` stays null until the recruiter decides, and `hasApplications` settles when the
   // shortlist lands — no effect needed.
-  const isEditing = open && (editing ?? hasApplications === false);
+  const isEditing = editable && (editing ?? hasApplications === false);
 
   /**
    * Se pide el catálogo COMPLETO, inactivas incluidas, y después se filtran.
@@ -239,7 +252,7 @@ function Competencies({
           {total === 1 ? '1 competencia' : `${total} competencias`}
         </p>
 
-        {open && !isEditing && (
+        {editable && !isEditing && (
           // El "listo, se guardó" se limpia al volver a editar, no al cancelar: si no, entrar y
           // salir sin tocar nada lo hacía reaparecer como si se acabara de guardar.
           <Button
@@ -647,7 +660,7 @@ function matchesTerm(item: Competency, needle: string): boolean {
  * endpoint returns `frozen: true` when answers exist in application_culture_answer, so the form is
  * locked upfront and the edit button is disabled/hidden from the start.
  */
-function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolean }) {
+function CultureQuestions({ vacancyId, editable }: { vacancyId: number; editable: boolean }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [drafts, setDrafts] = useState<string[] | null>(null);
@@ -738,7 +751,7 @@ function CultureQuestions({ vacancyId, open }: { vacancyId: number; open: boolea
               ? '1 pregunta de cultura'
               : `${baseline.length} preguntas de cultura`}
         </p>
-        {open && !editing && !isFrozen && questions.isSuccess && (
+        {editable && !editing && !isFrozen && questions.isSuccess && (
           <Button
             onClick={() => {
               setSaved(false);

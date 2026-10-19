@@ -2,6 +2,7 @@
 import React from 'react';
 import { act, cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RECRUITER_PERMISSIONS, seedPermissions } from '@/test/session';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CandidatoPage from './page';
 import * as candidateApi from '@/lib/api/candidate';
@@ -25,6 +26,7 @@ function renderWithClient(ui: React.ReactElement) {
       },
     },
   });
+  seedPermissions(queryClient, RECRUITER_PERMISSIONS);
   return render(
     <QueryClientProvider client={queryClient}>
       {ui}

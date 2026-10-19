@@ -8,6 +8,7 @@ import * as vacancyApi from '../../../lib/api/vacancy';
 import * as catalogApi from '../../../lib/api/catalog';
 import { ApiError } from '../../../lib/api/client';
 import { ErrorCode } from '../../../lib/api/problem';
+import { RECRUITER_PERMISSIONS, seedPermissions } from '@/test/session';
 
 const mockPush = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -82,6 +83,7 @@ function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  seedPermissions(queryClient, RECRUITER_PERMISSIONS);
   return render(
     <QueryClientProvider client={queryClient}>
       <VacanciesPage />

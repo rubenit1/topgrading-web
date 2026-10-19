@@ -1,6 +1,6 @@
 'use client';
 
-import { RequireRole } from '@/components/auth/RequireRole';
+import { RequireArea } from '@/components/auth/RequireArea';
 import './sheet.css';
 
 /**
@@ -15,5 +15,5 @@ import './sheet.css';
  * the printed result by e-mail.
  */
 export default function SheetLayout({ children }: { children: React.ReactNode }) {
-  return <RequireRole allow={['ADMIN', 'RECRUITER']}>{children}</RequireRole>;
+  return <RequireArea area="staff">{children}</RequireArea>;
 }

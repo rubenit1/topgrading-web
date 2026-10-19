@@ -16,6 +16,8 @@ import {
   TableSkeleton,
   TextInput,
 } from '@/components/ui/Ui';
+import { Perm } from '@/lib/auth/perm';
+import { useCan } from '@/lib/auth/permissions';
 import styles from './page.module.css';
 
 /**
@@ -44,6 +46,9 @@ function CandidatesList() {
     return () => clearTimeout(timer);
   }, [term]);
 
+  // Registrar es `POST /candidate/create` (CANDIDATE_CREATE).
+  const canCreate = useCan()(Perm.candidateCreate);
+
   const candidates = useQuery({
     queryKey: candidateKeys.search(query),
     queryFn: () => searchCandidates(query),
@@ -55,10 +60,12 @@ function CandidatesList() {
         title="Candidatos"
         subtitle="Una persona vive una sola vez en la base, aunque participe en varios procesos. Cada proceso arranca de cero: su historial se llena de nuevo."
         actions={
-          <Link href="/candidatos/nuevo" className={styles.actionButton}>
-            <Plus size={16} aria-hidden />
-            Nuevo candidato
-          </Link>
+          canCreate && (
+            <Link href="/candidatos/nuevo" className={styles.actionButton}>
+              <Plus size={16} aria-hidden />
+              Nuevo candidato
+            </Link>
+          )
         }
       />
 
@@ -83,8 +90,12 @@ function CandidatesList() {
             title={query ? `Nadie coincide con "${query}"` : 'Todavía no hay candidatos'}
             body={
               query
-                ? 'Probá con el DPI completo o con parte del nombre. Si es la primera vez que participa, se inscribe desde la vacante o con el botón Nuevo candidato.'
-                : 'Los candidatos se inscriben desde una vacante o con el botón Nuevo candidato: ahí se les crea la cuenta y se les envía el acceso.'
+                ? canCreate
+                  ? 'Probá con el DPI completo o con parte del nombre. Si es la primera vez que participa, se registra con el botón Nuevo candidato.'
+                  : 'Probá con el DPI completo o con parte del nombre.'
+                : canCreate
+                  ? 'Los candidatos se registran con el botón Nuevo candidato: ahí se les crea la cuenta y se les envía el acceso.'
+                  : 'Cuando alguien del equipo registre candidatos, vas a poder buscarlos aquí.'
             }
           />
         }

@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CatalogPage from './page';
 import * as catalogApi from '../../../lib/api/catalog';
-import * as sessionModule from '../../../lib/auth/session';
-import type { RoleCode } from '../../../lib/api/auth';
+import type { PermCode } from '../../../lib/auth/perm';
+import { ADMIN_PERMISSIONS, RECRUITER_PERMISSIONS, seedPermissions } from '@/test/session';
 import type { Competency } from '../../../lib/api/catalog';
 
 let searchParams = new URLSearchParams();
@@ -23,16 +23,14 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   searchParams = new URLSearchParams();
+  granted = RECRUITER_PERMISSIONS;
 });
 
-function signInAs(role: RoleCode) {
-  vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-    user: { id: 1, fullName: 'Prueba', role, mustChangePassword: false },
-    loading: false,
-    signIn: vi.fn(),
-    signOut: vi.fn(),
-    clearPasswordChangeRequirement: vi.fn(),
-  });
+/** Los permisos que devuelve /auth/me para esta prueba. Nada se decide por el rol. */
+let granted: readonly PermCode[] = RECRUITER_PERMISSIONS;
+
+function signInWith(permissions: readonly PermCode[]) {
+  granted = permissions;
 }
 
 function competency(overrides: Partial<Competency>): Competency {
@@ -68,6 +66,7 @@ function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  seedPermissions(queryClient, granted);
   return render(
     <QueryClientProvider client={queryClient}>
       <CatalogPage />
@@ -77,7 +76,7 @@ function renderPage() {
 
 describe('Catálogo de competencias: quién puede qué', () => {
   it('la reclutadora lee definiciones y preguntas sin un solo control de escritura', async () => {
-    signInAs('RECRUITER');
+    signInWith(RECRUITER_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([
       { id: 7, competencyId: 1, questionText: '¿Qué aprendió más rápido que sus colegas?', sortOrder: 1, active: true },
@@ -103,7 +102,7 @@ describe('Catálogo de competencias: quién puede qué', () => {
   });
 
   it('la reclutadora que llega con ?tab=clientes ve competencias, no empresas', async () => {
-    signInAs('RECRUITER');
+    signInWith(RECRUITER_PERMISSIONS);
     searchParams = new URLSearchParams('tab=clientes');
     const clients = vi.spyOn(catalogApi, 'listClients').mockResolvedValue([]);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
@@ -115,7 +114,7 @@ describe('Catálogo de competencias: quién puede qué', () => {
   });
 
   it('la Admin ve las pestañas y todos los controles de escritura', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([
       { id: 7, competencyId: 1, questionText: '¿Qué aprendió más rápido que sus colegas?', sortOrder: 1, active: true },
@@ -136,7 +135,7 @@ describe('Catálogo de competencias: quién puede qué', () => {
 
 describe('Entrenabilidad', () => {
   it('lleva etiqueta, se abrevia desde el código y muestra una raya cuando no hay dato', async () => {
-    signInAs('RECRUITER');
+    signInWith(RECRUITER_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue([
       ...catalogue,
       competency({ id: 3, number: 20, name: 'Iniciativa', trainabilityCode: 'EASY', trainabilityName: 'Relativamente fácil de cambiar' }),
@@ -160,7 +159,7 @@ describe('Entrenabilidad', () => {
 
 describe('La pantalla dice su trabajo', () => {
   it('el subtítulo cambia según quién la usa, y el título va antes que las pestañas', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     renderPage();
 
@@ -171,7 +170,7 @@ describe('La pantalla dice su trabajo', () => {
 
     cleanup();
     vi.restoreAllMocks();
-    signInAs('RECRUITER');
+    signInWith(RECRUITER_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     renderPage();
     expect(await screen.findByText(/Consultá qué evalúa cada competencia/)).toBeDefined();
@@ -179,7 +178,7 @@ describe('La pantalla dice su trabajo', () => {
   });
 
   it('la Admin filtra las que no tienen preguntas y ve cuántas son', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     renderPage();
 
@@ -200,7 +199,7 @@ describe('La pantalla dice su trabajo', () => {
     ['por número con almohadilla', '#12'],
     ['por categoría', 'interpersonal'],
   ])('el buscador encuentra %s', async (_case, term) => {
-    signInAs('RECRUITER');
+    signInWith(RECRUITER_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     renderPage();
     await screen.findByRole('button', { name: /Inteligencia/ });
@@ -214,7 +213,7 @@ describe('La pantalla dice su trabajo', () => {
   });
 
   it('"Dar de baja" sólo aparece dentro de la fila abierta', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([]);
     renderPage();
@@ -233,7 +232,7 @@ describe('La pantalla dice su trabajo', () => {
 
 describe('Fila de competencia: accesibilidad', () => {
   it('el botón se llama por nombre y número, y la definición lo describe sólo abierta', async () => {
-    signInAs('RECRUITER');
+    signInWith(RECRUITER_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([]);
     renderPage();
@@ -255,7 +254,7 @@ describe('Fila de competencia: accesibilidad', () => {
   });
 
   it('una dada de baja se marca con etiqueta y no con opacidad', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue([
       ...catalogue,
       competency({ id: 9, number: 40, name: 'Carisma', active: false }),
@@ -274,7 +273,7 @@ describe('Fila de competencia: accesibilidad', () => {
 
 describe('Correcciones de la revisión', () => {
   it('la fila abierta no se va del filtro "sin preguntas" al cargarle la primera', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     const withQuestion = catalogue.map((c) => (c.id === 2 ? { ...c, questionCount: 1 } : c));
     const list = vi
       .spyOn(catalogApi, 'listCompetencies')
@@ -297,7 +296,7 @@ describe('Correcciones de la revisión', () => {
   });
 
   it('si se cierra la fila y el guardado falla, el error y el texto quedan a la vista', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([
       { id: 7, competencyId: 1, questionText: 'Original', sortOrder: 1, active: true },
@@ -319,7 +318,7 @@ describe('Correcciones de la revisión', () => {
   });
 
   it('al dar de baja con las bajas ocultas, el foco vuelve al buscador', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([]);
     vi.spyOn(catalogApi, 'deactivateCompetency').mockResolvedValue({ message: 'ok' });
@@ -334,14 +333,14 @@ describe('Correcciones de la revisión', () => {
   });
 
   it('catálogo vacío, y búsqueda con filtro que nombra el filtro', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue([]);
     renderPage();
     expect(await screen.findByText('El catálogo todavía no tiene competencias')).toBeDefined();
 
     cleanup();
     vi.restoreAllMocks();
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     renderPage();
     fireEvent.click(await screen.findByRole('checkbox', { name: /no tienen preguntas/ }));
@@ -375,7 +374,7 @@ describe('Aviso de preguntas sin guardar en la fila', () => {
   }
 
   it('es por pregunta: guardar B no borra la falla de A', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue(two);
     vi.spyOn(catalogApi, 'updateQuestion').mockImplementation((id) =>
@@ -399,7 +398,7 @@ describe('Aviso de preguntas sin guardar en la fila', () => {
   });
 
   it('con la fila abierta no se duplica: la nota aparece sólo al cerrarla, y se puede descartar', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue(two);
     vi.spyOn(catalogApi, 'updateQuestion').mockRejectedValue(new Error('red'));
@@ -420,7 +419,7 @@ describe('Aviso de preguntas sin guardar en la fila', () => {
   });
 
   it('dos fallas se muestran las dos', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue(two);
     vi.spyOn(catalogApi, 'updateQuestion').mockRejectedValue(new Error('red'));
@@ -440,7 +439,7 @@ describe('Aviso de preguntas sin guardar en la fila', () => {
   });
 
   it('el catálogo vacío le habla a la Admin como a quien administra', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue([]);
     renderPage();
     expect(
@@ -451,7 +450,7 @@ describe('Aviso de preguntas sin guardar en la fila', () => {
 
 describe('Reabrir la fila con un cambio sin guardar', () => {
   it('la pregunta arranca con el texto nuevo y el aviso, no con el viejo', async () => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([
       { id: 7, competencyId: 1, questionText: 'Original', sortOrder: 1, active: true },
@@ -481,7 +480,7 @@ describe('Volver al texto guardado descarta el aviso', () => {
     ['escribiendo el texto guardado', 'Original'],
     ['vaciando el campo', '   '],
   ])('%s', async (_case, typed) => {
-    signInAs('ADMIN');
+    signInWith(ADMIN_PERMISSIONS);
     vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
     vi.spyOn(catalogApi, 'getQuestions').mockResolvedValue([
       { id: 7, competencyId: 1, questionText: 'Original', sortOrder: 1, active: true },

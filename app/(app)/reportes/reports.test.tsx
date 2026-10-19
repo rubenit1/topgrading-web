@@ -2,6 +2,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RECRUITER_PERMISSIONS, seedPermissions } from '@/test/session';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ReportesPage from './page';
 import * as reportApi from '../../../lib/api/report';
@@ -31,6 +32,7 @@ function renderWithClient(ui: React.ReactElement) {
       mutations: { retry: false },
     },
   });
+  seedPermissions(queryClient, RECRUITER_PERMISSIONS);
   return render(
     <QueryClientProvider client={queryClient}>
       {ui}

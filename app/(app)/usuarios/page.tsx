@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { KeyRound, Plus, ShieldCheck } from 'lucide-react';
@@ -28,6 +29,8 @@ import {
   TableSkeleton,
   TextInput,
 } from '@/components/ui/Ui';
+import { Perm } from '@/lib/auth/perm';
+import { useCan } from '@/lib/auth/permissions';
 import styles from './page.module.css';
 
 /**
@@ -38,6 +41,9 @@ import styles from './page.module.css';
  */
 export default function UsuariosPage() {
   const [creating, setCreating] = useState(false);
+  // Crear cuentas, darlas de baja y restablecer contraseñas pide USER_MANAGE; ver la lista, USER_READ
+  // (lo pide el layout).
+  const canManage = useCan()(Perm.userManage);
   const users = useQuery({ queryKey: userKeys.list(null), queryFn: () => listUsers() });
 
   // Los candidatos tienen cuenta, pero no son personal: se dan de alta al inscribirlos.
@@ -49,10 +55,12 @@ export default function UsuariosPage() {
         title="Usuarios y permisos"
         subtitle="Las cuentas del equipo. El rol define los permisos base y se pueden gestionar excepciones por persona con comprobación estricta del servidor."
         actions={
-          <Button variant="primary" onClick={() => setCreating((value) => !value)}>
-            <Plus size={16} aria-hidden />
-            Nueva cuenta
-          </Button>
+          canManage && (
+            <Button variant="primary" onClick={() => setCreating((value) => !value)}>
+              <Plus size={16} aria-hidden />
+              Nueva cuenta
+            </Button>
+          )
         }
       />
 
@@ -80,7 +88,7 @@ export default function UsuariosPage() {
         </div>
       </section>
 
-      {creating && <NewUserForm onDone={() => setCreating(false)} />}
+      {creating && canManage && <NewUserForm onDone={() => setCreating(false)} />}
 
       {users.isPending && <TableSkeleton columns={5} />}
       {users.isError && <ErrorNote>No se pudieron cargar las cuentas.</ErrorNote>}
@@ -105,7 +113,7 @@ export default function UsuariosPage() {
           </thead>
           <tbody>
             {staff.map((user) => (
-              <UserRow key={user.id} user={user} />
+              <UserRow key={user.id} user={user} canManage={canManage} />
             ))}
           </tbody>
         </TableShell>
@@ -114,7 +122,7 @@ export default function UsuariosPage() {
   );
 }
 
-function UserRow({ user }: { user: StaffUser }) {
+function UserRow({ user, canManage }: { user: StaffUser; canManage: boolean }) {
   const queryClient = useQueryClient();
   const { user: yo } = useSession();
   const [aviso, setAviso] = useState<string | null>(null);
@@ -137,7 +145,10 @@ function UserRow({ user }: { user: StaffUser }) {
   return (
     <tr className={user.active ? undefined : styles.inactivo}>
       <td>
-        <span className={styles.nombre}>{user.fullName}</span>
+        {/* La ficha muestra sus permisos efectivos y, a quien puede, deja ajustarlos. */}
+        <Link href={`/usuarios/${user.id}`} className={styles.nombre}>
+          {user.fullName}
+        </Link>
         {esYo && <span className={styles.tuCuenta}>tu cuenta</span>}
         {!user.active && <span className={styles.tuCuenta}>inactiva</span>}
         {user.mustChangePassword && (
@@ -150,7 +161,7 @@ function UserRow({ user }: { user: StaffUser }) {
         {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString('es-GT') : 'nunca'}
       </td>
       <td className={styles.acciones}>
-        {aviso ? (
+        {!canManage ? null : aviso ? (
           <span className={styles.aviso}>{aviso}</span>
         ) : (
           <>

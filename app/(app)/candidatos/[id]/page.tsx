@@ -24,9 +24,12 @@ import {
   RowActions,
   StatusTag,
   TableShell,
+  ReadOnlyFacts,
   TableSkeleton,
   TextInput,
 } from '@/components/ui/Ui';
+import { Perm } from '@/lib/auth/perm';
+import { useCan } from '@/lib/auth/permissions';
 import styles from './page.module.css';
 
 /**
@@ -40,6 +43,8 @@ export default function CandidatoPage({ params }: { params: Promise<{ id: string
   const { id } = use(params);
   const candidateId = Number(id);
   const [showDpi, setShowDpi] = useState(false);
+  const can = useCan();
+  const seesProcesses = can(Perm.applicationRead); // GET /application?candidateId
 
   const candidate = useQuery({
     queryKey: candidateKeys.one(candidateId),
@@ -50,7 +55,7 @@ export default function CandidatoPage({ params }: { params: Promise<{ id: string
   const processes = useQuery({
     queryKey: candidateKeys.processes(candidateId),
     queryFn: () => listCandidateApplications(candidateId),
-    enabled: candidate.isSuccess,
+    enabled: candidate.isSuccess && seesProcesses,
   });
 
   if (candidate.isPending) return <TableSkeleton columns={4} />;
@@ -90,64 +95,84 @@ export default function CandidatoPage({ params }: { params: Promise<{ id: string
             {data.openCount > 0 && ` · ${data.openCount} en curso`}
           </>
         }
-        actions={<ResendButton candidateId={candidateId} />}
+        // Reenviar el acceso es `POST /candidate/{id}/resend-credentials`: CANDIDATE_CREATE.
+        actions={can(Perm.candidateCreate) && <ResendButton candidateId={candidateId} />}
       />
 
       <div className={styles.columnas}>
-        <section aria-labelledby="procesos">
-          <h2 id="procesos" className={styles.titulo}>
-            Procesos
-          </h2>
+        {seesProcesses && (
+          <section aria-labelledby="procesos">
+            <h2 id="procesos" className={styles.titulo}>
+              Procesos
+            </h2>
 
-          {processes.isPending && <TableSkeleton columns={3} rows={2} />}
+            {processes.isPending && <TableSkeleton columns={3} rows={2} />}
 
-          {processes.data?.length === 0 && (
-            <p className={styles.vacio}>Todavía no participa en ningún proceso.</p>
-          )}
+            {processes.data?.length === 0 && (
+              <p className={styles.vacio}>Todavía no participa en ningún proceso.</p>
+            )}
 
-          {processes.data && processes.data.length > 0 && (
-            <TableShell>
-              <thead>
-                <tr>
-                  <th scope="col">Vacante</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">Señales</th>
-                  <th scope="col" aria-label="Acciones" />
-                </tr>
-              </thead>
-              <tbody>
-                {processes.data.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <span className={styles.puesto}>{p.positionName}</span>
-                      <span className={styles.cliente}>{p.clientName}</span>
-                    </td>
-                    <td>
-                      <StatusTag code={p.statusCode} name={p.statusName} />
-                    </td>
-                    <td className={styles.muted}>
-                      {p.flagCount > 0 ? `${p.flagCount}` : '—'}
-                    </td>
-                    <td>
-                      <RowActions>
-                        {p.submittedAt && (
-                          <RowAction href={`/evaluacion/${p.id}`} primary>
-                            Evaluar
-                          </RowAction>
-                        )}
-                        <RowAction href={`/perfil/${p.id}`}>
-                          Ver historial
-                        </RowAction>
-                      </RowActions>
-                    </td>
+            {processes.data && processes.data.length > 0 && (
+              <TableShell>
+                <thead>
+                  <tr>
+                    <th scope="col">Vacante</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Señales</th>
+                    <th scope="col" aria-label="Acciones" />
                   </tr>
-                ))}
-              </tbody>
-            </TableShell>
-          )}
-        </section>
+                </thead>
+                <tbody>
+                  {processes.data.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <span className={styles.puesto}>{p.positionName}</span>
+                        <span className={styles.cliente}>{p.clientName}</span>
+                      </td>
+                      <td>
+                        <StatusTag code={p.statusCode} name={p.statusName} />
+                      </td>
+                      <td className={styles.muted}>
+                        {p.flagCount > 0 ? `${p.flagCount}` : '—'}
+                      </td>
+                      <td>
+                        <RowActions>
+                          {p.submittedAt && can(Perm.evaluationRead) && (
+                            <RowAction href={`/evaluacion/${p.id}`} primary>
+                              Evaluar
+                            </RowAction>
+                          )}
+                          {can(Perm.snapshotRead) && (
+                            <RowAction href={`/perfil/${p.id}`}>
+                              Ver historial
+                            </RowAction>
+                          )}
+                        </RowActions>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </TableShell>
+            )}
+          </section>
+        )}
 
-        <ContactForm candidateId={candidateId} fullName={data.fullName} email={data.email} />
+        {/* Corregir nombre o correo es `PUT /candidate/{id}/contact`: CANDIDATE_UPDATE. */}
+        {can(Perm.candidateUpdate) ? (
+          <ContactForm candidateId={candidateId} fullName={data.fullName} email={data.email} />
+        ) : (
+          <section aria-labelledby="contacto" className={styles.contacto}>
+            <h2 id="contacto" className={styles.titulo}>
+              Contacto
+            </h2>
+            <ReadOnlyFacts
+              facts={[
+                { label: 'Nombre', value: data.fullName },
+                { label: 'Correo', value: data.email },
+              ]}
+            />
+          </section>
+        )}
       </div>
     </>
   );

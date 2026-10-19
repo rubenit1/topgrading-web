@@ -2,6 +2,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RECRUITER_PERMISSIONS, seedPermissions } from '@/test/session';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ReportesPage from './page';
 import * as reportApi from '../../../lib/api/report';
@@ -25,6 +26,7 @@ vi.mock('next/navigation', () => ({
 
 async function renderReports() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  seedPermissions(client, RECRUITER_PERMISSIONS);
   await act(async () => {
     render(
       <QueryClientProvider client={client}>

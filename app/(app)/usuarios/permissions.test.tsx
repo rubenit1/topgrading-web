@@ -60,6 +60,7 @@ describe('User Permissions Management UI (PLAN-PERMISOS.md)', () => {
         userId={2}
         userFullName="Ana Reclutadora"
         isSelf={false}
+        canManage
       />,
     );
 
@@ -82,6 +83,7 @@ describe('User Permissions Management UI (PLAN-PERMISOS.md)', () => {
         userId={1}
         userFullName="Admin Actual"
         isSelf={true}
+        canManage
       />,
     );
 
@@ -102,6 +104,7 @@ describe('User Permissions Management UI (PLAN-PERMISOS.md)', () => {
         userId={2}
         userFullName="Ana Reclutadora"
         isSelf={false}
+        canManage
       />,
     );
 
@@ -137,6 +140,7 @@ describe('User Permissions Management UI (PLAN-PERMISOS.md)', () => {
         userId={2}
         userFullName="Ana Reclutadora"
         isSelf={false}
+        canManage
       />,
     );
 

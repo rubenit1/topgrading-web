@@ -25,6 +25,8 @@ import {
   QueryState,
   TableShell,
 } from '@/components/ui/Ui';
+import { Perm } from '@/lib/auth/perm';
+import { useCan } from '@/lib/auth/permissions';
 import styles from './page.module.css';
 
 type ReportTab = 'empresa' | 'reclutadora' | 'embudo';
@@ -66,15 +68,23 @@ function ReportesContent() {
   const csv = useDownload('csv');
   const pdf = useDownload('reportPdf');
 
-  // Filter options
+  // Las opciones de cada filtro salen de otro endpoint, con su propio permiso: las empresas de
+  // `GET /client` (CATALOG_READ) y las reclutadoras de `GET /user/recruiters` (VACANCY_READ). Sin
+  // él, el filtro no se ofrece y el reporte sale con todas.
+  const can = useCan();
+  const filtersByClient = can(Perm.catalogRead);
+  const filtersByRecruiter = can(Perm.vacancyRead);
+
   const clientsQuery = useQuery({
     queryKey: vacancyKeys.clients,
     queryFn: listClients,
+    enabled: filtersByClient,
   });
 
   const recruitersQuery = useQuery({
     queryKey: vacancyKeys.recruiters,
     queryFn: listRecruiters,
+    enabled: filtersByRecruiter,
   });
 
   // Report queries
@@ -190,7 +200,7 @@ function ReportesContent() {
             />
           </div>
 
-          {(activeTab === 'empresa' || activeTab === 'embudo') && (
+          {filtersByClient && (activeTab === 'empresa' || activeTab === 'embudo') && (
             <div className={styles.filterGroup}>
               <label htmlFor="filter-cliente" className={styles.filterLabel}>
                 Empresa cliente
@@ -213,7 +223,7 @@ function ReportesContent() {
             </div>
           )}
 
-          {(activeTab === 'reclutadora' || activeTab === 'embudo') && (
+          {filtersByRecruiter && (activeTab === 'reclutadora' || activeTab === 'embudo') && (
             <div className={styles.filterGroup}>
               <label htmlFor="filter-reclutadora" className={styles.filterLabel}>
                 Reclutadora

@@ -41,6 +41,8 @@ import {
   TableSkeleton,
   TextInput,
 } from '@/components/ui/Ui';
+import { Perm } from '@/lib/auth/perm';
+import { useCan } from '@/lib/auth/permissions';
 import styles from './page.module.css';
 
 type Filter = 'open' | 'closed' | 'all';
@@ -70,6 +72,11 @@ export default function VacanciesPage() {
 
   const open = filter === 'all' ? null : filter === 'open';
 
+  // `POST /vacancy` pide VACANCY_CREATE, y el formulario necesita leer empresas y competencias
+  // (CATALOG_READ): sin eso no hay qué elegir y el botón abriría un formulario imposible de llenar.
+  const can = useCan();
+  const canCreate = can(Perm.vacancyCreate) && can(Perm.catalogRead);
+
   const vacancies = useQuery({
     queryKey: vacancyKeys.list(open, null),
     queryFn: () => listVacancies({ open }),
@@ -81,6 +88,7 @@ export default function VacanciesPage() {
         title="Vacantes"
         subtitle="Cada vacante es un proceso: sus competencias se fijan al crearla y sus candidatos se evalúan contra ellas."
         actions={
+          canCreate &&
           // Abierto, el mismo botón cierra, y lo dice: «Nueva vacante» sobre un formulario ya
           // abierto se leía como «empezar otra» y descartaba en silencio lo que había. Es un solo
           // elemento que cambia de texto, no dos: así el foco no se pierde al alternar.
@@ -101,7 +109,7 @@ export default function VacanciesPage() {
 
       {/* Inline rather than a modal: creating a vacancy is a normal step of the work, and a
           dialog would hide the list she is comparing against while she types. */}
-      {creating && (
+      {creating && canCreate && (
         <NewVacancyForm
           ref={form}
           headerButton={headerButton}
@@ -138,9 +146,11 @@ export default function VacanciesPage() {
             title={filter === 'open' ? 'No hay vacantes abiertas' : 'No hay vacantes que mostrar'}
             body="Una vacante define el puesto, la empresa que contrata y las competencias que se van a evaluar. Es el punto de partida de todo el proceso."
             action={
-              <Button variant="primary" onClick={() => setCreating(true)}>
-                Crear la primera
-              </Button>
+              canCreate ? (
+                <Button variant="primary" onClick={() => setCreating(true)}>
+                  Crear la primera
+                </Button>
+              ) : undefined
             }
           />
         }

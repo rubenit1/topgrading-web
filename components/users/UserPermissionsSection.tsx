@@ -18,9 +18,13 @@ interface Props {
   userId: number;
   userFullName: string;
   isSelf: boolean;
+  /** Si la API le aceptaría a quien mira guardar ajustes (PERMISSION_MANAGE). */
+  canManage: boolean;
 }
 
-export function UserPermissionsSection({ userId, userFullName, isSelf }: Props) {
+export function UserPermissionsSection({ userId, userFullName, isSelf, canManage }: Props) {
+  // Nadie edita sus propios permisos, y sin PERMISSION_MANAGE no se edita ninguno.
+  const readOnly = isSelf || !canManage;
   const queryClient = useQueryClient();
   const [localOverrides, setLocalOverrides] = useState<Record<number, boolean | null>>({});
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -118,6 +122,13 @@ export function UserPermissionsSection({ userId, userFullName, isSelf }: Props) 
         </p>
       </div>
 
+      {!isSelf && !canManage && (
+        <div className={styles.lockoutNotice}>
+          <ShieldAlert size={16} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 6 }} />
+          Tu cuenta puede ver estos permisos, pero no cambiarlos.
+        </div>
+      )}
+
       {isSelf && (
         <div className={styles.lockoutNotice}>
           <ShieldAlert size={16} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 6 }} />
@@ -159,7 +170,7 @@ export function UserPermissionsSection({ userId, userFullName, isSelf }: Props) 
                   <div className={styles.overrideControl}>
                     <select
                       className={styles.select}
-                      disabled={isSelf || saveMutation.isPending}
+                      disabled={readOnly || saveMutation.isPending}
                       value={
                         currentOverride === true
                           ? 'true'
@@ -197,7 +208,7 @@ export function UserPermissionsSection({ userId, userFullName, isSelf }: Props) 
 
       {errorMessage && <ErrorNote>{errorMessage}</ErrorNote>}
 
-      {!isSelf && (
+      {!readOnly && (
         <div className={styles.actions}>
           {saveSuccess && (
             <span className={styles.saveOk}>
@@ -207,7 +218,7 @@ export function UserPermissionsSection({ userId, userFullName, isSelf }: Props) 
           )}
           <Button
             variant="primary"
-            disabled={!hasChanges || isSelf}
+            disabled={!hasChanges}
             loading={saveMutation.isPending}
             onClick={() => saveMutation.mutate()}
           >

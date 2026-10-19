@@ -41,7 +41,14 @@ async function renderEditor() {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <EvaluationScope vacancyId={7} templateName={null} open hasApplications={false} />
+      <EvaluationScope
+        vacancyId={7}
+        templateName={null}
+        open
+        canEditCompetencies
+        canEditCulture
+        hasApplications={false}
+      />
     </QueryClientProvider>,
   );
   await screen.findByRole('checkbox', { name: /Inteligencia/ });

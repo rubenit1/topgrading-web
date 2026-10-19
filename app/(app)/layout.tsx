@@ -4,45 +4,46 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LayoutDashboard, Briefcase, Users, BookOpen, LogOut, ShieldCheck, BarChart3 } from 'lucide-react';
-import { RequireRole } from '@/components/auth/RequireRole';
-import { useSession, isAdmin } from '@/lib/auth/session';
+import { RequireArea } from '@/components/auth/RequireArea';
+import { Perm, type PermCode } from '@/lib/auth/perm';
+import { useCan } from '@/lib/auth/permissions';
+import { useSession } from '@/lib/auth/session';
 import styles from './layout.module.css';
 
 type NavItem = {
   href: string;
   label: string;
-  /** Lo que ve la reclutadora cuando la página le muestra menos que a Admin. */
-  recruiterLabel?: string;
   icon: typeof LayoutDashboard;
-  adminOnly: boolean;
+  /** El permiso del endpoint con que se carga la pantalla. Sin él, la pantalla sería un 403. */
+  perm: PermCode | null;
 };
 
 const nav: NavItem[] = [
-  { href: '/', label: 'Tablero', icon: LayoutDashboard, adminOnly: false },
-  { href: '/vacantes', label: 'Vacantes', icon: Briefcase, adminOnly: false },
-  { href: '/candidatos', label: 'Candidatos', icon: Users, adminOnly: false },
-  { href: '/reportes', label: 'Reportes', icon: BarChart3, adminOnly: false },
-  // La reclutadora sólo ve ahí el catálogo de competencias, así que el enlace dice eso.
-  { href: '/catalogos', label: 'Catálogos', recruiterLabel: 'Competencias', icon: BookOpen, adminOnly: false },
-  { href: '/usuarios', label: 'Usuarios', icon: ShieldCheck, adminOnly: true },
+  // El tablero es el inicio del área: siempre está, y adentro muestra lo que sus permisos dejan.
+  { href: '/', label: 'Tablero', icon: LayoutDashboard, perm: null },
+  { href: '/vacantes', label: 'Vacantes', icon: Briefcase, perm: Perm.vacancyRead },
+  { href: '/candidatos', label: 'Candidatos', icon: Users, perm: Perm.candidateRead },
+  { href: '/reportes', label: 'Reportes', icon: BarChart3, perm: Perm.reportRead },
+  { href: '/catalogos', label: 'Catálogos', icon: BookOpen, perm: Perm.catalogRead },
+  { href: '/usuarios', label: 'Usuarios', icon: ShieldCheck, perm: Perm.userRead },
 ];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <RequireRole allow={['ADMIN', 'RECRUITER']}>
+    <RequireArea area="staff">
       <Shell>{children}</Shell>
-    </RequireRole>
+    </RequireArea>
   );
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
   const { user, signOut } = useSession();
+  const can = useCan();
   const pathname = usePathname();
 
-  // Ocultar un enlace es cortesía, no protección: la API vuelve a comprobar cada permiso. El
-  // catálogo lo ven las dos (CATALOG_READ); Usuarios sigue siendo sólo de Admin.
-  const admin = user !== null && isAdmin(user.role);
-  const visible = nav.filter((item) => !item.adminOnly || admin);
+  // Ocultar un enlace es cortesía, no protección: la API vuelve a comprobar cada permiso. Lo que
+  // importa es no esconderle a nadie lo que sí puede usar, ni ofrecerle lo que no.
+  const visible = nav.filter((item) => item.perm === null || can(item.perm));
 
   return (
     <div className={styles.shell}>
@@ -63,7 +64,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         </Link>
 
         <nav className={styles.nav}>
-          {visible.map(({ href, label, recruiterLabel, icon: Icon }) => {
+          {visible.map(({ href, label, icon: Icon }) => {
             const isActive = pathname === href || (href !== '/' && pathname.startsWith(href));
             return (
               <Link
@@ -73,7 +74,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                 aria-current={isActive ? 'page' : undefined}
               >
                 <Icon size={18} aria-hidden />
-                {admin ? label : (recruiterLabel ?? label)}
+                {label}
               </Link>
             );
           })}

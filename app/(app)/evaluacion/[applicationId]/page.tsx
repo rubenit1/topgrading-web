@@ -23,6 +23,8 @@ import { DecisionPanel } from '@/components/evaluation/DecisionPanel';
 import { InterviewSection } from '@/components/evaluation/InterviewSection';
 import { ScoreSheet } from '@/components/evaluation/ScoreSheet';
 import { PageHeader, TableSkeleton } from '@/components/ui/Ui';
+import { Perm } from '@/lib/auth/perm';
+import { useCan } from '@/lib/auth/permissions';
 import styles from './page.module.css';
 
 /**
@@ -37,6 +39,7 @@ export default function EvaluationPage({ params }: { params: Promise<{ applicati
   const { applicationId: raw } = use(params);
   const applicationId = Number(raw);
   const queryClient = useQueryClient();
+  const can = useCan();
 
   const summary = useQuery({
     queryKey: evaluationKeys.summary(applicationId),
@@ -48,6 +51,8 @@ export default function EvaluationPage({ params }: { params: Promise<{ applicati
     queryKey: applicationKeys.one(applicationId),
     queryFn: () => getApplication(applicationId),
     retry: false,
+    // Sólo pone nombre, puesto y empresa en el encabezado: sin APPLICATION_READ queda el título.
+    enabled: can(Perm.applicationRead),
   });
 
   const interviews = useQuery({
@@ -84,7 +89,11 @@ export default function EvaluationPage({ params }: { params: Promise<{ applicati
   if (summary.isError) return <Unavailable error={summary.error} name={application.data?.candidateName} />;
 
   const data = summary.data;
-  const editable = data.editable;
+  // Todo lo que se guarda acá (entrevistas, referencias, calificaciones, respuestas, examen y
+  // decisión) va por un PUT/POST que pide EVALUATION_SAVE. Sin él, la evaluación se lee igual que
+  // una cerrada.
+  const mayEdit = can(Perm.evaluationSave);
+  const editable = data.editable && mayEdit;
 
   return (
     <div className={styles.page}>
@@ -98,10 +107,12 @@ export default function EvaluationPage({ params }: { params: Promise<{ applicati
           )
         }
         actions={
-          <Link href={`/perfil/${applicationId}`} className={styles.snapshotLink}>
-            <BarChart3 size={16} aria-hidden />
-            Ver el historial
-          </Link>
+          can(Perm.snapshotRead) && (
+            <Link href={`/perfil/${applicationId}`} className={styles.snapshotLink}>
+              <BarChart3 size={16} aria-hidden />
+              Ver el historial
+            </Link>
+          )
         }
       />
 
@@ -141,7 +152,9 @@ export default function EvaluationPage({ params }: { params: Promise<{ applicati
           <Lock size={16} aria-hidden />
           {data.decidedAt
             ? 'El proceso está cerrado. La evaluación quedó en solo lectura.'
-            : 'Todavía no se puede evaluar: falta que el candidato envíe su historial.'}
+            : !data.editable
+              ? 'Todavía no se puede evaluar: falta que el candidato envíe su historial.'
+              : 'Tu cuenta puede leer esta evaluación, pero no editarla.'}
         </p>
       )}
 

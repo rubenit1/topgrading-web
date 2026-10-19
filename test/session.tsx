@@ -7,6 +7,7 @@ import type { RoleCode } from '@/lib/api/auth';
 import { Perm, type PermCode } from '@/lib/auth/perm';
 import * as sessionModule from '@/lib/auth/session';
 import { RequireArea } from '@/components/auth/RequireArea';
+import { authKeys } from '@/lib/auth/keys';
 
 /**
  * Lo que trae cada rol por defecto, según el sembrado de la API (V015 y V016). Sólo para armar
@@ -72,4 +73,24 @@ export function renderWithClient(ui: React.ReactElement) {
  */
 export function renderInStaffArea(ui: React.ReactElement) {
   return renderWithClient(<RequireArea area="staff">{ui}</RequireArea>);
+}
+
+/**
+ * Para pruebas que no tratan de permisos: deja la respuesta de `/auth/me` ya cargada en el cliente,
+ * como queda en la aplicación después de que la guardia del área la esperó. La pantalla dibuja de
+ * una vez, sin pasar por el "cargando" de la guardia.
+ */
+export function seedPermissions(
+  queryClient: QueryClient,
+  permissions: readonly PermCode[],
+  { role = 'RECRUITER', id = 1, fullName = 'Prueba Reclutadora' }: { role?: RoleCode; id?: number; fullName?: string } = {},
+) {
+  const session = signInWith(permissions, { role, id, fullName });
+  queryClient.setQueryData(authKeys.me(id), {
+    fullName,
+    role,
+    mustChangePassword: false,
+    permissions: [...permissions],
+  });
+  return session;
 }

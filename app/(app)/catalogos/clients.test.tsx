@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CatalogPage from './page';
 import NewClientPage from './clientes/nuevo/page';
@@ -9,7 +9,8 @@ import ClientDetailPage from './clientes/[id]/page';
 import * as catalogApi from '../../../lib/api/catalog';
 import { ApiError } from '../../../lib/api/client';
 import { ErrorCode } from '../../../lib/api/problem';
-import * as sessionModule from '../../../lib/auth/session';
+import type { PermCode } from '../../../lib/auth/perm';
+import { ADMIN_PERMISSIONS, seedPermissions } from '@/test/session';
 
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
@@ -20,22 +21,15 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('tab=clientes'),
 }));
 
-// La pestaña de empresas es sólo de Admin.
-beforeEach(() => {
-  vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-    user: { id: 1, fullName: 'Admin', role: 'ADMIN', mustChangePassword: false },
-    loading: false,
-    signIn: vi.fn(),
-    signOut: vi.fn(),
-    clearPasswordChangeRequirement: vi.fn(),
-  });
-});
+/** Los permisos que devuelve /auth/me. Por defecto, los de la Admin: puede todo. */
+let granted: readonly PermCode[] = ADMIN_PERMISSIONS;
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   mockPush.mockReset();
   mockReplace.mockReset();
+  granted = ADMIN_PERMISSIONS;
 });
 
 function renderWithClient(ui: React.ReactElement) {
@@ -45,6 +39,7 @@ function renderWithClient(ui: React.ReactElement) {
       mutations: { retry: false },
     },
   });
+  seedPermissions(queryClient, granted);
   return render(
     <QueryClientProvider client={queryClient}>
       {ui}

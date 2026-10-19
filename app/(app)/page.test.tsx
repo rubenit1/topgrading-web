@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RECRUITER_PERMISSIONS, seedPermissions } from '@/test/session';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import DashboardPage from './page';
 import * as dashboardApi from '../../lib/api/dashboard';
 import * as applicationApi from '../../lib/api/application';
-import * as sessionModule from '../../lib/auth/session';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
@@ -29,6 +29,8 @@ function renderWithClient(ui: React.ReactElement) {
       },
     },
   });
+  // Marta, reclutadora con los permisos de su rol: el tablero entero.
+  seedPermissions(queryClient, RECRUITER_PERMISSIONS, { id: 10, fullName: 'Marta Recruiter' });
   return render(
     <QueryClientProvider client={queryClient}>
       {ui}
@@ -37,20 +39,6 @@ function renderWithClient(ui: React.ReactElement) {
 }
 
 describe('Dashboard Page (Fase 7 / Task B)', () => {
-  beforeEach(() => {
-    vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-      user: {
-        id: 10,
-        fullName: 'Marta Recruiter',
-        role: 'RECRUITER',
-        mustChangePassword: false,
-      },
-      loading: false,
-      signIn: vi.fn(),
-      signOut: vi.fn(),
-      clearPasswordChangeRequirement: vi.fn(),
-    });
-  });
 
   it('eliminates .cardValue and .stageCount completely from page.module.css', () => {
     const cssPath = join(process.cwd(), 'app', '(app)', 'page.module.css');

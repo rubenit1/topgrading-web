@@ -7,6 +7,8 @@ import { ApiError, ErrorCode } from '@/lib/api/problem';
 import { useSession } from '@/lib/auth/session';
 import { LoadFailure, PageHeader, TableSkeleton } from '@/components/ui/Ui';
 import { UserPermissionsSection } from '@/components/users/UserPermissionsSection';
+import { Perm } from '@/lib/auth/perm';
+import { useCan } from '@/lib/auth/permissions';
 import styles from './page.module.css';
 
 export default function UsuarioDetallePage({
@@ -17,6 +19,8 @@ export default function UsuarioDetallePage({
   const { id } = use(params);
   const userId = Number(id);
   const { user: currentUser } = useSession();
+  // `PUT /user/{id}/permissions` pide PERMISSION_MANAGE. Leerlos, USER_READ, como esta pantalla.
+  const canManagePermissions = useCan()(Perm.permissionManage);
 
   const users = useQuery({
     queryKey: userKeys.list(null),
@@ -87,6 +91,7 @@ export default function UsuarioDetallePage({
         userId={staffUser.id}
         userFullName={staffUser.fullName}
         isSelf={isSelf}
+        canManage={canManagePermissions}
       />
     </>
   );

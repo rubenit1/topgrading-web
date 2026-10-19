@@ -30,6 +30,8 @@ import {
   TextInput,
 } from '@/components/ui/Ui';
 import { EvaluationScope } from '@/components/vacancy/EvaluationScope';
+import { Perm } from '@/lib/auth/perm';
+import { useCan } from '@/lib/auth/permissions';
 import styles from './page.module.css';
 
 /** The most the client will look at on one sheet, and what the API accepts. */
@@ -53,6 +55,17 @@ export default function VacancyPage({ params }: { params: Promise<{ id: string }
 function Vacancy({ vacancyId }: { vacancyId: number }) {
   const queryClient = useQueryClient();
 
+  // Cada control aparece si la API aceptaría lo que hace, con el permiso exacto de su endpoint.
+  const can = useCan();
+  const seesApplications = can(Perm.applicationRead); // GET /application?vacancyId
+  const canReopenOrClose = can(Perm.vacancyUpdate); // PUT /vacancy/{id}/open
+  // Inscribir es buscar en el banco (CANDIDATE_READ) y adjuntar (POST /candidate/enrol,
+  // CANDIDATE_CREATE). Con uno solo el formulario se queda a medias.
+  const canEnrol = can(Perm.candidateCreate) && can(Perm.candidateRead);
+  const canResend = can(Perm.candidateCreate); // POST /candidate/{id}/resend-credentials
+  const seesSnapshot = can(Perm.snapshotRead); // historial, hoja y lámina comparativa
+  const canEvaluate = can(Perm.evaluationRead);
+
   const [selected, setSelected] = useState<number[]>([]);
   const [enrolling, setEnrolling] = useState(false);
   const [confirmingClose, setConfirmingClose] = useState(false);
@@ -64,6 +77,7 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
   const applications = useQuery({
     queryKey: applicationKeys.byVacancy(vacancyId),
     queryFn: () => listApplicationsByVacancy(vacancyId),
+    enabled: seesApplications,
   });
   const closeReasons = useQuery({
     queryKey: vacancyKeys.closeReasons,
@@ -164,24 +178,30 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
         }
         actions={
           data.open ? (
-            <>
-              <Button
-                onClick={() => setEnrolling((value) => !value)}
-                aria-expanded={enrolling}
-              >
-                <UserPlus size={16} aria-hidden />
-                Inscribir candidato
-              </Button>
-              {/* Cerrar es reversible con el botón que ocupa su mismo lugar, así que no va en rojo:
-                  un rojo que no significa peligro enseña a ignorar el rojo que sí. Lo que sí hace
-                  falta es decir qué se apaga, porque apaga tres cosas. */}
-              <Button onClick={() => setConfirmingClose(true)}>Cerrar proceso</Button>
-            </>
+            (canEnrol || canReopenOrClose) && (
+              <>
+                {canEnrol && (
+                  <Button
+                    onClick={() => setEnrolling((value) => !value)}
+                    aria-expanded={enrolling}
+                  >
+                    <UserPlus size={16} aria-hidden />
+                    Inscribir candidato
+                  </Button>
+                )}
+                {/* Cerrar es reversible con el botón que ocupa su mismo lugar, así que no va en rojo:
+                    un rojo que no significa peligro enseña a ignorar el rojo que sí. Lo que sí hace
+                    falta es decir qué se apaga, porque apaga tres cosas. */}
+                {canReopenOrClose && (
+                  <Button onClick={() => setConfirmingClose(true)}>Cerrar proceso</Button>
+                )}
+              </>
+            )
           ) : (
             // Reabrir la vacante de un cliente retirado lo rechaza el servidor siempre
             // (`fn_crud_vacancy`, opción O). Ofrecer el botón invita a reintentar algo que nunca
             // va a funcionar, y el dato para saberlo ya viene en el DTO.
-            data.clientActive && (
+            canReopenOrClose && data.clientActive && (
               <Button
                 variant="primary"
                 loading={toggleOpen.isPending}
@@ -279,9 +299,10 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
         <p className={styles.closedNote}>
           Este proceso está cerrado: se puede consultar y comparar historiales, pero no inscribir a
           nadie ni evaluar.{' '}
-          {data.clientActive
-            ? 'Reabrilo para retomarlo.'
-            : 'No se puede reabrir mientras el cliente esté dado de baja.'}
+          {canReopenOrClose &&
+            (data.clientActive
+              ? 'Reabrilo para retomarlo.'
+              : 'No se puede reabrir mientras el cliente esté dado de baja.')}
           {data.closeReasonName && (
             <>
               {' '}
@@ -292,194 +313,209 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
         </p>
       )}
 
-      {enrolling && data.open && <EnrolForm vacancyId={vacancyId} onDone={() => setEnrolling(false)} />}
+      {enrolling && canEnrol && data.open && <EnrolForm vacancyId={vacancyId} onDone={() => setEnrolling(false)} />}
 
       {/* "Candidatos" a secas ya significa otra cosa en la barra lateral: todas las personas de la
           base. Acá son las de este proceso. (El id decía `terna`, que sería exacto sólo cuando son
           tres.) */}
-      <section aria-labelledby="candidatos-proceso">
-        <div className={styles.sectionHead}>
-          <h2 id="candidatos-proceso" className={styles.sectionTitle}>
-            Candidatos de este proceso
-          </h2>
-        </div>
-
-        {/* La lámina comparativa es lo que la propietaria pidió por nombre, y vivía como una pista
-            de 13 px dentro del encabezado. Ahora ocupa una franja propia que dice a quiénes lleva
-            elegidos — antes eso había que leerlo casilla por casilla.
-
-            Un solo hueco con dos contenidos, y reservado desde que comparar es posible: si la
-            franja apareciera al marcar la primera casilla, empujaría la tabla justo cuando la mano
-            va hacia la segunda. */}
-        {comparable.length >= 2 && (
-          <div className={styles.compareSlot}>
-            {picked.length === 0 ? (
-              <span className={styles.compareHint}>
-                Elegí 2 o 3 para armar la lámina comparativa
-              </span>
-            ) : (
-              <div className={styles.selectionBar} role="region" aria-label="Selección para comparar">
-                <div className={styles.selectionWho}>
-                  <span className={styles.selectionCount} data-numeric>
-                    {picked.length} de {MAX_COMPARED}
-                  </span>
-                  <span className={styles.selectionNames}>{pickedNames.join(' · ')}</span>
-                </div>
-
-                <div className={styles.selectionActions}>
-                  <Button variant="ghost" onClick={() => setSelected([])}>
-                    Quitar selección
-                  </Button>
-                  {/* Un enlace, no un botón: lleva a otra pantalla. Con uno solo elegido todavía
-                      no hay comparación, y decirlo sirve más que un control apagado y mudo. */}
-                  {picked.length >= 2 ? (
-                    <Link
-                      href={`/perfil/comparar?ids=${picked.join(',')}`}
-                      className={styles.compareLink}
-                    >
-                      <BarChart3 size={16} aria-hidden />
-                      Comparar {picked.length}
-                    </Link>
-                  ) : (
-                    <span className={styles.selectionPending}>
-                      Elegí a alguien más para comparar
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
+      {seesApplications && (
+        <section aria-labelledby="candidatos-proceso">
+          <div className={styles.sectionHead}>
+            <h2 id="candidatos-proceso" className={styles.sectionTitle}>
+              Candidatos de este proceso
+            </h2>
           </div>
-        )}
 
-        {applications.isPending && <TableSkeleton columns={5} />}
+          {/* La lámina comparativa es lo que la propietaria pidió por nombre, y vivía como una pista
+              de 13 px dentro del encabezado. Ahora ocupa una franja propia que dice a quiénes lleva
+              elegidos — antes eso había que leerlo casilla por casilla.
 
-        {/* Sin esta rama la pantalla quedaba muda al fallar la consulta: `isPending` en falso y
-            `data` en undefined no dibujan ni tabla, ni vacío, ni error. */}
-        {applications.isError && (
-          <ErrorNote>
-            No se pudo cargar la lista de candidatos.{' '}
-            <button type="button" className={styles.retry} onClick={() => applications.refetch()}>
-              Reintentar
-            </button>
-          </ErrorNote>
-        )}
+              Un solo hueco con dos contenidos, y reservado desde que comparar es posible: si la
+              franja apareciera al marcar la primera casilla, empujaría la tabla justo cuando la mano
+              va hacia la segunda. */}
+          {seesSnapshot && comparable.length >= 2 && (
+            <div className={styles.compareSlot}>
+              {picked.length === 0 ? (
+                <span className={styles.compareHint}>
+                  Elegí 2 o 3 para armar la lámina comparativa
+                </span>
+              ) : (
+                <div className={styles.selectionBar} role="region" aria-label="Selección para comparar">
+                  <div className={styles.selectionWho}>
+                    <span className={styles.selectionCount} data-numeric>
+                      {picked.length} de {MAX_COMPARED}
+                    </span>
+                    <span className={styles.selectionNames}>{pickedNames.join(' · ')}</span>
+                  </div>
 
-        {applications.data?.length === 0 && (
-          <EmptyState
-            title="Todavía no hay nadie en este proceso"
-            body="Al inscribir a una persona se le crea la cuenta y se le envían las credenciales para que llene su historial profesional."
-            action={
-              data.open ? (
-                <Button variant="primary" onClick={() => setEnrolling(true)}>
-                  Inscribir al primero
-                </Button>
-              ) : undefined
-            }
-          />
-        )}
+                  <div className={styles.selectionActions}>
+                    <Button variant="ghost" onClick={() => setSelected([])}>
+                      Quitar selección
+                    </Button>
+                    {/* Un enlace, no un botón: lleva a otra pantalla. Con uno solo elegido todavía
+                        no hay comparación, y decirlo sirve más que un control apagado y mudo. */}
+                    {picked.length >= 2 ? (
+                      <Link
+                        href={`/perfil/comparar?ids=${picked.join(',')}`}
+                        className={styles.compareLink}
+                      >
+                        <BarChart3 size={16} aria-hidden />
+                        Comparar {picked.length}
+                      </Link>
+                    ) : (
+                      <span className={styles.selectionPending}>
+                        Elegí a alguien más para comparar
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
-        {applications.data && applications.data.length > 0 && (
-          <TableShell>
-            <thead>
-              <tr>
-                <th scope="col" className={styles.pick}>
-                  <span className="sr-only">Comparar</span>
-                </th>
-                <th scope="col">Candidato</th>
-                <th scope="col">Estado</th>
-                <th scope="col">Señales</th>
-                <th scope="col">
-                  <span className="sr-only">Acciones</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {applications.data.map((application) => {
-                const submitted = application.submittedAt !== null;
-                const checked = picked.includes(application.id);
+          {applications.isPending && <TableSkeleton columns={5} />}
 
-                return (
-                  <tr key={application.id}>
-                    <td className={styles.pick}>
-                      {/* La etiqueta existe para el área de clic: la casilla nativa mide ~13 px y
-                          WCAG 2.2 AA (2.5.8) pide 24. */}
-                      {/* La razón por la que la casilla está apagada viaja con la casilla. Antes
-                          había que cruzarla con una etiqueta gris de la columna de al lado, o
-                          adivinar. */}
-                      <label className={styles.pickTarget} title={pickReason(application, checked, picked.length)}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={!submitted || (!checked && picked.length >= MAX_COMPARED)}
-                          onChange={() => toggleSelection(application.id)}
-                          aria-label={pickReason(application, checked, picked.length)}
-                        />
-                      </label>
-                    </td>
-                    <td>
-                      <span className={styles.name}>{application.candidateName}</span>
-                      {!submitted && <span className={styles.pending}>aún no envía</span>}
-                    </td>
-                    <td>
-                      <StatusTag code={application.statusCode} name={application.statusName} />
-                    </td>
-                    <td>
-                      {/* Era el dato más cargado de la fila y el único que no llevaba a ninguna
-                          parte. El historial las lista una por una, que es lo que hace falta para
-                          preparar la entrevista. */}
-                      {application.flagCount > 0 ? (
-                        <Link href={`/perfil/${application.id}`} className={styles.flags}>
-                          {application.flagCount}{' '}
-                          {application.flagCount === 1 ? 'inconsistencia' : 'inconsistencias'}
-                        </Link>
-                      ) : (
-                        <span className={styles.muted}>—</span>
+          {/* Sin esta rama la pantalla quedaba muda al fallar la consulta: `isPending` en falso y
+              `data` en undefined no dibujan ni tabla, ni vacío, ni error. */}
+          {applications.isError && (
+            <ErrorNote>
+              No se pudo cargar la lista de candidatos.{' '}
+              <button type="button" className={styles.retry} onClick={() => applications.refetch()}>
+                Reintentar
+              </button>
+            </ErrorNote>
+          )}
+
+          {applications.data?.length === 0 && (
+            <EmptyState
+              title="Todavía no hay nadie en este proceso"
+              body="Al inscribir a una persona se le crea la cuenta y se le envían las credenciales para que llene su historial profesional."
+              action={
+                data.open && canEnrol ? (
+                  <Button variant="primary" onClick={() => setEnrolling(true)}>
+                    Inscribir al primero
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
+
+          {applications.data && applications.data.length > 0 && (
+            <TableShell>
+              <thead>
+                <tr>
+                  {seesSnapshot && (
+                    <th scope="col" className={styles.pick}>
+                      <span className="sr-only">Comparar</span>
+                    </th>
+                  )}
+                  <th scope="col">Candidato</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Señales</th>
+                  <th scope="col">
+                    <span className="sr-only">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {applications.data.map((application) => {
+                  const submitted = application.submittedAt !== null;
+                  const checked = picked.includes(application.id);
+
+                  return (
+                    <tr key={application.id}>
+                      {seesSnapshot && (
+                        <td className={styles.pick}>
+                          {/* La etiqueta existe para el área de clic: la casilla nativa mide ~13 px y
+                              WCAG 2.2 AA (2.5.8) pide 24. */}
+                          {/* La razón por la que la casilla está apagada viaja con la casilla. Antes
+                              había que cruzarla con una etiqueta gris de la columna de al lado, o
+                              adivinar. */}
+                          <label className={styles.pickTarget} title={pickReason(application, checked, picked.length)}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={!submitted || (!checked && picked.length >= MAX_COMPARED)}
+                              onChange={() => toggleSelection(application.id)}
+                              aria-label={pickReason(application, checked, picked.length)}
+                            />
+                          </label>
+                        </td>
                       )}
-                    </td>
-                    <td className={styles.rowActions}>
-                      <div className={styles.rowActionsInner}>
-                        {/* Cuatro acciones del mismo peso no son una fila, son un menú. Evaluar es
-                            lo que sigue para quien ya envió; el resto acompaña. */}
-                        {submitted && data.open && (
-                          <Link
-                            href={`/evaluacion/${application.id}`}
-                            className={`${styles.action} ${styles.actionPrimary}`}
-                          >
-                            Evaluar
-                          </Link>
+                      <td>
+                        <span className={styles.name}>{application.candidateName}</span>
+                        {!submitted && <span className={styles.pending}>aún no envía</span>}
+                      </td>
+                      <td>
+                        <StatusTag code={application.statusCode} name={application.statusName} />
+                      </td>
+                      <td>
+                        {/* Era el dato más cargado de la fila y el único que no llevaba a ninguna
+                            parte. El historial las lista una por una, que es lo que hace falta para
+                            preparar la entrevista. */}
+                        {application.flagCount > 0 ? (
+                          seesSnapshot ? (
+                            <Link href={`/perfil/${application.id}`} className={styles.flags}>
+                              {application.flagCount}{' '}
+                              {application.flagCount === 1 ? 'inconsistencia' : 'inconsistencias'}
+                            </Link>
+                          ) : (
+                            <span>
+                              {application.flagCount}{' '}
+                              {application.flagCount === 1 ? 'inconsistencia' : 'inconsistencias'}
+                            </span>
+                          )
+                        ) : (
+                          <span className={styles.muted}>—</span>
                         )}
-                        <Link href={`/perfil/${application.id}`} className={styles.action}>
-                          Ver historial
-                        </Link>
-                        {/* Quien ya envió su historial no necesita volver a entrar, y en un proceso
-                            cerrado no entra nadie. */}
-                        {!submitted && data.open && (
-                          <ResendButton candidateId={application.candidateId} />
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </TableShell>
-        )}
+                      </td>
+                      <td className={styles.rowActions}>
+                        <div className={styles.rowActionsInner}>
+                          {/* Cuatro acciones del mismo peso no son una fila, son un menú. Evaluar es
+                              lo que sigue para quien ya envió; el resto acompaña. */}
+                          {submitted && data.open && canEvaluate && (
+                            <Link
+                              href={`/evaluacion/${application.id}`}
+                              className={`${styles.action} ${styles.actionPrimary}`}
+                            >
+                              Evaluar
+                            </Link>
+                          )}
+                          {seesSnapshot && (
+                            <Link href={`/perfil/${application.id}`} className={styles.action}>
+                              Ver historial
+                            </Link>
+                          )}
+                          {/* Quien ya envió su historial no necesita volver a entrar, y en un proceso
+                              cerrado no entra nadie. */}
+                          {!submitted && data.open && canResend && (
+                            <ResendButton candidateId={application.candidateId} />
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </TableShell>
+          )}
 
-        {comparable.length < 2 && (applications.data?.length ?? 0) > 0 && (
-          <p className={styles.compareNote}>
-            Para comparar hacen falta al menos dos historiales enviados. Por ahora hay{' '}
-            {comparable.length}.
-          </p>
-        )}
+          {seesSnapshot && comparable.length < 2 && (applications.data?.length ?? 0) > 0 && (
+            <p className={styles.compareNote}>
+              Para comparar hacen falta al menos dos historiales enviados. Por ahora hay{' '}
+              {comparable.length}.
+            </p>
+          )}
 
-        {/* El endpoint tope es 100 por página y la respuesta no trae el total, así que no se puede
-            paginar de verdad sin cambiar la API. Lo que sí se puede es no truncar en silencio. */}
-        {applications.data?.length === PAGE_SIZE && (
-          <p className={styles.compareNote}>
-            Se muestran los primeros {PAGE_SIZE} candidatos de este proceso.
-          </p>
-        )}
-      </section>
+          {/* El endpoint tope es 100 por página y la respuesta no trae el total, así que no se puede
+              paginar de verdad sin cambiar la API. Lo que sí se puede es no truncar en silencio. */}
+          {applications.data?.length === PAGE_SIZE && (
+            <p className={styles.compareNote}>
+              Se muestran los primeros {PAGE_SIZE} candidatos de este proceso.
+            </p>
+          )}
+        </section>
+      )}
 
       {/* Debajo de la terna: el trabajo diario de esta pantalla es la lista de candidatos. La
           configuración se abre sola cuando todavía no hay nadie, que es cuando se configura. */}
@@ -487,6 +523,10 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
         vacancyId={vacancyId}
         templateName={data.templateName}
         open={data.open}
+        // PUT /vacancy/{id}/competencies y /culturequestions piden VACANCY_UPDATE. Elegir
+        // competencias además lee el catálogo completo (CATALOG_READ).
+        canEditCompetencies={can(Perm.vacancyUpdate) && can(Perm.catalogRead)}
+        canEditCulture={can(Perm.vacancyUpdate)}
         // Desde `isSuccess`, no desde `data`: si la lista falla, `undefined` dejaría la sección
         // sin auto-abrir para siempre, justo en la vacante nueva para la que existe el auto-abrir.
         hasApplications={applications.isSuccess ? applications.data.length > 0 : undefined}

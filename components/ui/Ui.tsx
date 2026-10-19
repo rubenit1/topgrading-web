@@ -180,6 +180,33 @@ export function LoadFailure({
   );
 }
 
+/**
+ * Datos que esta persona puede leer pero no cambiar. No son campos deshabilitados: un campo gris
+ * invita a probar clics para descubrir por qué no se edita; un dato a secas no promete nada.
+ */
+export function ReadOnlyFacts({
+  facts,
+  note,
+}: {
+  facts: { label: string; value: ReactNode }[];
+  /** Por qué no se puede editar, cuando conviene decirlo. */
+  note?: ReactNode;
+}) {
+  return (
+    <div className={styles.readOnly}>
+      <dl className={styles.facts}>
+        {facts.map(({ label, value }) => (
+          <div key={label} className={styles.fact}>
+            <dt>{label}</dt>
+            <dd>{value === null || value === undefined || value === '' ? '—' : value}</dd>
+          </div>
+        ))}
+      </dl>
+      {note && <p className={styles.readOnlyNote}>{note}</p>}
+    </div>
+  );
+}
+
 export function InlineConfirm({
   trigger,
   consequence,
