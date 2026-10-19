@@ -35,8 +35,11 @@ export async function GET(
   const result = await printSheet(sheetUrl(`/hoja/${id}`), token, withDetail);
 
   if (!result.ok) {
-    return Response.json({ title: result.title, status: result.status }, { status: result.status });
+    return Response.json(
+      { title: result.title, status: result.status },
+      { status: result.status, headers: { 'Server-Timing': result.timing } },
+    );
   }
 
-  return pdfResponse(result.pdf, fileName('Assertive 360 Talent Profile', result.name, `postulacion-${id}`));
+  return pdfResponse(result.pdf, fileName('Assertive 360 Talent Profile', result.name, `postulacion-${id}`), result.timing);
 }

@@ -1,4 +1,4 @@
-import { chromium, type Browser } from 'playwright-core';
+import { chromium, type Browser, type BrowserContext } from 'playwright-core';
 
 /**
  * Imprime una página de la propia aplicación y devuelve el PDF.
@@ -15,7 +15,9 @@ import { chromium, type Browser } from 'playwright-core';
  *
  * Lo que se hace: el token llega en la cabecera `Authorization` de la petición de descarga y se
  * inyecta en la página antes de que cargue, con `addInitScript`. Nunca está en una URL ni en
- * disco. Vive en la memoria de un navegador que se cierra al terminar.
+ * disco. Vive en un contexto de navegador propio de esa descarga, que se cierra al terminar: el
+ * navegador se reutiliza entre descargas, los contextos no (no comparten cookies, almacenamiento
+ * ni el script inyectado).
  *
  * Vive aquí y no en cada ruta porque duplicarlo sería duplicar el razonamiento de seguridad, que
  * es lo último que conviene copiar y pegar.
@@ -24,9 +26,86 @@ import { chromium, type Browser } from 'playwright-core';
 /** Si tarda más que esto, algo se atoró: mejor un error que una petición colgada. */
 const RENDER_TIMEOUT_MS = 20_000;
 
+/**
+ * Cuánto dura vivo el navegador sin descargas. Abrir Chromium cuesta unos dos segundos en el plan
+ * B1 (un núcleo) y se pagaba en cada PDF; tenerlo tibio lo evita (medido: 2078 ms → 0). Pasado
+ * este tiempo sin uso se cierra para devolver la memoria, que el plan comparte con la API. Es
+ * largo a propósito: con pocas descargas al día, uno corto hacía que casi todas fueran en frío.
+ */
+const BROWSER_IDLE_MS = 30 * 60_000;
+
 export type PrintResult =
-  | { ok: true; pdf: Uint8Array<ArrayBuffer>; name: string | null }
-  | { ok: false; status: number; title: string };
+  | { ok: true; pdf: Uint8Array<ArrayBuffer>; name: string | null; timing: string }
+  | { ok: false; status: number; title: string; timing: string };
+
+let shared: Promise<Browser> | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+function launch(): Promise<Browser> {
+  return chromium.launch({
+    // En el contenedor usa el Chromium que trae la imagen de Playwright; en desarrollo, el
+    // Chrome del sistema. La ruta no se fija a mano: cambia con cada versión de la imagen y
+    // una ruta equivocada sólo se descubre en producción.
+    channel: process.env.NODE_ENV === 'production' ? undefined : 'chrome',
+    args: ['--no-sandbox', '--disable-dev-shm-usage'],
+  });
+}
+
+/**
+ * El navegador compartido. Una sola promesa: dos descargas a la vez esperan el mismo arranque en
+ * lugar de abrir dos Chromium. Si se cayó, el siguiente pedido abre otro.
+ */
+async function getBrowser(): Promise<Browser> {
+  if (idleTimer) clearTimeout(idleTimer);
+  if (shared) {
+    const browser = await shared.catch(() => null);
+    if (browser?.isConnected()) return browser;
+  }
+  const starting = launch();
+  shared = starting;
+  starting
+    .then((browser) =>
+      browser.on('disconnected', () => {
+        if (shared === starting) shared = null;
+      }),
+    )
+    .catch(() => {
+      if (shared === starting) shared = null;
+    });
+  return starting;
+}
+
+function scheduleIdleClose(): void {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    const closing = shared;
+    shared = null;
+    void closing?.then((browser) => browser.close()).catch(() => {});
+  }, BROWSER_IDLE_MS);
+  // El temporizador no debe mantener vivo el proceso.
+  idleTimer.unref?.();
+}
+
+/** Abre el navegador por adelantado (al arrancar el servidor). Un fallo aquí no es fatal. */
+export function warmBrowser(): void {
+  getBrowser()
+    .then(() => scheduleIdleClose())
+    .catch((error) => console.error('[pdf] no se pudo precalentar el navegador', String(error)));
+}
+
+/** Mide cada etapa y la deja en formato Server-Timing, para ver dónde se va el tiempo real. */
+function stopwatch() {
+  const marks: string[] = [];
+  let last = performance.now();
+  return {
+    mark(name: string) {
+      const now = performance.now();
+      marks.push(`${name};dur=${Math.round(now - last)}`);
+      last = now;
+    },
+    header: () => marks.join(', '),
+  };
+}
 
 export async function printSheet(
   url: string,
@@ -41,18 +120,14 @@ export async function printSheet(
           landscape: withDetailOrOptions?.landscape ?? true,
         };
 
-  let browser: Browser | undefined;
+  const clock = stopwatch();
+  let context: BrowserContext | undefined;
 
   try {
-    browser = await chromium.launch({
-      // En el contenedor usa el Chromium que trae la imagen de Playwright; en desarrollo, el
-      // Chrome del sistema. La ruta no se fija a mano: cambia con cada versión de la imagen y
-      // una ruta equivocada sólo se descubre en producción.
-      channel: process.env.NODE_ENV === 'production' ? undefined : 'chrome',
-      args: ['--no-sandbox', '--disable-dev-shm-usage'],
-    });
+    const browser = await getBrowser();
+    clock.mark('navegador');
 
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
 
     await page.addInitScript(
@@ -63,7 +138,11 @@ export async function printSheet(
       [accessToken, options.withDetail] as [string, boolean],
     );
 
-    await page.goto(url, { waitUntil: 'networkidle', timeout: RENDER_TIMEOUT_MS });
+    // `domcontentloaded` y no `networkidle`: la señal real es `data-sheet-ready`, que se espera
+    // abajo. `networkidle` exigía medio segundo sin tráfico, y una página que refresca datos o
+    // fuentes podía tardar mucho más en quedarse quieta sin que eso cambiara nada de la hoja.
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: RENDER_TIMEOUT_MS });
+    clock.mark('carga');
 
     // La hoja avisa cuándo está completa: sin esto se imprimen las leyendas vacías, que es
     // exactamente el defecto que encontramos imprimiendo a mano. También avisa si no pudo
@@ -72,8 +151,10 @@ export async function printSheet(
       timeout: RENDER_TIMEOUT_MS,
     });
 
+    clock.mark('hoja');
+
     if (await page.$('[data-sheet-ready="error"]')) {
-      return { ok: false, status: 502, title: 'La hoja no se pudo cargar' };
+      return { ok: false, status: 502, title: 'La hoja no se pudo cargar', timing: clock.header() };
     }
 
     const pdf = await page.pdf({
@@ -82,6 +163,8 @@ export async function printSheet(
       printBackground: true,
       margin: { top: '1cm', right: '1cm', bottom: '1cm', left: '1cm' },
     });
+
+    clock.mark('pdf');
 
     // Copiado a un Uint8Array propio: page.pdf() devuelve un Buffer de Node, y el tipado de
     // Response exige una vista respaldada por un ArrayBuffer, no por el ArrayBufferLike genérico.
@@ -92,12 +175,15 @@ export async function printSheet(
       ok: true,
       pdf: bytes,
       name: await page.getAttribute('[data-sheet-ready]', 'data-sheet-name'),
+      timing: clock.header(),
     };
   } catch (error) {
     console.error('[pdf] no se pudo generar', { url, error: String(error) });
-    return { ok: false, status: 500, title: 'No se pudo generar el PDF' };
+    return { ok: false, status: 500, title: 'No se pudo generar el PDF', timing: clock.header() };
   } finally {
-    await browser?.close();
+    // Se cierra el contexto, con el token adentro; el navegador queda tibio para la próxima.
+    await context?.close().catch(() => {});
+    scheduleIdleClose();
   }
 }
 
@@ -122,9 +208,10 @@ export function sheetUrl(pathAndQuery: string): string {
 }
 
 /** Cabeceras de una descarga que lleva el historial laboral de una persona. */
-export function pdfResponse(pdf: Uint8Array<ArrayBuffer>, name: string): Response {
+export function pdfResponse(pdf: Uint8Array<ArrayBuffer>, name: string, timing = ''): Response {
   return new Response(pdf, {
     headers: {
+      ...(timing ? { 'Server-Timing': timing } : {}),
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${name}"`,
       // No se guarda en ninguna caché intermedia.

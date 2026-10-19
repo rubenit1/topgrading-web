@@ -25,8 +25,11 @@ export async function GET(
   const result = await printSheet(targetUrl, token, { landscape: false });
 
   if (!result.ok) {
-    return Response.json({ title: result.title, status: result.status }, { status: result.status });
+    return Response.json(
+      { title: result.title, status: result.status },
+      { status: result.status, headers: { 'Server-Timing': result.timing } },
+    );
   }
 
-  return pdfResponse(result.pdf, fileName('Reporte', result.name, `reporte-${tipo}`));
+  return pdfResponse(result.pdf, fileName('Reporte', result.name, `reporte-${tipo}`), result.timing);
 }

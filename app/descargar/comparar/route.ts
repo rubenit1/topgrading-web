@@ -38,8 +38,11 @@ export async function GET(request: NextRequest) {
   const result = await printSheet(url, token, detailed !== '');
 
   if (!result.ok) {
-    return Response.json({ title: result.title, status: result.status }, { status: result.status });
+    return Response.json(
+      { title: result.title, status: result.status },
+      { status: result.status, headers: { 'Server-Timing': result.timing } },
+    );
   }
 
-  return pdfResponse(result.pdf, fileName('Comparativo', result.name, 'vacante'));
+  return pdfResponse(result.pdf, fileName('Comparativo', result.name, 'vacante'), result.timing);
 }
