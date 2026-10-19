@@ -12,10 +12,11 @@ export function problem(status: number, title: string): Response {
   });
 }
 
-export function fileOk(name = 'archivo.pdf'): Response {
+/** Sin nombre, la respuesta no trae Content-Disposition y vale el nombre de respaldo. */
+export function fileOk(name?: string): Response {
   return new Response('%PDF-1.7', {
     status: 200,
-    headers: { 'Content-Disposition': `attachment; filename="${name}"` },
+    headers: name ? { 'Content-Disposition': `attachment; filename="${name}"` } : {},
   });
 }
 
@@ -30,11 +31,26 @@ export function stubFetch(...responses: Array<Response | Error | Promise<Respons
   return fetchMock;
 }
 
-/** jsdom no implementa object URLs ni la navegación del enlace de descarga. */
-export function stubFileSave() {
+export type SavedFile = { name: string; attached: boolean };
+
+/**
+ * jsdom no implementa object URLs ni la navegación del enlace de descarga. Devuelve lo que se
+ * habría guardado: el nombre que lleva el enlace y si estaba en el documento al hacer clic.
+ */
+export function stubFileSave(): SavedFile[] {
   URL.createObjectURL = vi.fn(() => 'blob:descarga');
   URL.revokeObjectURL = vi.fn();
-  return vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  const saved: SavedFile[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    saved.push({ name: this.download, attached: this.isConnected });
+  });
+  return saved;
+}
+
+/** La cabecera que lleva la petición número `call` (desde 0). */
+export function authorizationOf(fetchMock: ReturnType<typeof stubFetch>, call: number): string {
+  const init = fetchMock.mock.calls[call][1] as RequestInit;
+  return (init.headers as Record<string, string>).Authorization;
 }
 
 /** Una respuesta que llega cuando el test lo decide, para mirar la pantalla mientras tanto. */

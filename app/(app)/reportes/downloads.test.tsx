@@ -7,7 +7,15 @@ import ReportesPage from './page';
 import * as reportApi from '../../../lib/api/report';
 import * as vacancyApi from '../../../lib/api/vacancy';
 import * as clientApi from '../../../lib/api/client';
-import { deferred, fileOk, problem, stubFetch, stubFileSave } from '@/lib/testing/downloadFetch';
+import {
+  authorizationOf,
+  deferred,
+  fileOk,
+  problem,
+  stubFetch,
+  stubFileSave,
+  type SavedFile,
+} from '@/lib/testing/downloadFetch';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn() }),
@@ -26,12 +34,16 @@ async function renderReports() {
   });
 }
 
+let saved: SavedFile[] = [];
+
 beforeEach(() => {
   vi.spyOn(vacancyApi, 'listClients').mockResolvedValue([]);
   vi.spyOn(vacancyApi, 'listRecruiters').mockResolvedValue([]);
   vi.spyOn(reportApi, 'getClientReport').mockResolvedValue([]);
   vi.spyOn(clientApi, 'readAccessToken').mockReturnValue('token');
-  stubFileSave();
+  vi.spyOn(clientApi, 'ensureFreshToken').mockResolvedValue(null);
+  vi.spyOn(clientApi, 'setAccessToken').mockImplementation(() => {});
+  saved = stubFileSave();
 });
 
 afterEach(() => {
@@ -46,16 +58,18 @@ const buttons = [
     failed: /No se pudo descargar el CSV\. Volvé a intentar en unos minutos\./,
     session: /Tu sesión venció\. Volvé a ingresar y descargá el CSV de nuevo\./,
     url: '/api/report/client/csv?',
+    fallbackName: 'Reporte-client.csv',
   },
   {
     label: 'Descargar PDF',
     failed: /No se pudo generar el PDF del reporte\. Volvé a intentar en unos minutos; Descargar CSV trae los mismos datos\./,
     session: /Tu sesión venció\. Volvé a ingresar y descargá el PDF de nuevo\./,
     url: '/descargar/reporte/empresa?',
+    fallbackName: 'Reporte-empresa.pdf',
   },
 ];
 
-describe.each(buttons)('Reportería: $label', ({ label, failed, session, url }) => {
+describe.each(buttons)('Reportería: $label', ({ label, failed, session, url, fallbackName }) => {
   const button = () => screen.getByRole('button', { name: new RegExp(label) }) as HTMLButtonElement;
 
   it('si el servidor falla, lo dice y el botón vuelve a habilitarse', async () => {
@@ -71,15 +85,42 @@ describe.each(buttons)('Reportería: $label', ({ label, failed, session, url }) 
     await waitFor(() => expect(button().disabled).toBe(false));
   });
 
-  it('un 401 pide volver a ingresar', async () => {
-    stubFetch(problem(401, 'No autorizado'));
+  // Un token vencido es lo normal: se renueva y se reintenta una vez antes de hablar de sesión.
+  it('un 401 renueva el token, reintenta una vez y descarga sin aviso', async () => {
+    vi.spyOn(clientApi, 'ensureFreshToken').mockResolvedValue({ accessToken: 'nuevo' });
+    const fetchMock = stubFetch(problem(401, 'No autorizado'), fileOk());
+    await renderReports();
+    fireEvent.click(button());
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(authorizationOf(fetchMock, 1)).toBe('Bearer nuevo');
+    expect(clientApi.setAccessToken).toHaveBeenCalledWith('nuevo');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('un 401 sin renovación posible pide volver a ingresar', async () => {
+    const fetchMock = stubFetch(problem(401, 'No autorizado'));
     await renderReports();
     fireEvent.click(button());
 
     expect((await screen.findByRole('alert')).textContent).toMatch(session);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(clientApi.ensureFreshToken).toHaveBeenCalledTimes(1);
   });
 
-  it('sin token avisa que la sesión venció y no pide nada al servidor', async () => {
+  it('un 401 también después de renovar pide volver a ingresar y no insiste', async () => {
+    vi.spyOn(clientApi, 'ensureFreshToken').mockResolvedValue({ accessToken: 'nuevo' });
+    const fetchMock = stubFetch(problem(401, 'No autorizado'), problem(401, 'No autorizado'));
+    await renderReports();
+    fireEvent.click(button());
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(session);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(clientApi.ensureFreshToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('sin token y sin renovación avisa que la sesión venció y no pide nada al servidor', async () => {
     vi.spyOn(clientApi, 'readAccessToken').mockReturnValue(null);
     const fetchMock = stubFetch();
     await renderReports();
@@ -87,6 +128,31 @@ describe.each(buttons)('Reportería: $label', ({ label, failed, session, url }) 
 
     expect((await screen.findByRole('alert')).textContent).toMatch(session);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sin token, renueva y descarga con el token nuevo', async () => {
+    vi.spyOn(clientApi, 'readAccessToken').mockReturnValue(null);
+    vi.spyOn(clientApi, 'ensureFreshToken').mockResolvedValue({ accessToken: 'nuevo' });
+    const fetchMock = stubFetch(fileOk());
+    await renderReports();
+    fireEvent.click(button());
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(authorizationOf(fetchMock, 0)).toBe('Bearer nuevo');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('sin token, si el token recién renovado también da 401, no renueva otra vez', async () => {
+    vi.spyOn(clientApi, 'readAccessToken').mockReturnValue(null);
+    vi.spyOn(clientApi, 'ensureFreshToken').mockResolvedValue({ accessToken: 'nuevo' });
+    const fetchMock = stubFetch(problem(401, 'No autorizado'));
+    await renderReports();
+    fireEvent.click(button());
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(session);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(clientApi.ensureFreshToken).toHaveBeenCalledTimes(1);
   });
 
   it('si la red falla, pide revisar la conexión', async () => {
@@ -115,16 +181,24 @@ describe.each(buttons)('Reportería: $label', ({ label, failed, session, url }) 
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('si sale bien, descarga y no muestra aviso', async () => {
-    const fetchMock = stubFetch(fileOk());
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  it('si sale bien, descarga con el nombre que manda el servidor y no muestra aviso', async () => {
+    const fetchMock = stubFetch(fileOk('Reporte julio.dat'));
     await renderReports();
 
     fireEvent.click(button());
 
-    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(saved).toEqual([{ name: 'Reporte julio.dat', attached: true }]));
     expect(String(fetchMock.mock.calls[0][0])).toContain(url);
+    expect(document.querySelector('a[download]')).toBeNull();
     await waitFor(() => expect(button().disabled).toBe(false));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('sin Content-Disposition usa el nombre de respaldo', async () => {
+    stubFetch(fileOk());
+    await renderReports();
+    fireEvent.click(button());
+
+    await waitFor(() => expect(saved).toEqual([{ name: fallbackName, attached: true }]));
   });
 });

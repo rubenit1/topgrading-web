@@ -32,6 +32,10 @@ export async function saveDownload(
   const link = document.createElement('a');
   link.href = objectUrl;
   link.download = name;
+  // En el documento, porque Firefox ignora el clic en un enlace suelto; y la URL se revoca en
+  // otro turno, porque revocarla en el mismo puede cortar la descarga antes de que arranque.
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(objectUrl);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
 }

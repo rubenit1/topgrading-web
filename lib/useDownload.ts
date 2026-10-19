@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ApiError } from './api/problem';
-import { readAccessToken } from './api/client';
+import { ensureFreshToken, readAccessToken, setAccessToken } from './api/client';
 
 /**
  * Qué se descarga, porque la salida que se ofrece depende de eso: la hoja y la comparativa tienen
@@ -44,9 +44,25 @@ export function downloadFailureMessage(error: unknown, kind: DownloadKind): stri
 }
 
 /**
+ * Renueva el token con el mismo mecanismo que `api.*`: un solo refresh en vuelo para todo el
+ * origen. Llamar al endpoint de refresh por otro lado provocaría la doble rotación que la API
+ * lee como reuso y castiga revocando la sesión.
+ */
+async function renewToken(): Promise<string | null> {
+  const renewed = await ensureFreshToken();
+  if (!renewed) return null;
+  setAccessToken(renewed.accessToken);
+  return renewed.accessToken;
+}
+
+/**
  * Un botón de descarga que no falla en silencio. Antes cada página hacía `try/finally` sin
  * `catch` y salía sin decir nada si no había token: el botón volvía a su estado normal y la
  * persona no sabía si el archivo venía en camino.
+ *
+ * Un token vencido es lo normal (duran minutos), así que un 401 o la falta de token no se
+ * anuncian de entrada: se renueva una vez y se reintenta una vez, como hace `api.*`. Sólo si la
+ * renovación no trae token, o el reintento vuelve a dar 401, la sesión venció de verdad.
  */
 export function useDownload(kind: DownloadKind) {
   const [busy, setBusy] = useState(false);
@@ -54,16 +70,34 @@ export function useDownload(kind: DownloadKind) {
 
   async function start(run: (accessToken: string) => Promise<void>) {
     setFailure(null);
-
-    const token = readAccessToken();
-    if (!token) {
-      setFailure(sessionExpiredMessage(kind));
-      return;
-    }
-
     setBusy(true);
+
     try {
-      await run(token);
+      let token = readAccessToken();
+      let renewed = false;
+
+      if (!token) {
+        token = await renewToken();
+        renewed = true;
+        if (!token) {
+          setFailure(sessionExpiredMessage(kind));
+          return;
+        }
+      }
+
+      try {
+        await run(token);
+      } catch (error) {
+        const expired = error instanceof ApiError && error.status === 401;
+        if (!expired || renewed) throw error;
+
+        const fresh = await renewToken();
+        if (!fresh) {
+          setFailure(sessionExpiredMessage(kind));
+          return;
+        }
+        await run(fresh);
+      }
     } catch (error) {
       setFailure(downloadFailureMessage(error, kind));
     } finally {

@@ -5,8 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SnapshotComparison } from '@/lib/api/snapshot';
 import { getComparison } from '@/lib/api/snapshot';
-import { readAccessToken } from '@/lib/api/client';
-import { deferred, fileOk, problem, stubFetch, stubFileSave } from '@/lib/testing/downloadFetch';
+import { ensureFreshToken, readAccessToken, setAccessToken } from '@/lib/api/client';
+import {
+  authorizationOf,
+  deferred,
+  fileOk,
+  problem,
+  stubFetch,
+  stubFileSave,
+  type SavedFile,
+} from '@/lib/testing/downloadFetch';
 import ComparisonSheetPage from './page';
 
 vi.mock('next/navigation', () => ({
@@ -20,6 +28,8 @@ vi.mock('@/lib/api/snapshot', async (importOriginal) => ({
 vi.mock('@/lib/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api/client')>()),
   readAccessToken: vi.fn(),
+  ensureFreshToken: vi.fn(),
+  setAccessToken: vi.fn(),
 }));
 vi.mock('@/components/snapshot/SnapshotLegend', () => ({
   useLegendReady: () => true,
@@ -68,10 +78,13 @@ async function renderComparison() {
   return screen.findByRole('button', { name: /Descargar PDF/ });
 }
 
+let saved: SavedFile[] = [];
+
 beforeEach(() => {
   vi.mocked(getComparison).mockResolvedValue(comparison);
   vi.mocked(readAccessToken).mockReturnValue('token');
-  stubFileSave();
+  vi.mocked(ensureFreshToken).mockResolvedValue(null);
+  saved = stubFileSave();
 });
 
 afterEach(() => {
@@ -95,20 +108,68 @@ describe('Comparativa: Descargar PDF', () => {
     expect(button.textContent).toContain('Descargar PDF');
   });
 
-  it('un 401 pide volver a ingresar', async () => {
-    stubFetch(problem(401, 'No autorizado'));
+  // Un token vencido es lo normal: se renueva y se reintenta una vez antes de hablar de sesión.
+  it('un 401 renueva el token, reintenta una vez y descarga sin aviso', async () => {
+    vi.mocked(ensureFreshToken).mockResolvedValue({ accessToken: 'nuevo' });
+    const fetchMock = stubFetch(problem(401, 'No autorizado'), fileOk());
+    fireEvent.click(await renderComparison());
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(authorizationOf(fetchMock, 1)).toBe('Bearer nuevo');
+    expect(setAccessToken).toHaveBeenCalledWith('nuevo');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('un 401 sin renovación posible pide volver a ingresar', async () => {
+    const fetchMock = stubFetch(problem(401, 'No autorizado'));
     fireEvent.click(await renderComparison());
 
     expect((await screen.findByRole('alert')).textContent).toMatch(SESSION);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(ensureFreshToken).toHaveBeenCalledTimes(1);
   });
 
-  it('sin token avisa que la sesión venció y no pide nada al servidor', async () => {
+  it('un 401 también después de renovar pide volver a ingresar y no insiste', async () => {
+    vi.mocked(ensureFreshToken).mockResolvedValue({ accessToken: 'nuevo' });
+    const fetchMock = stubFetch(problem(401, 'No autorizado'), problem(401, 'No autorizado'));
+    fireEvent.click(await renderComparison());
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(SESSION);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(ensureFreshToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('sin token y sin renovación avisa que la sesión venció y no pide nada al servidor', async () => {
     vi.mocked(readAccessToken).mockReturnValue(null);
     const fetchMock = stubFetch();
     fireEvent.click(await renderComparison());
 
     expect((await screen.findByRole('alert')).textContent).toMatch(SESSION);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sin token, renueva y descarga con el token nuevo', async () => {
+    vi.mocked(readAccessToken).mockReturnValue(null);
+    vi.mocked(ensureFreshToken).mockResolvedValue({ accessToken: 'nuevo' });
+    const fetchMock = stubFetch(fileOk());
+    fireEvent.click(await renderComparison());
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(authorizationOf(fetchMock, 0)).toBe('Bearer nuevo');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('sin token, si el token recién renovado también da 401, no renueva otra vez', async () => {
+    vi.mocked(readAccessToken).mockReturnValue(null);
+    vi.mocked(ensureFreshToken).mockResolvedValue({ accessToken: 'nuevo' });
+    const fetchMock = stubFetch(problem(401, 'No autorizado'));
+    fireEvent.click(await renderComparison());
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(SESSION);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(ensureFreshToken).toHaveBeenCalledTimes(1);
   });
 
   it('si la red falla, pide revisar la conexión', async () => {
@@ -136,16 +197,23 @@ describe('Comparativa: Descargar PDF', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('si sale bien, descarga y no muestra aviso', async () => {
-    const fetchMock = stubFetch(fileOk('Comparativo.pdf'));
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  it('si sale bien, descarga con el nombre que manda el servidor y no muestra aviso', async () => {
+    const fetchMock = stubFetch(fileOk('Comparativo Gerente.pdf'));
     const button = await renderComparison();
 
     fireEvent.click(button);
 
-    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(saved).toEqual([{ name: 'Comparativo Gerente.pdf', attached: true }]));
     expect(fetchMock).toHaveBeenCalledWith('/descargar/comparar?ids=7%2C8&detalle=', expect.anything());
+    expect(document.querySelector('a[download]')).toBeNull();
     await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('sin Content-Disposition usa el nombre de respaldo', async () => {
+    stubFetch(fileOk());
+    fireEvent.click(await renderComparison());
+
+    await waitFor(() => expect(saved).toEqual([{ name: 'Comparativo.pdf', attached: true }]));
   });
 });
