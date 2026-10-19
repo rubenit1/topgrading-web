@@ -82,6 +82,15 @@
   cursor: progress;
 }
 
+.sheetToolbarAlert {
+  /* Renglón propio debajo de los botones: el aviso explica qué hacer y necesita ancho para leerse. */
+  flex-basis: 100%;
+}
+
+.sheetToolbarAlert > p {
+  margin: 0;
+}
+
 .sheetToolbarActions {
   display: flex;
   align-items: center;

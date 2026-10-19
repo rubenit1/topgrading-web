@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Download, Printer } from 'lucide-react';
 import { downloadComparisonPdf, getComparison, snapshotKeys, toSheet } from '@/lib/api/snapshot';
-import { readAccessToken } from '@/lib/api/client';
+import { useDownload } from '@/lib/useDownload';
 import { formatDate } from '@/lib/snapshot/geometry';
 import { SnapshotChart, YearAxisStrip } from '@/components/snapshot/SnapshotChart';
 import { CandidateCompanyLegend, SharedCatalogLegend, useLegendReady } from '@/components/snapshot/SnapshotLegend';
@@ -21,7 +21,7 @@ import styles from './page.module.css';
  */
 function ComparisonSheet() {
   const params = useSearchParams();
-  const [downloading, setDownloading] = useState(false);
+  const download = useDownload('sheetPdf');
   /**
    * Quién lleva su trayectoria escrita en esta lámina.
    *
@@ -131,23 +131,19 @@ function ComparisonSheet() {
           <button
             type="button"
             className="sheetPrint"
-            disabled={!legendReady || downloading}
-            onClick={async () => {
-              const token = readAccessToken();
-              if (!token) return;
-
-              setDownloading(true);
-              try {
-                await downloadComparisonPdf(ids, detailed, token);
-              } finally {
-                setDownloading(false);
-              }
-            }}
+            disabled={!legendReady || download.busy}
+            onClick={() => download.start((token) => downloadComparisonPdf(ids, detailed, token))}
           >
             <Download size={16} aria-hidden />
-            {!legendReady ? 'Preparando la hoja…' : downloading ? 'Generando…' : 'Descargar PDF'}
+            {!legendReady ? 'Preparando la hoja…' : download.busy ? 'Generando…' : 'Descargar PDF'}
           </button>
         </div>
+        {/* Dentro de la barra a propósito: la barra no se imprime, y el aviso tampoco debe. */}
+        {download.failure && (
+          <div className="sheetToolbarAlert">
+            <ErrorNote>{download.failure}</ErrorNote>
+          </div>
+        )}
       </div>
 
       <SheetFrame

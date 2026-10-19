@@ -4,7 +4,7 @@ import { use, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, Printer } from 'lucide-react';
 import { downloadSheetPdf, getSnapshot, snapshotKeys, toSheet } from '@/lib/api/snapshot';
-import { readAccessToken } from '@/lib/api/client';
+import { useDownload } from '@/lib/useDownload';
 import { isEmpty } from '@/lib/snapshot/geometry';
 import { SnapshotChart } from '@/components/snapshot/SnapshotChart';
 import { SnapshotHeading } from '@/components/snapshot/SnapshotHeading';
@@ -12,6 +12,7 @@ import { SnapshotLegend, useLegendReady } from '@/components/snapshot/SnapshotLe
 import { SheetChronology } from '@/components/snapshot/SheetChronology';
 import { SheetFrame } from '@/components/snapshot/SheetFrame';
 import { ChartSkeleton, EmptyHistory, SnapshotUnavailable } from '@/components/snapshot/SnapshotStates';
+import { ErrorNote } from '@/components/ui/Ui';
 
 /**
  * The single-candidate sheet, as the client company receives it: header, chart, legends. Nothing
@@ -20,11 +21,11 @@ import { ChartSkeleton, EmptyHistory, SnapshotUnavailable } from '@/components/s
 export default function SheetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const applicationId = Number(id);
+  const download = useDownload('sheetPdf');
   /**
    * La trayectoria escrita hace legible la hoja para quien no conoce el método, pero suma una
    * página. Se puede quitar cuando lo que hace falta es el gráfico solo.
    */
-  const [downloading, setDownloading] = useState(false);
   const [withDetail, setWithDetail] = useState(
     () =>
       typeof window === 'undefined' ||
@@ -90,23 +91,21 @@ export default function SheetPage({ params }: { params: Promise<{ id: string }> 
           <button
             type="button"
             className="sheetPrint"
-            disabled={!legendReady || downloading}
-            onClick={async () => {
-              const token = readAccessToken();
-              if (!token) return;
-
-              setDownloading(true);
-              try {
-                await downloadSheetPdf(applicationId, { withDetail }, token);
-              } finally {
-                setDownloading(false);
-              }
-            }}
+            disabled={!legendReady || download.busy}
+            onClick={() =>
+              download.start((token) => downloadSheetPdf(applicationId, { withDetail }, token))
+            }
           >
             <Download size={16} aria-hidden />
-            {!legendReady ? 'Preparando la hoja…' : downloading ? 'Generando…' : 'Descargar PDF'}
+            {!legendReady ? 'Preparando la hoja…' : download.busy ? 'Generando…' : 'Descargar PDF'}
           </button>
         </div>
+        {/* Dentro de la barra a propósito: la barra no se imprime, y el aviso tampoco debe. */}
+        {download.failure && (
+          <div className="sheetToolbarAlert">
+            <ErrorNote>{download.failure}</ErrorNote>
+          </div>
+        )}
       </div>
 
       <SheetFrame

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useMemo, useState } from 'react';
+import React, { Suspense, useMemo } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { FileSpreadsheet, Printer } from 'lucide-react';
@@ -16,10 +16,11 @@ import {
   type RecruiterReportRow,
 } from '@/lib/api/report';
 import { listClients, listRecruiters, vacancyKeys } from '@/lib/api/vacancy';
-import { readAccessToken } from '@/lib/api/client';
+import { useDownload } from '@/lib/useDownload';
 import {
   Button,
   EmptyState,
+  ErrorNote,
   PageHeader,
   QueryState,
   TableShell,
@@ -62,8 +63,8 @@ function ReportesContent() {
     ? Number(searchParams.get('reclutadoraId'))
     : undefined;
 
-  const [downloadingCsv, setDownloadingCsv] = useState(false);
-  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const csv = useDownload('csv');
+  const pdf = useDownload('reportPdf');
 
   // Filter options
   const clientsQuery = useQuery({
@@ -107,43 +108,24 @@ function ReportesContent() {
     router.replace(`${pathname}${next.toString() ? `?${next.toString()}` : ''}`);
   }
 
-  async function handleDownloadCsv() {
-    const token = readAccessToken();
-    if (!token) return;
-
-    setDownloadingCsv(true);
-    try {
-      if (activeTab === 'empresa') {
-        await downloadReportCsv('client', { from, to, clientId }, token);
-      } else if (activeTab === 'reclutadora') {
-        await downloadReportCsv('recruiter', { from, to, recruiterId }, token);
-      } else {
-        await downloadReportCsv('funnel', { from, to, clientId, recruiterId }, token);
+  function handleDownloadCsv() {
+    return csv.start((token) => {
+      if (activeTab === 'empresa') return downloadReportCsv('client', { from, to, clientId }, token);
+      if (activeTab === 'reclutadora') {
+        return downloadReportCsv('recruiter', { from, to, recruiterId }, token);
       }
-    } finally {
-      setDownloadingCsv(false);
-    }
+      return downloadReportCsv('funnel', { from, to, clientId, recruiterId }, token);
+    });
   }
 
-  async function handleDownloadPdf() {
-    const token = readAccessToken();
-    if (!token) return;
-
-    setDownloadingPdf(true);
-    try {
-      await downloadReportPdf(
+  function handleDownloadPdf() {
+    return pdf.start((token) =>
+      downloadReportPdf(
         activeTab,
-        {
-          desde: from,
-          hasta: to,
-          clienteId: clientId,
-          reclutadoraId: recruiterId,
-        },
+        { desde: from, hasta: to, clienteId: clientId, reclutadoraId: recruiterId },
         token,
-      );
-    } finally {
-      setDownloadingPdf(false);
-    }
+      ),
+    );
   }
 
   return (
@@ -260,7 +242,7 @@ function ReportesContent() {
         <div className={styles.actions}>
           <Button
             variant="secondary"
-            loading={downloadingCsv}
+            loading={csv.busy}
             onClick={handleDownloadCsv}
           >
             <FileSpreadsheet size={16} aria-hidden />
@@ -268,7 +250,7 @@ function ReportesContent() {
           </Button>
           <Button
             variant="secondary"
-            loading={downloadingPdf}
+            loading={pdf.busy}
             onClick={handleDownloadPdf}
           >
             <Printer size={16} aria-hidden />
@@ -276,6 +258,13 @@ function ReportesContent() {
           </Button>
         </div>
       </div>
+
+      {(csv.failure || pdf.failure) && (
+        <div className={styles.downloadAlerts}>
+          {csv.failure && <ErrorNote>{csv.failure}</ErrorNote>}
+          {pdf.failure && <ErrorNote>{pdf.failure}</ErrorNote>}
+        </div>
+      )}
 
       {activeTab === 'empresa' && (
         <QueryState
