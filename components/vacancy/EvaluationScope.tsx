@@ -201,8 +201,8 @@ function Competencies({
         const names = listNames(stuck.map((item) => item.name));
         parts.push(
           stuck.length === 1
-            ? `${names} ya se calificó y se dio de baja: mientras siga en esta vacante no se puede guardar ningún cambio, y quitarla borraría su calificación. Pedile a una Admin que la reactive.`
-            : `${names} ya se calificaron y se dieron de baja: mientras sigan en esta vacante no se puede guardar ningún cambio, y quitarlas borraría sus calificaciones. Pedile a una Admin que las reactive.`,
+            ? `${names} ya se calificó y se dio de baja: mientras siga en esta vacante no se puede guardar ningún cambio, y quitarla borraría su calificación. Pedile a quien administra el catálogo que la reactive.`
+            : `${names} ya se calificaron y se dieron de baja: mientras sigan en esta vacante no se puede guardar ningún cambio, y quitarlas borraría sus calificaciones. Pedile a quien administra el catálogo que las reactive.`,
         );
       } else {
         parts.push('Revisá la selección y guardá de nuevo.');
@@ -500,7 +500,7 @@ export function EditableList({
   if (offered.length === 0) {
     return (
       <p className={styles.blocker}>
-        El catálogo no tiene competencias activas. Una Admin las da de alta en Catálogos.
+        El catálogo no tiene competencias activas. Quien administra el catálogo las da de alta en Catálogos.
       </p>
     );
   }

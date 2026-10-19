@@ -53,7 +53,7 @@ export default function UsuariosPage() {
     <>
       <PageHeader
         title="Usuarios y permisos"
-        subtitle="Las cuentas del equipo. El rol define los permisos base y se pueden gestionar excepciones por persona con comprobación estricta del servidor."
+        subtitle="Las cuentas del equipo. El rol trae los permisos base; abrí una cuenta para ver los suyos y, si podés, ajustarlos."
         actions={
           canManage && (
             <Button variant="primary" onClick={() => setCreating((value) => !value)}>
@@ -64,19 +64,19 @@ export default function UsuariosPage() {
         }
       />
 
-      <section className={styles.roles} aria-label="Qué puede hacer cada rol">
+      <section className={styles.roles} aria-label="Qué trae cada rol">
         <div className={styles.role}>
           <ShieldCheck size={16} aria-hidden />
           <div>
             <strong>Admin</strong>
-            <span>Todo lo de reclutadora, más las cuentas del equipo y el catálogo de competencias.</span>
+            <span>Todo lo de reclutadora, más las cuentas del equipo, sus permisos y la administración del catálogo.</span>
           </div>
         </div>
         <div className={styles.role}>
           <ShieldCheck size={16} aria-hidden />
           <div>
             <strong>Reclutadora</strong>
-            <span>Vacantes, candidatos, evaluación y el Talent Profile. Ve todos los procesos: la base es compartida.</span>
+            <span>Vacantes, candidatos, evaluación, el Talent Profile y las empresas cliente. Ve todos los procesos: la base es compartida.</span>
           </div>
         </div>
         <div className={styles.role}>

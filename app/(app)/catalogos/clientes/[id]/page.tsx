@@ -21,11 +21,14 @@ import {
   Field,
   InlineConfirm,
   PageHeader,
+  ReadOnlyFacts,
   StatusTag,
   TableShell,
   TableSkeleton,
   TextInput,
 } from '@/components/ui/Ui';
+import { Perm } from '@/lib/auth/perm';
+import { useCan } from '@/lib/auth/permissions';
 import styles from './page.module.css';
 
 function formatMonth(monthStr: string): string {
@@ -47,6 +50,10 @@ export default function ClientDetailPage({
   const resolvedParams = use(params);
   const clientId = Number(resolvedParams.id);
   const queryClient = useQueryClient();
+  const can = useCan();
+  // Editar es `PUT /client/{id}` (CLIENT_MANAGE); dar de baja y reactivar, CATALOG_MANAGE.
+  const canEdit = can(Perm.clientManage);
+  const canToggleActive = can(Perm.catalogManage);
 
   const [failure, setFailure] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -147,6 +154,28 @@ export default function ClientDetailPage({
 
   const client = clientQuery.data;
 
+  const toggleControl = (
+    <InlineConfirm
+      trigger={(open) => (
+        <Button
+          type="button"
+          variant={client.active ? 'ghost' : 'secondary'}
+          onClick={open}
+        >
+          {client.active ? 'Dar de baja' : 'Reactivar'}
+        </Button>
+      )}
+      consequence={
+        client.active
+          ? 'La empresa no estará disponible para nuevas vacantes.'
+          : 'La empresa volverá a estar activa.'
+      }
+      confirmLabel={client.active ? 'Dar de baja' : 'Reactivar'}
+      pending={toggleActive.isPending}
+      onConfirm={() => toggleActive.mutate()}
+    />
+  );
+
   return (
     <>
       <PageHeader
@@ -167,143 +196,143 @@ export default function ClientDetailPage({
         {/* Columna Izquierda: Datos de la Empresa y Contacto */}
         <section className={styles.section} aria-label="Datos de la empresa">
           <h2 className={styles.sectionTitle}>Datos generales y fiscales</h2>
-          <p className={styles.sectionDescription}>
-            Actualizá la razón social, número de NIT y persona de enlace.
-          </p>
+          {canEdit && (
+            <p className={styles.sectionDescription}>
+              Actualizá la razón social, número de NIT y persona de enlace.
+            </p>
+          )}
 
-          <form method="post" onSubmit={onSubmit} className={styles.form} noValidate>
-            <Field
-              label="Nombre de la empresa"
-              error={errors.name?.message}
-            >
-              {(props) => (
-                <TextInput
-                  {...props}
-                  {...register('name', {
-                    required: 'El nombre de la empresa es obligatorio.',
-                    maxLength: { value: 200, message: 'Máximo 200 caracteres.' },
-                  })}
-                />
-              )}
-            </Field>
+          {!canEdit ? (
+            <>
+              <ReadOnlyFacts
+                facts={[
+                  { label: 'Nombre de la empresa', value: client.name },
+                  { label: 'NIT', value: client.nit },
+                  { label: 'Persona de contacto', value: client.contactName },
+                  { label: 'Teléfono principal', value: client.contactPhone1 },
+                  { label: 'Teléfono secundario', value: client.contactPhone2 },
+                  { label: 'Correo electrónico', value: client.email },
+                ]}
+              />
+              {canToggleActive && <div className={styles.actionButtons}>{toggleControl}</div>}
+            </>
+          ) : (
+            <form method="post" onSubmit={onSubmit} className={styles.form} noValidate>
+              <Field
+                label="Nombre de la empresa"
+                error={errors.name?.message}
+              >
+                {(props) => (
+                  <TextInput
+                    {...props}
+                    {...register('name', {
+                      required: 'El nombre de la empresa es obligatorio.',
+                      maxLength: { value: 200, message: 'Máximo 200 caracteres.' },
+                    })}
+                  />
+                )}
+              </Field>
 
-            <Field
-              label="NIT"
-              hint="Opcional. Número de Identificación Tributaria (ej. 12345678-9)"
-              error={errors.nit?.message}
-            >
-              {(props) => (
-                <TextInput
-                  {...props}
-                  {...register('nit', {
-                    maxLength: { value: 15, message: 'Máximo 15 caracteres.' },
-                    pattern: {
-                      value: /^[0-9]+(-?[0-9Kk])?$/,
-                      message: 'Formato de NIT inválido.',
-                    },
-                  })}
-                />
-              )}
-            </Field>
+              <Field
+                label="NIT"
+                hint="Opcional. Número de Identificación Tributaria (ej. 12345678-9)"
+                error={errors.nit?.message}
+              >
+                {(props) => (
+                  <TextInput
+                    {...props}
+                    {...register('nit', {
+                      maxLength: { value: 15, message: 'Máximo 15 caracteres.' },
+                      pattern: {
+                        value: /^[0-9]+(-?[0-9Kk])?$/,
+                        message: 'Formato de NIT inválido.',
+                      },
+                    })}
+                  />
+                )}
+              </Field>
 
-            <Field
-              label="Persona de contacto"
-              hint="Opcional. Nombre del enlace o persona de RRHH"
-              error={errors.contactName?.message}
-            >
-              {(props) => (
-                <TextInput
-                  {...props}
-                  {...register('contactName', {
-                    maxLength: { value: 200, message: 'Máximo 200 caracteres.' },
-                  })}
-                />
-              )}
-            </Field>
+              <Field
+                label="Persona de contacto"
+                hint="Opcional. Nombre del enlace o persona de RRHH"
+                error={errors.contactName?.message}
+              >
+                {(props) => (
+                  <TextInput
+                    {...props}
+                    {...register('contactName', {
+                      maxLength: { value: 200, message: 'Máximo 200 caracteres.' },
+                    })}
+                  />
+                )}
+              </Field>
 
-            <Field
-              label="Teléfono principal"
-              hint="Opcional. Incluye código de país si aplica"
-              error={errors.contactPhone1?.message}
-            >
-              {(props) => (
-                <TextInput
-                  {...props}
-                  type="tel"
-                  {...register('contactPhone1', {
-                    maxLength: { value: 20, message: 'Máximo 20 caracteres.' },
-                  })}
-                />
-              )}
-            </Field>
+              <Field
+                label="Teléfono principal"
+                hint="Opcional. Incluye código de país si aplica"
+                error={errors.contactPhone1?.message}
+              >
+                {(props) => (
+                  <TextInput
+                    {...props}
+                    type="tel"
+                    {...register('contactPhone1', {
+                      maxLength: { value: 20, message: 'Máximo 20 caracteres.' },
+                    })}
+                  />
+                )}
+              </Field>
 
-            <Field
-              label="Teléfono secundario"
-              hint="Opcional"
-              error={errors.contactPhone2?.message}
-            >
-              {(props) => (
-                <TextInput
-                  {...props}
-                  type="tel"
-                  {...register('contactPhone2', {
-                    maxLength: { value: 20, message: 'Máximo 20 caracteres.' },
-                  })}
-                />
-              )}
-            </Field>
+              <Field
+                label="Teléfono secundario"
+                hint="Opcional"
+                error={errors.contactPhone2?.message}
+              >
+                {(props) => (
+                  <TextInput
+                    {...props}
+                    type="tel"
+                    {...register('contactPhone2', {
+                      maxLength: { value: 20, message: 'Máximo 20 caracteres.' },
+                    })}
+                  />
+                )}
+              </Field>
 
-            <Field
-              label="Correo electrónico"
-              hint="Opcional"
-              error={errors.email?.message}
-            >
-              {(props) => (
-                <TextInput
-                  {...props}
-                  type="email"
-                  {...register('email', {
-                    maxLength: { value: 254, message: 'Máximo 254 caracteres.' },
-                  })}
-                />
-              )}
-            </Field>
+              <Field
+                label="Correo electrónico"
+                hint="Opcional"
+                error={errors.email?.message}
+              >
+                {(props) => (
+                  <TextInput
+                    {...props}
+                    type="email"
+                    {...register('email', {
+                      maxLength: { value: 254, message: 'Máximo 254 caracteres.' },
+                    })}
+                  />
+                )}
+              </Field>
 
-            <div className={styles.formActions}>
-              <div className={styles.actionButtons}>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  loading={update.isPending}
-                  disabled={!isDirty}
-                >
-                  Guardar cambios
-                </Button>
+              <div className={styles.formActions}>
+                <div className={styles.actionButtons}>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={update.isPending}
+                    disabled={!isDirty}
+                  >
+                    Guardar cambios
+                  </Button>
 
-                <InlineConfirm
-                  trigger={(open) => (
-                    <Button
-                      type="button"
-                      variant={client.active ? 'ghost' : 'secondary'}
-                      onClick={open}
-                    >
-                      {client.active ? 'Dar de baja' : 'Reactivar'}
-                    </Button>
-                  )}
-                  consequence={
-                    client.active
-                      ? 'La empresa no estará disponible para nuevas vacantes.'
-                      : 'La empresa volverá a estar activa.'
-                  }
-                  confirmLabel={client.active ? 'Dar de baja' : 'Reactivar'}
-                  pending={toggleActive.isPending}
-                  onConfirm={() => toggleActive.mutate()}
-                />
+                  {canToggleActive && toggleControl}
+                </div>
+
+                {saved && <span className={styles.savedBadge}>✓ Guardado</span>}
               </div>
-
-              {saved && <span className={styles.savedBadge}>✓ Guardado</span>}
-            </div>
-          </form>
+            </form>
+          )}
         </section>
 
         {/* Columna Derecha: Histórico Mensual */}

@@ -183,7 +183,7 @@ describe('Editor del alcance: 40401 al guardar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar competencias' }));
 
     expect(
-      await screen.findByText(/«Juicio» ya se calificó y se dio de baja.*Pedile a una Admin que la reactive/),
+      await screen.findByText(/«Juicio» ya se calificó y se dio de baja.*Pedile a quien administra el catálogo que la reactive/),
     ).toBeDefined();
     expect(screen.queryByText(/ya no está disponible\. Volvé al listado/)).toBeNull();
     // Sigue marcada: quitarla borraría su calificación.

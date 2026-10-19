@@ -89,28 +89,32 @@ describe('Catálogo de competencias: quién puede qué', () => {
 
     expect(await screen.findByText('¿Qué aprendió más rápido que sus colegas?')).toBeDefined();
 
-    // Ni pestañas de empresas, ni bajas, ni edición de preguntas.
-    expect(screen.queryByText('Empresas cliente')).toBeNull();
+    // Sin CATALOG_MANAGE: ni bajas, ni edición de preguntas. Las pestañas sí, porque leer empresas
+    // es CATALOG_READ.
+    expect(screen.getByRole('button', { name: 'Empresas cliente' })).toBeDefined();
     expect(screen.queryByRole('button', { name: /Dar de baja|Reactivar|Agregar/ })).toBeNull();
     expect(screen.queryByLabelText('Mostrar las dadas de baja')).toBeNull();
     expect(screen.queryByLabelText(/no tienen preguntas/)).toBeNull();
     expect(screen.queryByRole('textbox', { name: /pregunta/i })).toBeNull();
     // El único botón que queda por fila es el que la abre.
-    for (const button of screen.getAllByRole('button')) {
+    const rowButtons = screen.getAllByRole('list').flatMap((list) => within(list).queryAllByRole('button'));
+    expect(rowButtons.length).toBeGreaterThan(0);
+    for (const button of rowButtons) {
       expect(button.getAttribute('aria-expanded')).not.toBeNull();
     }
   });
 
-  it('la reclutadora que llega con ?tab=clientes ve competencias, no empresas', async () => {
+  it('la reclutadora que llega con ?tab=clientes ve las empresas: CATALOG_READ alcanza', async () => {
     signInWith(RECRUITER_PERMISSIONS);
     searchParams = new URLSearchParams('tab=clientes');
     const clients = vi.spyOn(catalogApi, 'listClients').mockResolvedValue([]);
-    vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
+    const competencies = vi.spyOn(catalogApi, 'listCompetencies').mockResolvedValue(catalogue);
 
     renderPage();
 
-    expect(await screen.findByRole('button', { name: /Inteligencia/ })).toBeDefined();
-    expect(clients).not.toHaveBeenCalled();
+    expect(await screen.findByText('No hay empresas registradas')).toBeDefined();
+    expect(clients).toHaveBeenCalled();
+    expect(competencies).not.toHaveBeenCalled();
   });
 
   it('la Admin ve las pestañas y todos los controles de escritura', async () => {

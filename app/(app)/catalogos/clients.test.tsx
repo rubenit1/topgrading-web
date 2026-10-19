@@ -10,7 +10,15 @@ import * as catalogApi from '../../../lib/api/catalog';
 import { ApiError } from '../../../lib/api/client';
 import { ErrorCode } from '../../../lib/api/problem';
 import type { PermCode } from '../../../lib/auth/perm';
-import { ADMIN_PERMISSIONS, seedPermissions } from '@/test/session';
+import { Perm } from '../../../lib/auth/perm';
+import {
+  ADMIN_PERMISSIONS,
+  RECRUITER_PERMISSIONS,
+  renderInStaffArea,
+  seedPermissions,
+  signInWith,
+  without,
+} from '@/test/session';
 
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
@@ -242,5 +250,87 @@ describe('Client Catalogue UI (Tarea C-3)', () => {
     });
 
     expect(await screen.findByText('✓ Guardado')).toBeDefined();
+  });
+});
+
+const polinsa = {
+  id: 7,
+  name: 'Polinsa',
+  nit: '1234567-8',
+  contactName: 'Lic. Ana Pérez',
+  contactPhone1: '+502 2222-0000',
+  contactPhone2: null,
+  email: 'ana@polinsa.gt',
+  vacancyCount: 1,
+  openCount: 1,
+  active: true,
+  createdAt: '2026-01-01T00:00:00Z',
+};
+
+/**
+ * Las empresas, decididas por los permisos que devuelve /auth/me y nada más. Pasan por la guardia
+ * del área, que espera la respuesta: un "no está" afirmado antes de que llegue no probaría nada.
+ */
+describe('Empresas cliente: lo que se ve sale de los permisos de /auth/me', () => {
+  async function renderList(permissions: readonly PermCode[]) {
+    signInWith(permissions);
+    vi.spyOn(catalogApi, 'listClients').mockResolvedValue([polinsa]);
+    renderInStaffArea(<CatalogPage />);
+    await screen.findByText('Polinsa');
+  }
+
+  async function renderDetail(permissions: readonly PermCode[]) {
+    signInWith(permissions);
+    vi.spyOn(catalogApi, 'getClient').mockResolvedValue(polinsa);
+    vi.spyOn(catalogApi, 'getClientMonthlyHistory').mockResolvedValue([]);
+    renderInStaffArea(<ClientDetailPage params={Promise.resolve({ id: '7' })} />);
+    await screen.findByRole('heading', { name: 'Polinsa' });
+  }
+
+  it('la reclutadora con su rol ve las dos pestañas, crea empresas y no las da de baja', async () => {
+    await renderList(RECRUITER_PERMISSIONS);
+
+    expect(screen.getByRole('button', { name: 'Competencias' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Empresas cliente' })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Nueva empresa/ })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Dar de baja' })).toBeNull();
+  });
+
+  it('con un ajuste que le quita CLIENT_MANAGE no ve "Nueva empresa"', async () => {
+    await renderList(without(RECRUITER_PERMISSIONS, Perm.clientManage));
+
+    expect(screen.queryByRole('button', { name: /Nueva empresa/ })).toBeNull();
+    // Sigue leyendo la lista: CATALOG_READ no se tocó.
+    expect(screen.getByRole('link', { name: 'Polinsa' })).toBeDefined();
+  });
+
+  it('con CATALOG_MANAGE ve "Dar de baja", aunque su rol sea reclutadora', async () => {
+    await renderList([...RECRUITER_PERMISSIONS, Perm.catalogManage]);
+
+    expect(screen.getByRole('button', { name: 'Dar de baja' })).toBeDefined();
+  });
+
+  it('sin CLIENT_MANAGE la ficha se lee, sin formulario ni "Guardar cambios"', async () => {
+    await renderDetail(without(RECRUITER_PERMISSIONS, Perm.clientManage));
+
+    expect(screen.getByText('Lic. Ana Pérez')).toBeDefined();
+    expect(screen.getByText('ana@polinsa.gt')).toBeDefined();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Guardar cambios' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dar de baja' })).toBeNull();
+  });
+
+  it('con CLIENT_MANAGE la edita, y sin CATALOG_MANAGE no la da de baja', async () => {
+    await renderDetail(RECRUITER_PERMISSIONS);
+
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Dar de baja' })).toBeNull();
+  });
+
+  it('con CATALOG_MANAGE y sin CLIENT_MANAGE la da de baja desde la ficha de lectura', async () => {
+    await renderDetail([Perm.catalogRead, Perm.catalogManage]);
+
+    expect(screen.queryByRole('button', { name: 'Guardar cambios' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Dar de baja' })).toBeDefined();
   });
 });

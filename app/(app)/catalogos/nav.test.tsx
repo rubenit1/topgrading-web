@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AppLayout from '../layout';
 import CatalogLayout from './layout';
 import ClientsLayout from './clientes/layout';
+import NewClientLayout from './clientes/nuevo/layout';
 import { Perm } from '../../../lib/auth/perm';
 import {
   ADMIN_PERMISSIONS,
@@ -92,10 +93,24 @@ describe('Rutas del catálogo', () => {
     expect(screen.queryByText('catálogo visible')).toBeNull();
   });
 
-  it('las fichas de empresa piden permiso propio', async () => {
-    signInWith(ADMIN_PERMISSIONS, { role: 'ADMIN' });
+  it('la reclutadora entra a la ficha de una empresa con CATALOG_READ', async () => {
+    signInWith([Perm.catalogRead]);
     renderInStaffArea(<ClientsLayout><span>empresa visible</span></ClientsLayout>);
 
     expect(await screen.findByText('empresa visible')).toBeDefined();
+  });
+
+  it('dar de alta una empresa pide CLIENT_MANAGE', async () => {
+    signInWith(without(RECRUITER_PERMISSIONS, Perm.clientManage));
+    renderInStaffArea(<NewClientLayout><span>alta visible</span></NewClientLayout>);
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(screen.queryByText('alta visible')).toBeNull();
+
+    cleanup();
+    replace.mockReset();
+    signInWith(RECRUITER_PERMISSIONS);
+    renderInStaffArea(<NewClientLayout><span>alta visible</span></NewClientLayout>);
+    expect(await screen.findByText('alta visible')).toBeDefined();
   });
 });

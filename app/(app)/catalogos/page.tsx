@@ -38,7 +38,12 @@ function CatalogContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const can = useCan();
-  const admin = can(Perm.catalogManage);
+
+  // Leer las dos pestañas pide CATALOG_READ (lo pide el layout). Escribir, cada endpoint lo suyo:
+  // competencias y sus preguntas, y dar de baja o reactivar empresas, CATALOG_MANAGE; crear y
+  // editar empresas, CLIENT_MANAGE.
+  const managesCatalog = can(Perm.catalogManage);
+  const managesClients = can(Perm.clientManage);
 
   const activeTab = searchParams.get('tab') === 'clientes' ? 'clientes' : 'competencias';
 
@@ -52,38 +57,35 @@ function CatalogContent() {
     router.replace(`${pathname}${next.toString() ? `?${next.toString()}` : ''}`);
   }
 
-  // La reclutadora sólo lee competencias: las empresas cliente son de Admin (ver clientes/layout).
-  // Sin pestañas, y si llega con ?tab=clientes ve competencias, no una pestaña que no es suya.
-  if (!admin) {
-    return (
-      <>
-        <PageHeader
-          title="Competencias"
-          subtitle="Consultá qué evalúa cada competencia antes de elegirla para una vacante. Abrí cualquiera para leer la definición completa y las preguntas de entrevista."
-        />
-        <CompetenciesSection admin={false} />
-      </>
-    );
-  }
-
-  // Título y subtítulo arriba de las pestañas: dicen qué se hace en la pestaña abierta.
+  // Título y subtítulo arriba de las pestañas: dicen qué se hace en la pestaña abierta, y con qué
+  // puede esta persona.
   return (
     <>
       {activeTab === 'competencias' ? (
         <PageHeader
           title="Catálogos"
-          subtitle="Cargá las preguntas de entrevista de cada competencia: sin ellas la reclutadora califica sin saber qué preguntar. Cada vacante copia sus competencias al crearse, así que editar aquí no cambia una evaluación en curso."
+          subtitle={
+            managesCatalog
+              ? 'Cargá las preguntas de entrevista de cada competencia: sin ellas la reclutadora califica sin saber qué preguntar. Cada vacante copia sus competencias al crearse, así que editar aquí no cambia una evaluación en curso.'
+              : 'Consultá qué evalúa cada competencia antes de elegirla para una vacante. Abrí cualquiera para leer la definición completa y las preguntas de entrevista.'
+          }
         />
       ) : (
         <PageHeader
           title="Catálogos"
-          subtitle="Empresas para las que Assertive hace procesos de selección: datos fiscales, contacto e histórico mensual."
+          subtitle={
+            managesClients
+              ? 'Empresas para las que Assertive hace procesos de selección: datos fiscales, contacto e histórico mensual.'
+              : 'Empresas para las que Assertive hace procesos de selección. Abrí cualquiera para ver su contacto y su histórico mensual.'
+          }
           actions={
-            <Link href="/catalogos/clientes/nuevo">
-              <Button variant="primary">
-                <Plus size={15} aria-hidden /> Nueva empresa
-              </Button>
-            </Link>
+            managesClients && (
+              <Link href="/catalogos/clientes/nuevo">
+                <Button variant="primary">
+                  <Plus size={15} aria-hidden /> Nueva empresa
+                </Button>
+              </Link>
+            )
           }
         />
       )}
@@ -107,20 +109,24 @@ function CatalogContent() {
         </button>
       </nav>
 
-      {activeTab === 'competencias' ? <CompetenciesSection admin /> : <ClientsSection />}
+      {activeTab === 'competencias' ? (
+        <CompetenciesSection canManage={managesCatalog} />
+      ) : (
+        <ClientsSection canCreate={managesClients} canToggleActive={managesCatalog} />
+      )}
     </>
   );
 }
 
-function CompetenciesSection({ admin }: { admin: boolean }) {
+function CompetenciesSection({ canManage }: { canManage: boolean }) {
   const [term, setTerm] = useState('');
   const [showInactiveChoice, setShowInactive] = useState(false);
   // Las dadas de baja no se ofrecen en vacantes nuevas: para quien sólo lee, son ruido.
-  const showInactive = admin && showInactiveChoice;
+  const showInactive = canManage && showInactiveChoice;
   const [expanded, setExpanded] = useState<number | null>(null);
   const [onlyMissingChoice, setOnlyMissing] = useState(false);
-  // Cargar preguntas es tarea de Admin; a quien sólo lee, el filtro no le sirve.
-  const onlyMissing = admin && onlyMissingChoice;
+  // Cargar preguntas es de quien administra el catálogo; a quien sólo lee, el filtro no le sirve.
+  const onlyMissing = canManage && onlyMissingChoice;
 
   const competencies = useQuery({
     queryKey: catalogKeys.competencies(showInactive),
@@ -137,7 +143,7 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
 
     return (competencies.data ?? []).filter((competency) => {
       // La fila abierta no se va del filtro: al cargarle la primera pregunta desaparecía
-      // mientras la Admin seguía escribiendo.
+      // mientras quien la editaba seguía escribiendo.
       if (onlyMissing && competency.questionCount > 0 && competency.id !== expanded) return false;
       if (!needle) return true;
 
@@ -174,7 +180,7 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
           />
         </div>
 
-        {admin && (
+        {canManage && (
           <div className={styles.toggles}>
             {(missingCount > 0 || onlyMissing) && (
               <label className={styles.toggle}>
@@ -213,7 +219,7 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
         <EmptyState
           title="El catálogo todavía no tiene competencias"
           body={
-            admin
+            canManage
               ? 'No hay competencias cargadas. Revisá la carga inicial del método con soporte técnico.'
               : 'Cuando estén cargadas vas a poder consultarlas aquí.'
           }
@@ -260,7 +266,7 @@ function CompetenciesSection({ admin }: { admin: boolean }) {
               <CompetencyRow
                 key={competency.id}
                 competency={competency}
-                admin={admin}
+                canManage={canManage}
                 expanded={expanded === competency.id}
                 onToggle={() => setExpanded(expanded === competency.id ? null : competency.id)}
                 onDeactivated={() => {
@@ -288,13 +294,13 @@ function fold(text: string) {
 
 function CompetencyRow({
   competency,
-  admin,
+  canManage,
   expanded,
   onToggle,
   onDeactivated,
 }: {
   competency: Competency;
-  admin: boolean;
+  canManage: boolean;
   expanded: boolean;
   onToggle: () => void;
   onDeactivated: () => void;
@@ -393,7 +399,7 @@ function CompetencyRow({
 
       {expanded && (
         <div id={`competency-questions-${competency.id}`} className={styles.panel}>
-          {admin ? (
+          {canManage ? (
             <>
               <QuestionList
                 competencyId={competency.id}
@@ -457,7 +463,15 @@ function Trainability({ competency }: { competency: Competency }) {
   );
 }
 
-function ClientsSection() {
+function ClientsSection({
+  canCreate,
+  canToggleActive,
+}: {
+  /** POST /client: CLIENT_MANAGE. */
+  canCreate: boolean;
+  /** DELETE /client/{id} y POST /client/{id}/reactivate: CATALOG_MANAGE. */
+  canToggleActive: boolean;
+}) {
   const queryClient = useQueryClient();
   const [term, setTerm] = useState('');
   const [showInactive, setShowInactive] = useState(false);
@@ -538,7 +552,9 @@ function ClientsSection() {
           body={
             term
               ? 'Probá con otra parte del nombre, NIT o persona de contacto.'
-              : 'Podés dar de alta la primera empresa cliente desde el botón superior.'
+              : canCreate
+                ? 'Podés dar de alta la primera empresa cliente desde el botón superior.'
+                : 'Cuando alguien del equipo registre una empresa, vas a verla aquí.'
           }
         />
       )}
@@ -553,9 +569,11 @@ function ClientsSection() {
               <th scope="col">Teléfono / Correo</th>
               <th scope="col">Vacantes</th>
               <th scope="col">Estado</th>
-              <th scope="col">
-                <span className="sr-only">Acciones</span>
-              </th>
+              {canToggleActive && (
+                <th scope="col">
+                  <span className="sr-only">Acciones</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -593,27 +611,29 @@ function ClientsSection() {
                     name={client.active ? 'Activa' : 'De baja'}
                   />
                 </td>
-                <td>
-                  <InlineConfirm
-                    trigger={(open) => (
-                      <Button
-                        type="button"
-                        variant={client.active ? 'ghost' : 'secondary'}
-                        onClick={open}
-                      >
-                        {client.active ? 'Dar de baja' : 'Reactivar'}
-                      </Button>
-                    )}
-                    consequence={
-                      client.active
-                        ? 'La empresa no estará disponible para nuevas vacantes.'
-                        : 'La empresa volverá a estar activa.'
-                    }
-                    confirmLabel={client.active ? 'Dar de baja' : 'Reactivar'}
-                    pending={toggleClientActive.isPending}
-                    onConfirm={() => toggleClientActive.mutate(client)}
-                  />
-                </td>
+                {canToggleActive && (
+                  <td>
+                    <InlineConfirm
+                      trigger={(open) => (
+                        <Button
+                          type="button"
+                          variant={client.active ? 'ghost' : 'secondary'}
+                          onClick={open}
+                        >
+                          {client.active ? 'Dar de baja' : 'Reactivar'}
+                        </Button>
+                      )}
+                      consequence={
+                        client.active
+                          ? 'La empresa no estará disponible para nuevas vacantes.'
+                          : 'La empresa volverá a estar activa.'
+                      }
+                      confirmLabel={client.active ? 'Dar de baja' : 'Reactivar'}
+                      pending={toggleClientActive.isPending}
+                      onConfirm={() => toggleClientActive.mutate(client)}
+                    />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
