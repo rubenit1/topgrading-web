@@ -3,8 +3,11 @@
 import { useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { ErrorNote } from '@/components/ui/Ui';
+import { isPrintExport } from '@/lib/auth/exportMode';
 import { usePermissions } from '@/lib/auth/permissions';
 import { homeFor, isCandidate, isStaff, useSession } from '@/lib/auth/session';
+import styles from './guards.module.css';
+import { SheetUnavailable } from './SheetUnavailable';
 
 export type Area = 'staff' | 'candidate';
 
@@ -52,8 +55,10 @@ export function RequireArea({ area, children }: { area: Area; children: ReactNod
   if (area === 'staff' && !permissions.ready) {
     // Sin permisos no hay qué dibujar: mostrar el área entera "por las dudas" sería prometer lo
     // que la API va a rechazar, y esconderla entera sería decirle que no tiene acceso a nada.
+    if (permissions.failed && isPrintExport()) return <SheetUnavailable />;
+
     return permissions.failed ? (
-      <div style={{ padding: '3rem 1.5rem', maxWidth: '40rem', margin: '0 auto' }}>
+      <div className={styles.failure}>
         <ErrorNote onRetry={permissions.retry}>
           No se pudo confirmar a qué tenés acceso. Revisá tu conexión e intentá de nuevo.
         </ErrorNote>
@@ -68,7 +73,7 @@ export function RequireArea({ area, children }: { area: Area; children: ReactNod
 
 export function PageLoading() {
   return (
-    <div role="status" aria-live="polite" style={{ padding: '3rem', textAlign: 'center' }}>
+    <div role="status" aria-live="polite" className={styles.loading}>
       Cargando…
     </div>
   );

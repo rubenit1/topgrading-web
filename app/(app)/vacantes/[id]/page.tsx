@@ -58,7 +58,10 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
   // Cada control aparece si la API aceptaría lo que hace, con el permiso exacto de su endpoint.
   const can = useCan();
   const seesApplications = can(Perm.applicationRead); // GET /application?vacancyId
-  const canReopenOrClose = can(Perm.vacancyUpdate); // PUT /vacancy/{id}/open
+  const canReopen = can(Perm.vacancyUpdate); // PUT /vacancy/{id}/open
+  // Cerrar va por el mismo PUT, pero pide un motivo, y los motivos salen de
+  // `GET /catalog/VACANCY_CLOSE_REASON` (CATALOG_READ): sin ellos no hay cómo cerrar.
+  const canClose = can(Perm.vacancyUpdate) && can(Perm.catalogRead);
   // Inscribir es buscar en el banco (CANDIDATE_READ) y adjuntar (POST /candidate/enrol,
   // CANDIDATE_CREATE). Con uno solo el formulario se queda a medias.
   const canEnrol = can(Perm.candidateCreate) && can(Perm.candidateRead);
@@ -82,7 +85,7 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
   const closeReasons = useQuery({
     queryKey: vacancyKeys.closeReasons,
     queryFn: listVacancyCloseReasons,
-    enabled: confirmingClose,
+    enabled: confirmingClose && canClose,
   });
 
   const selectedReason = closeReasons.data?.find((reason) => reason.id === Number(closeReasonId));
@@ -178,7 +181,7 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
         }
         actions={
           data.open ? (
-            (canEnrol || canReopenOrClose) && (
+            (canEnrol || canClose) && (
               <>
                 {canEnrol && (
                   <Button
@@ -192,7 +195,7 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
                 {/* Cerrar es reversible con el botón que ocupa su mismo lugar, así que no va en rojo:
                     un rojo que no significa peligro enseña a ignorar el rojo que sí. Lo que sí hace
                     falta es decir qué se apaga, porque apaga tres cosas. */}
-                {canReopenOrClose && (
+                {canClose && (
                   <Button onClick={() => setConfirmingClose(true)}>Cerrar proceso</Button>
                 )}
               </>
@@ -201,7 +204,7 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
             // Reabrir la vacante de un cliente retirado lo rechaza el servidor siempre
             // (`fn_crud_vacancy`, opción O). Ofrecer el botón invita a reintentar algo que nunca
             // va a funcionar, y el dato para saberlo ya viene en el DTO.
-            canReopenOrClose && data.clientActive && (
+            canReopen && data.clientActive && (
               <Button
                 variant="primary"
                 loading={toggleOpen.isPending}
@@ -214,7 +217,7 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
         }
       />
 
-      {confirmingClose && data.open && (
+      {confirmingClose && canClose && data.open && (
         <div className={styles.confirm} role="group" aria-label="Confirmar cierre del proceso">
           <p className={styles.confirmText}>
             Al cerrar, este proceso queda solo para consultar: no se podrá inscribir a nadie ni
@@ -241,6 +244,12 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
                 </Select>
               )}
             </Field>
+
+            {closeReasons.isError && (
+              <ErrorNote onRetry={() => closeReasons.refetch()}>
+                No se pudieron cargar los motivos de cierre.
+              </ErrorNote>
+            )}
 
             {/* Solo Contratado lo pide (fn_crud_vacancy, opción O): un monto sin contratación no
                 significa nada y contaminaría cualquier promedio calculado sobre vacantes cerradas. */}
@@ -299,7 +308,7 @@ function Vacancy({ vacancyId }: { vacancyId: number }) {
         <p className={styles.closedNote}>
           Este proceso está cerrado: se puede consultar y comparar historiales, pero no inscribir a
           nadie ni evaluar.{' '}
-          {canReopenOrClose &&
+          {canReopen &&
             (data.clientActive
               ? 'Reabrilo para retomarlo.'
               : 'No se puede reabrir mientras el cliente esté dado de baja.')}

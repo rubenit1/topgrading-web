@@ -5,6 +5,8 @@ import { Clock, FileQuestion, TriangleAlert } from 'lucide-react';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
 import { applicationKeys, getApplication } from '@/lib/api/application';
+import { Perm } from '@/lib/auth/perm';
+import { useCan } from '@/lib/auth/permissions';
 import { CHART, CHART_HEIGHT, bandTop, BANDS, plotBottom, plotLeft, plotWidth } from '@/lib/snapshot/geometry';
 import styles from './SnapshotStates.module.css';
 
@@ -93,10 +95,13 @@ export function SnapshotUnavailable({
 function AwaitingCandidate({ applicationId }: { applicationId: number }) {
   // Naming the person is the point of this state. Without it the recruiter has to go look up who
   // she is waiting on, which is the work the dashboard is supposed to save her.
+  const canReadApplication = useCan()(Perm.applicationRead);
   const application = useQuery({
     queryKey: applicationKeys.one(applicationId),
     queryFn: () => getApplication(applicationId),
     retry: false,
+    // `GET /application/{id}` pide APPLICATION_READ. Sin él se dice lo mismo, sin el nombre.
+    enabled: canReadApplication,
   });
 
   const name = application.data?.candidateName;

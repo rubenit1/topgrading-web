@@ -7,11 +7,14 @@ import { createQueryClient } from '@/components/providers/Providers';
 import { ApiError } from '@/lib/api/problem';
 import { RequireArea } from '@/components/auth/RequireArea';
 import { RequirePermission } from '@/components/auth/RequirePermission';
+import SheetLayout from '@/app/hoja/[id]/layout';
+import ReportSheetLayout from '@/app/hoja/reporte/layout';
 import * as authApi from '@/lib/api/auth';
 import { ensureFreshToken } from '@/lib/api/client';
 import { Perm } from './perm';
 import { useCan } from './permissions';
-import { SessionProvider } from './session';
+import { SessionProvider, useSession } from './session';
+import { authKeys } from './keys';
 import { signInWith, renderWithClient } from '@/test/session';
 
 const replace = vi.fn();
@@ -210,5 +213,156 @@ describe('Cuándo se vuelve a preguntar', () => {
     expect(me).toHaveBeenCalledTimes(3);
     expect(screen.getByText('puede crear empresas')).toBeDefined();
     focusManager.setFocused(undefined);
+  });
+});
+
+describe('Impresión en servidor (__EXPORT_ACCESS_TOKEN__)', () => {
+  const win = window as unknown as Record<string, unknown>;
+
+  afterEach(() => {
+    delete win.__EXPORT_ACCESS_TOKEN__;
+  });
+
+  const marker = () => document.querySelector('[data-sheet-ready="error"]');
+
+  it('si /auth/me falla, dibuja el marcador de error para el impresor y no el aviso de pantalla', async () => {
+    win.__EXPORT_ACCESS_TOKEN__ = 'token-de-impresion';
+    signInWith([Perm.snapshotRead]).me.mockRejectedValue(new Error('caída'));
+
+    renderWithClient(
+      <RequireArea area="staff">
+        <SheetLayout>
+          <span>hoja</span>
+        </SheetLayout>
+      </RequireArea>,
+    );
+
+    await waitFor(() => expect(marker()).not.toBeNull());
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+    expect(screen.queryByText('hoja')).toBeNull();
+  });
+
+  it('sin SNAPSHOT_READ dibuja el marcador de error y no redirige', async () => {
+    win.__EXPORT_ACCESS_TOKEN__ = 'token-de-impresion';
+    signInWith([Perm.reportRead]);
+
+    renderWithClient(
+      <RequireArea area="staff">
+        <SheetLayout>
+          <span>hoja</span>
+        </SheetLayout>
+      </RequireArea>,
+    );
+
+    await waitFor(() => expect(marker()).not.toBeNull());
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByText('hoja')).toBeNull();
+  });
+
+  it('sin REPORT_READ el reporte imprimible tampoco redirige', async () => {
+    win.__EXPORT_ACCESS_TOKEN__ = 'token-de-impresion';
+    signInWith([Perm.snapshotRead]);
+
+    renderWithClient(
+      <RequireArea area="staff">
+        <ReportSheetLayout>
+          <span>reporte</span>
+        </ReportSheetLayout>
+      </RequireArea>,
+    );
+
+    await waitFor(() => expect(marker()).not.toBeNull());
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('fuera de la impresión, el mismo rechazo sí redirige y no deja marcador', async () => {
+    signInWith([Perm.reportRead]);
+
+    renderWithClient(
+      <RequireArea area="staff">
+        <SheetLayout>
+          <span>hoja</span>
+        </SheetLayout>
+      </RequireArea>,
+    );
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(marker()).toBeNull();
+  });
+});
+
+describe('La caché de /auth/me no sobrevive a la persona', () => {
+  function tokenFor(userId: number) {
+    const payload = btoa(JSON.stringify({ nameid: String(userId) }));
+    return `cabecera.${payload}.firma`;
+  }
+
+  function session(userId: number) {
+    return {
+      accessToken: tokenFor(userId),
+      expiresInSeconds: 3600,
+      fullName: `Persona ${userId}`,
+      role: 'RECRUITER' as const,
+      mustChangePassword: false,
+    };
+  }
+
+  let actions: ReturnType<typeof useSession> | null = null;
+  function Controls() {
+    actions = useSession();
+    return null;
+  }
+
+  function renderApp() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider>
+          <Controls />
+          <RequireArea area="staff">
+            <Probe />
+          </RequireArea>
+        </SessionProvider>
+      </QueryClientProvider>,
+    );
+    return queryClient;
+  }
+
+  const cachedUsers = (queryClient: QueryClient) =>
+    queryClient
+      .getQueriesData({ queryKey: authKeys.meAll })
+      .filter(([, data]) => data !== undefined)
+      .map(([key]) => key[2]);
+
+  it('al salir se borra', async () => {
+    vi.spyOn(authApi, 'refresh').mockResolvedValue(session(3));
+    vi.spyOn(authApi, 'logout').mockResolvedValue(undefined);
+    vi.spyOn(authApi, 'me').mockResolvedValue({
+      fullName: 'Persona 3', role: 'RECRUITER', mustChangePassword: false, permissions: [Perm.clientManage],
+    });
+
+    const queryClient = renderApp();
+    await screen.findByText('puede crear empresas');
+    expect(cachedUsers(queryClient)).toEqual([3]);
+
+    await act(() => actions!.signOut());
+    expect(cachedUsers(queryClient)).toEqual([]);
+  });
+
+  it('si entra otra persona, los permisos de la anterior se tiran y se piden los suyos', async () => {
+    vi.spyOn(authApi, 'refresh').mockResolvedValue(session(3));
+    vi.spyOn(authApi, 'login').mockResolvedValue(session(7));
+    const me = vi.spyOn(authApi, 'me').mockResolvedValue({
+      fullName: 'Persona 3', role: 'RECRUITER', mustChangePassword: false, permissions: [Perm.clientManage],
+    });
+
+    const queryClient = renderApp();
+    await screen.findByText('puede crear empresas');
+
+    me.mockResolvedValue({ fullName: 'Persona 7', role: 'RECRUITER', mustChangePassword: false, permissions: [] });
+    await act(() => actions!.signIn('siete@assertive.gt', 'x'));
+
+    expect(await screen.findByText('no puede crear empresas')).toBeDefined();
+    expect(cachedUsers(queryClient)).toEqual([7]);
   });
 });

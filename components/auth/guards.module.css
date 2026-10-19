@@ -1,0 +1,10 @@
+.failure {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--space-2xl) var(--space-lg);
+}
+
+.loading {
+  padding: var(--space-2xl);
+  text-align: center;
+}

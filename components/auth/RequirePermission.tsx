@@ -2,10 +2,12 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { isPrintExport } from '@/lib/auth/exportMode';
 import type { PermCode } from '@/lib/auth/perm';
 import { usePermissions } from '@/lib/auth/permissions';
 import { homeFor, useSession } from '@/lib/auth/session';
 import { PageLoading } from './RequireArea';
+import { SheetUnavailable } from './SheetUnavailable';
 
 /**
  * Una pantalla del área del equipo que sólo tiene sentido con ciertos permisos: los de los
@@ -31,10 +33,14 @@ export function RequirePermission({
   const needed: readonly PermCode[] = typeof perm === 'string' ? [perm] : perm;
   const allowed = ready && needed.every(can);
 
-  useEffect(() => {
-    if (ready && !allowed && user) router.replace(homeFor(user.role));
-  }, [ready, allowed, user, router]);
+  // Imprimiendo en el servidor no hay a dónde volver: se avisa al impresor con el marcador de error.
+  const exporting = isPrintExport();
 
+  useEffect(() => {
+    if (ready && !allowed && user && !exporting) router.replace(homeFor(user.role));
+  }, [ready, allowed, user, router, exporting]);
+
+  if (ready && !allowed && exporting) return <SheetUnavailable />;
   if (!allowed) return <PageLoading />;
 
   return <>{children}</>;

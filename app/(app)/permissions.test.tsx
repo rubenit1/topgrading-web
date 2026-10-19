@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DashboardPage from './page';
 import VacanciesPage from './vacantes/page';
@@ -19,6 +19,9 @@ import * as reportApi from '@/lib/api/report';
 import * as usersApi from '@/lib/api/users';
 import * as vacancyApi from '@/lib/api/vacancy';
 import { Perm, type PermCode } from '@/lib/auth/perm';
+import { ApiError } from '@/lib/api/client';
+import { ErrorCode } from '@/lib/api/problem';
+import { SnapshotUnavailable } from '@/components/snapshot/SnapshotStates';
 import { ADMIN_PERMISSIONS, RECRUITER_PERMISSIONS, renderInStaffArea, signInWith, without } from '@/test/session';
 
 /**
@@ -115,6 +118,44 @@ describe('Vacantes', () => {
     await screen.findByText('Ana Morales');
     expect(screen.queryByRole('link', { name: 'Ver historial' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Evaluar' })).toBeNull();
+  });
+
+  it('cerrar el proceso pide además CATALOG_READ (los motivos); reabrir, sólo VACANCY_UPDATE', async () => {
+    await renderVacancy(without(RECRUITER_PERMISSIONS, Perm.catalogRead));
+    expect(screen.queryByRole('button', { name: 'Cerrar proceso' })).toBeNull();
+    cleanup();
+
+    signInWith(without(RECRUITER_PERMISSIONS, Perm.catalogRead));
+    mockVacancy();
+    vi.spyOn(vacancyApi, 'getVacancy').mockResolvedValue({ ...VACANCY, open: false });
+    renderInStaffArea(<VacancyPage params={params(3)} />);
+    expect(await screen.findByRole('button', { name: 'Reabrir proceso' })).toBeDefined();
+  });
+
+  it('si los motivos de cierre no cargan, lo dice', async () => {
+    vi.spyOn(vacancyApi, 'listVacancyCloseReasons').mockRejectedValue(new Error('caída'));
+    await renderVacancy(RECRUITER_PERMISSIONS);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar proceso' }));
+    expect(await screen.findByText(/No se pudieron cargar los motivos de cierre/)).toBeDefined();
+  });
+
+  it('"Reenviar acceso" a quien no envió, sólo con CANDIDATE_CREATE', async () => {
+    const pending = { ...APPLICATION, submittedAt: null };
+
+    signInWith(RECRUITER_PERMISSIONS);
+    mockVacancy();
+    vi.spyOn(applicationApi, 'listApplicationsByVacancy').mockResolvedValue([pending]);
+    renderInStaffArea(<VacancyPage params={params(3)} />);
+    expect(await screen.findByRole('button', { name: /Reenviar acceso/ })).toBeDefined();
+    cleanup();
+
+    signInWith(without(RECRUITER_PERMISSIONS, Perm.candidateCreate));
+    mockVacancy();
+    vi.spyOn(applicationApi, 'listApplicationsByVacancy').mockResolvedValue([pending]);
+    renderInStaffArea(<VacancyPage params={params(3)} />);
+    await screen.findByText('Ana Morales');
+    expect(screen.queryByRole('button', { name: /Reenviar acceso/ })).toBeNull();
   });
 
   it('sin APPLICATION_READ no pide ni muestra la lista de candidatos', async () => {
@@ -298,5 +339,27 @@ describe('Reportes', () => {
 
     await renderReports(without(RECRUITER_PERMISSIONS, Perm.catalogRead));
     expect(screen.queryByLabelText('Empresa cliente')).toBeNull();
+  });
+});
+
+describe('Historial que todavía no llega', () => {
+  const notSubmitted = new ApiError(409, ErrorCode.notSubmittedYet, 'Not submitted');
+
+  it('con APPLICATION_READ nombra a quien se espera', async () => {
+    signInWith(RECRUITER_PERMISSIONS);
+    const lookup = vi.spyOn(applicationApi, 'getApplication').mockResolvedValue(APPLICATION);
+    renderInStaffArea(<SnapshotUnavailable error={notSubmitted} applicationId={10} />);
+
+    expect(await screen.findByText('Ana Morales todavía no envía su historial')).toBeDefined();
+    expect(lookup).toHaveBeenCalledWith(10);
+  });
+
+  it('sin APPLICATION_READ no pide la postulación', async () => {
+    signInWith(without(RECRUITER_PERMISSIONS, Perm.applicationRead));
+    const lookup = vi.spyOn(applicationApi, 'getApplication').mockResolvedValue(APPLICATION);
+    renderInStaffArea(<SnapshotUnavailable error={notSubmitted} applicationId={10} />);
+
+    expect(await screen.findByText('El historial todavía no llega')).toBeDefined();
+    expect(lookup).not.toHaveBeenCalled();
   });
 });

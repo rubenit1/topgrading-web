@@ -13,6 +13,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ensureFreshToken, setAccessToken, setRefreshHandler } from '@/lib/api/client';
 import * as auth from '@/lib/api/auth';
 import type { RoleCode, Session } from '@/lib/api/auth';
+import { isPrintExport } from './exportMode';
 import { authKeys } from './keys';
 
 export type SessionUser = {
@@ -70,6 +71,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       mustChangePassword: session.mustChangePassword,
     };
     setUser(next);
+    // Si entró otra persona sin pasar por "Salir" (la sesión anterior venció en esta pestaña), los
+    // permisos guardados de la anterior se tiran: no son de nadie que esté aquí.
+    const current = authKeys.me(next.id);
+    queryClient.removeQueries({
+      queryKey: authKeys.meAll,
+      predicate: (query) => query.queryKey[2] !== current[2],
+    });
     // Cada login y cada refresh vuelven a preguntar qué puede hacer: entre un token y el siguiente
     // la Admin pudo haberle quitado o dado un permiso en Usuarios, y el token no lo dice.
     void queryClient.invalidateQueries({ queryKey: authKeys.meAll });
@@ -116,7 +124,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // la reclutadora con un token viejo y la API leería su siguiente refresh como robo.
     const injected = (window as unknown as Record<string, unknown>).__EXPORT_ACCESS_TOKEN__;
 
-    if (typeof injected === 'string') {
+    if (isPrintExport() && typeof injected === 'string') {
       setAccessToken(injected);
       setUser({ fullName: '', role: 'RECRUITER', mustChangePassword: false });
       setLoading(false);
