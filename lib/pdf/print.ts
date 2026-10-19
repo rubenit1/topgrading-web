@@ -23,7 +23,10 @@ import { chromium, type Browser, type BrowserContext } from 'playwright-core';
  * es lo último que conviene copiar y pegar.
  */
 
-/** Si tarda más que esto, algo se atoró: mejor un error que una petición colgada. */
+/**
+ * Si una etapa (cargar, que la hoja quede lista) tarda más que esto, algo se atoró: mejor un
+ * error que una petición colgada. Es por etapa, no un presupuesto total.
+ */
 const RENDER_TIMEOUT_MS = 20_000;
 
 /** Tope para esperar foto, imágenes y fuente una vez que la hoja dijo estar lista. */
