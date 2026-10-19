@@ -75,8 +75,11 @@ jobs:
 
       # Se anota la imagen que corre ahora para poder volver a ella si la nueva no responde.
       - name: Recordar la imagen anterior
+        # Si no se puede leer, se corta aquí: desplegar sin saber a dónde volver es peor que no desplegar.
         run: |
-          echo "PREVIOUS=$(az webapp config show -g "$RG" -n "$APP" --query linuxFxVersion -o tsv | sed 's/^DOCKER|//')" >> "$GITHUB_ENV"
+          prev=$(az webapp config show -g "$RG" -n "$APP" --query linuxFxVersion -o tsv)
+          [ -n "$prev" ] || { echo "No se pudo leer la imagen actual"; exit 1; }
+          echo "PREVIOUS=${prev#DOCKER|}" >> "$GITHUB_ENV"
 
       # App Service baja la imagen con su propia identidad (AcrPull), sin usuario ni clave.
       # `container set` ya reinicia la aplicación.
@@ -108,7 +111,7 @@ jobs:
           fi
 
       - name: Volver a la imagen anterior
-        if: failure() && env.PREVIOUS != ''
+        if: (failure() || cancelled()) && env.PREVIOUS != ''
         run: |
           echo "Volviendo a $PREVIOUS"
           az webapp config container set -g "$RG" -n "$APP" --container-image-name "$PREVIOUS"
