@@ -39,6 +39,11 @@ export const ErrorCode = {
   businessRule: 42201,
   vacancyClosed: 42202,
   targetAccountDeactivated: 42203,
+  /**
+   * Partido de `businessRule`: el wizard pone este junto a las fechas del empleo que choca, cosa
+   * que no podía hacer con el mismo código que un jefe sin teléfono.
+   */
+  jobDatesOverlap: 42204,
 
   resendRateLimited: 42901,
 

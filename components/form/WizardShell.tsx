@@ -120,6 +120,7 @@ export function WizardShell({
             sortOrder={step.sortOrder}
             total={jobSlots}
             job={review.jobs.find((job) => job.sortOrder === step.sortOrder)}
+            history={review.jobs}
             onSaved={refresh}
             onBack={goBack}
             onNext={goNext}

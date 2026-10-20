@@ -5,6 +5,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { formKeys, getFormCatalog, saveJob, type FormJob } from '@/lib/api/form';
 import { ApiError } from '@/lib/api/client';
+import { ErrorCode } from '@/lib/api/problem';
+import { findJobOverlap, overlapMessage, type JobPeriod } from '@/lib/validation/jobOverlap';
 import { Button, ErrorNote, Field, MonthField, TextInput } from '@/components/ui/Ui';
 import { readableInk } from '@/lib/snapshot/geometry';
 import styles from './Wizard.module.css';
@@ -26,6 +28,8 @@ type Values = {
 /** Month precision: nobody remembers the day they started, and the chart draws months. */
 const toDate = (month: string) => (month ? `${month}-01` : null);
 const toMonth = (date: string | null | undefined) => (date ? date.slice(0, 7) : '');
+/** `MonthField` entrega `2024-` mientras falta el mes: eso todavía no es una fecha. */
+const isMonth = (value: string) => /^\d{4}-\d{2}$/.test(value);
 
 /**
  * One job, one screen. It matches the API — which saves a job by its position in the history —
@@ -36,6 +40,7 @@ export function JobStep({
   sortOrder,
   total,
   job,
+  history,
   onSaved,
   onBack,
   onNext,
@@ -44,6 +49,12 @@ export function JobStep({
   sortOrder: number;
   total: number;
   job?: FormJob;
+  /**
+   * Los empleos ya guardados, para no dejar guardar uno que se superponga con otro. Puede
+   * incluir este mismo: se excluye por `sortOrder`. Obligatorio a propósito: con un valor por
+   * omisión, olvidarlo en la pantalla apagaba la regla sin que nada fallara.
+   */
+  history: readonly JobPeriod[];
   onSaved: () => void;
   onBack: () => void;
   onNext: () => void;
@@ -69,6 +80,7 @@ export function JobStep({
     // Lo piden los dos `<Controller>` de los meses: `MonthField` es un control compuesto y no se
     // puede registrar con `register`.
     control,
+    setError,
     formState: { errors },
   } = useForm<Values>({
     defaultValues: {
@@ -89,6 +101,22 @@ export function JobStep({
   // "Aún laborando" and an end date are the same fact stated twice; the API refuses them together.
   const stillThere = watch('leavingReasonCode') === 'N';
 
+  /**
+   * Dos empleos en las mismas fechas no se guardan (misma regla que la API, código 42204). El
+   * mensaje va junto a la fecha que cae dentro del otro empleo y lo nombra, para que el candidato
+   * sepa cuál de los dos revisar sin tener que ir a buscarlo.
+   */
+  const overlapIn = (form: Values, field: 'start' | 'end') => {
+    const open = form.leavingReasonCode === 'N';
+    if (!isMonth(form.startMonth) || (!open && !isMonth(form.endMonth))) return true;
+
+    const hit = findJobOverlap(
+      { sortOrder, startDate: toDate(form.startMonth)!, endDate: open ? null : toDate(form.endMonth) },
+      history,
+    );
+    return !hit || hit.field !== field || overlapMessage(hit.other);
+  };
+
   const save = useMutation({
     mutationFn: (values: Values) =>
       saveJob(applicationId, sortOrder, {
@@ -108,12 +136,25 @@ export function JobStep({
       onSaved();
       onNext();
     },
-    onError: (error) =>
+    onError: (error) => {
+      // La pantalla ya revisa los traslapes con lo que tiene; si aun así llega este código es que
+      // el historial cambió en otra pestaña. Se dice lo que se sabe y se relee el historial: al
+      // volver a intentar, la regla local ya nombra el empleo con el que choca.
+      if (error instanceof ApiError && error.is(ErrorCode.jobDatesOverlap)) {
+        onSaved();
+        setError('startMonth', {
+          type: 'server',
+          message: 'Estas fechas se superponen con otro empleo de su historial. Revise las fechas.',
+        });
+        return;
+      }
+
       setFailure(
         error instanceof ApiError && error.status === 400
           ? 'Revise las fechas y los datos de su jefe: falta algo o no coincide.'
           : 'No se pudo guardar. Revise su conexión e intente de nuevo.',
-      ),
+      );
+    },
   });
 
   return (
@@ -130,7 +171,9 @@ export function JobStep({
         className={styles.form}
         onSubmit={handleSubmit((values) => {
           setFailure(null);
-          return save.mutateAsync(values);
+          // `onError` ya muestra el fallo; sin el catch el rechazo además escapaba de
+          // `handleSubmit` como promesa sin atender.
+          return save.mutateAsync(values).catch(() => undefined);
         })}
       >
         <Field label="Empresa" error={errors.companyName?.message}>
@@ -151,7 +194,14 @@ export function JobStep({
           <Controller
             control={control}
             name="startMonth"
-            rules={{ required: 'Indique el mes de inicio.' }}
+            rules={{
+              required: 'Indique el mes de inicio.',
+              validate: {
+                month: (value) => isMonth(value) || 'Indique el mes de inicio.',
+                overlap: (_value, form) => overlapIn(form, 'start'),
+              },
+              deps: ['endMonth'],
+            }}
             render={({ field }) => (
               <MonthField
                 label="Desde"
@@ -166,8 +216,13 @@ export function JobStep({
             control={control}
             name="endMonth"
             rules={{
-              validate: (value) =>
-                stillThere || (value && value !== '') || 'Indique el mes en que salió.',
+              validate: {
+                // `isMonth` y no sólo "no vacío": volver a "Mes" deja `2024-`, que el servidor
+                // rechaza con un 400 genérico.
+                required: (value) => stillThere || isMonth(value) || 'Indique el mes en que salió.',
+                overlap: (_value, form) => overlapIn(form, 'end'),
+              },
+              deps: ['startMonth'],
             }}
             render={({ field }) => (
               <MonthField
@@ -204,7 +259,11 @@ export function JobStep({
               <input
                 type="radio"
                 value={reason.code}
-                {...register('leavingReasonCode', { required: true })}
+                {...register('leavingReasonCode', {
+                  required: true,
+                  // "Aún laborando" cambia el fin del empleo: el traslape se vuelve a revisar.
+                  deps: ['startMonth', 'endMonth'],
+                })}
               />
               <span>{reason.name}</span>
             </label>
