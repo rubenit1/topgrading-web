@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import Link from 'next/link';
 import { AlertTriangle, Check, ChevronLeft, Loader2 } from 'lucide-react';
@@ -99,7 +99,9 @@ export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputE
   return <input className={[styles.input, className].filter(Boolean).join(' ')} {...rest} />;
 }
 
-export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+// `ComponentProps<'select'>` y no sólo los atributos: incluye `ref`, que en React 19 es una prop
+// más y llega al <select> con el resto. MonthField lo usa para que el formulario pueda enfocarlo.
+export function Select({ className, children, ...rest }: ComponentProps<'select'>) {
   return (
     <select className={[styles.input, styles.select, className].filter(Boolean).join(' ')} {...rest}>
       {children}
@@ -337,6 +339,7 @@ export function MonthField({
   onChange,
   disabled = false,
   minYear = 1970,
+  ref,
 }: {
   label: string;
   hint?: string;
@@ -345,6 +348,12 @@ export function MonthField({
   onChange: (value: string) => void;
   disabled?: boolean;
   minYear?: number;
+  /**
+   * Va al select del mes. Con un `Controller` de react-hook-form, pasar aquí `field.ref` es lo
+   * que permite enfocar el campo con error al enviar: sin él el foco se quedaba en el body y, en
+   * el teléfono, el mensaje quedaba arriba, fuera de la pantalla.
+   */
+  ref?: React.Ref<HTMLSelectElement>;
 }) {
   const [year, month] = (value ?? '-').split('-');
   const thisYear = new Date().getFullYear();
@@ -356,6 +365,7 @@ export function MonthField({
         <div className={styles.monthPair}>
           <Select
             {...fieldProps}
+            ref={ref}
             value={month ?? ''}
             disabled={disabled}
             aria-label={`${label}: mes`}
@@ -372,6 +382,8 @@ export function MonthField({
             value={year ?? ''}
             disabled={disabled}
             aria-label={`${label}: año`}
+            aria-describedby={fieldProps['aria-describedby']}
+            aria-invalid={fieldProps['aria-invalid']}
             onChange={(e) => onChange(`${e.target.value}-${month || '01'}`)}
           >
             <option value="">Año</option>

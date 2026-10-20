@@ -73,9 +73,11 @@ siempre.
 
 1. **La evidencia manda, no el juicio.** Números, fechas y señales se muestran; las conclusiones las
    escribe la persona. Nada en la interfaz debe sonar a que el sistema ya decidió.
-2. **Una señal no es una acusación.** Las banderas automáticas (brechas, traslapes) son preguntas
-   para la entrevista. Se presentan como algo que conviene revisar, nunca como una marca sobre el
-   candidato.
+2. **Una señal no es una acusación.** Las banderas automáticas (brechas) son preguntas para la
+   entrevista. Se presentan como algo que conviene revisar, nunca como una marca sobre el
+   candidato. Los traslapes de fechas ya no son bandera: por pedido de la propietaria, el wizard y
+   la API no dejan guardar dos empleos en las mismas fechas. La bandera de traslape sólo aparece
+   en formularios enviados antes de esa regla.
 3. **Densidad donde se trabaja, aire donde se decide.** El tablero y las listas son para escanear
    rápido; el Snapshot y la decisión final necesitan espacio para leerse con calma. No es la misma
    textura en toda la aplicación.

@@ -109,6 +109,20 @@ export function JobStep({
   const overlapIn = (form: Values, field: 'start' | 'end') => {
     const open = form.leavingReasonCode === 'N';
     if (!isMonth(form.startMonth) || (!open && !isMonth(form.endMonth))) return true;
+    // Fin antes que inicio es otro error, y lo dice "Hasta": no se reporta como traslape.
+    if (!open && form.endMonth < form.startMonth) return true;
+
+    // Las fechas tal como están guardadas no se comparan con los demás (igual que la API): con un
+    // traslape guardado antes de la regla, el empleo correcto no se podía guardar sin cambios y
+    // el candidato nunca llegaba al otro para corregirlo. El pendiente de la revisión sigue
+    // impidiendo el envío hasta que uno de los dos se corrija.
+    if (
+      job &&
+      toMonth(job.startDate) === form.startMonth &&
+      (open ? job.endDate === null : toMonth(job.endDate) === form.endMonth)
+    ) {
+      return true;
+    }
 
     const hit = findJobOverlap(
       { sortOrder, startDate: toDate(form.startMonth)!, endDate: open ? null : toDate(form.endMonth) },
@@ -116,6 +130,10 @@ export function JobStep({
     );
     return !hit || hit.field !== field || overlapMessage(hit.other);
   };
+
+  const datesOverlap = [errors.startMonth?.type, errors.endMonth?.type].some(
+    (type) => type === 'overlap' || type === 'server',
+  );
 
   const save = useMutation({
     mutationFn: (values: Values) =>
@@ -204,6 +222,7 @@ export function JobStep({
             }}
             render={({ field }) => (
               <MonthField
+                ref={field.ref}
                 label="Desde"
                 error={errors.startMonth?.message}
                 value={field.value ?? ''}
@@ -220,12 +239,18 @@ export function JobStep({
                 // `isMonth` y no sólo "no vacío": volver a "Mes" deja `2024-`, que el servidor
                 // rechaza con un 400 genérico.
                 required: (value) => stillThere || isMonth(value) || 'Indique el mes en que salió.',
+                order: (value, form) =>
+                  stillThere ||
+                  !isMonth(form.startMonth) ||
+                  value >= form.startMonth ||
+                  'El mes en que salió no puede ser anterior al de inicio.',
                 overlap: (_value, form) => overlapIn(form, 'end'),
               },
               deps: ['startMonth'],
             }}
             render={({ field }) => (
               <MonthField
+                ref={field.ref}
                 label="Hasta"
                 hint={stillThere ? 'Sigue trabajando ahí' : undefined}
                 error={errors.endMonth?.message}
@@ -344,6 +369,12 @@ export function JobStep({
             </Field>
           </div>
         </div>
+
+        {/* Junto al botón, además del mensaje en la fecha: en el teléfono "Desde" queda muy arriba
+            y quien toca "Guardar" sólo ve que no pasó nada. */}
+        {datesOverlap && (
+          <ErrorNote>Revise las fechas: se superponen con otro empleo.</ErrorNote>
+        )}
 
         {failure && <ErrorNote>{failure}</ErrorNote>}
 
