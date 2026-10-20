@@ -26,6 +26,7 @@ import {
   yearTicks,
   yearsTop,
 } from '@/lib/snapshot/geometry';
+import { byReadingOrder } from '@/lib/snapshot/order';
 import styles from './SnapshotChart.module.css';
 
 type Props = {
@@ -334,11 +335,11 @@ export function SnapshotTable({ snapshot, className }: { snapshot: SnapshotSheet
         </tr>
       </thead>
       <tbody>
-        {/* Del más reciente al más antiguo, como se lee un currículum: al revisar interesa primero
-            dónde está la persona hoy. El gráfico de arriba NO se invierte — es una línea de tiempo
-            con eje de años, y voltearla haría correr el tiempo hacia la izquierda. `positionNumber`
-            se conserva tal cual para que una fila se pueda ubicar en el gráfico. */}
-        {[...snapshot.blocks].reverse().map((block) => (
+        {/* En el mismo sentido que el gráfico (lib/snapshot/order.ts), para que la fila n se lea
+            junto al bloque n. `positionNumber` es el del gráfico y no se renumera. */}
+        {[...snapshot.blocks]
+          .sort((a, b) => byReadingOrder(a.startDate, b.startDate))
+          .map((block) => (
           <tr key={block.jobId}>
             <td data-numeric>{block.positionNumber}</td>
             <td>

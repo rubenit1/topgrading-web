@@ -1,5 +1,6 @@
 import type { SnapshotSheet } from '@/lib/api/snapshot';
 import { formatDuration, formatMonth, formatSalary } from '@/lib/snapshot/geometry';
+import { byReadingOrder } from '@/lib/snapshot/order';
 import styles from './SheetChronology.module.css';
 
 type Row =
@@ -33,9 +34,9 @@ export function SheetChronology({ snapshot }: { snapshot: SnapshotSheet }) {
       sort: gap.from,
       months: gap.months,
     })),
-    // Del más reciente al más antiguo: al revisar a alguien lo primero que importa es dónde está
-    // hoy. Las brechas siguen intercaladas en su lugar de la secuencia, sólo que leída al revés.
-  ].sort((a, b) => b.sort.localeCompare(a.sort));
+    // En el sentido de lectura del historial (lib/snapshot/order.ts), con las brechas intercaladas
+    // en su lugar de la secuencia.
+  ].sort((a, b) => byReadingOrder(a.sort, b.sort));
 
   if (rows.length === 0) return null;
 

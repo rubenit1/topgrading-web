@@ -1,18 +1,21 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SnapshotTable } from './SnapshotChart';
+import { SnapshotChart, SnapshotTable, YearAxisStrip } from './SnapshotChart';
 import { SheetChronology } from './SheetChronology';
 import type { SnapshotSheet } from '../../lib/api/snapshot';
 
 afterEach(cleanup);
 
 /**
- * El servidor entrega los empleos del más antiguo al más reciente (fn_snapshot_block_list ordena
- * por start_date). Las tablas los muestran al revés, como un currículum. Sin esta prueba el orden
- * es invisible: nada falla si alguien lo devuelve a cronológico, y el cambio pasa desapercibido
- * hasta que la propietaria lo nota en una hoja ya enviada.
+ * El historial se lee CRONOLÓGICO, del empleo más antiguo al más reciente, en todas sus vistas: el
+ * gráfico y su eje de años (hoja, perfil, comparativa e impresión usan los mismos componentes),
+ * la tabla de detalle y "La trayectoria, en palabras". La decisión vive en lib/snapshot/order.ts.
+ *
+ * Se invirtió en agosto de 2026 y la propietaria pidió volver atrás. Sin estas pruebas el orden es
+ * invisible: nada falla si alguien lo voltea otra vez, y se nota recién en una hoja ya enviada.
+ * Cada prueba falla si se cambia HISTORY_ORDER a 'newest-first'.
  */
 const sheet: SnapshotSheet = {
   header: {
@@ -74,32 +77,85 @@ function rowOrder(container: HTMLElement): string[] {
   );
 }
 
-describe('Orden del historial en el Snapshot', () => {
-  it('la tabla de detalle lista el empleo más reciente primero', () => {
+/** La misma hoja con los empleos y las brechas al revés de como los manda el servidor. */
+const shuffled: SnapshotSheet = { ...sheet, blocks: [...sheet.blocks].reverse(), gaps: [...sheet.gaps] };
+
+function blockX(container: HTMLElement, company: string): number {
+  const group = Array.from(container.querySelectorAll('g[role="button"]')).find((g) =>
+    g.getAttribute('aria-label')?.includes(company),
+  );
+  const rect = group?.querySelector('rect');
+  if (!rect) throw new Error(`No se dibujó el bloque de ${company}`);
+  return Number(rect.getAttribute('x'));
+}
+
+function yearLabels(container: HTMLElement): { year: number; x: number }[] {
+  return Array.from(container.querySelectorAll('text'))
+    .filter((text) => /^\d{4}$/.test(text.textContent ?? ''))
+    .map((text) => ({ year: Number(text.textContent), x: Number(text.getAttribute('x')) }));
+}
+
+describe('Orden del historial en el Snapshot: cronológico', () => {
+  it('la tabla de detalle lista primero el empleo más antiguo', () => {
     const { container } = render(<SnapshotTable snapshot={sheet} className="visible" />);
     const rows = rowOrder(container);
 
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toContain('Empresa Reciente');
-    expect(rows[1]).toContain('Empresa Antigua');
+    expect(rows[0]).toContain('Empresa Antigua');
+    expect(rows[1]).toContain('Empresa Reciente');
   });
 
-  it('conserva el número de posición del gráfico, que no se renumera al invertir', () => {
-    // El gráfico sigue siendo cronológico, así que la fila tiene que poder ubicarse ahí: el
-    // empleo más reciente es el 2 aunque aparezca de primero en la tabla.
+  it('la tabla ordena por fecha aunque el servidor mande los empleos al revés', () => {
+    const { container } = render(<SnapshotTable snapshot={shuffled} className="visible" />);
+    const rows = rowOrder(container);
+
+    expect(rows[0]).toContain('Empresa Antigua');
+    expect(rows[1]).toContain('Empresa Reciente');
+  });
+
+  it('el número de posición de la tabla coincide con el del gráfico: la fila 1 es el empleo 1', () => {
     const { container } = render(<SnapshotTable snapshot={sheet} className="visible" />);
-    const firstCell = container.querySelectorAll('tbody tr')[0]?.querySelector('td');
+    const firstCells = Array.from(container.querySelectorAll('tbody tr')).map(
+      (tr) => tr.querySelector('td')?.textContent,
+    );
 
-    expect(firstCell?.textContent).toBe('2');
+    expect(firstCells).toEqual(['1', '2']);
   });
 
-  it('la trayectoria en palabras también va del más reciente al más antiguo, con la brecha en medio', () => {
-    const { container } = render(<SheetChronology snapshot={sheet} />);
+  it('la trayectoria en palabras va del más antiguo al más reciente, con la brecha en medio', () => {
+    const { container } = render(<SheetChronology snapshot={shuffled} />);
     const rows = rowOrder(container);
 
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toContain('Empresa Reciente');
+    expect(rows[0]).toContain('Empresa Antigua');
     expect(rows[1]).toContain('Sin empleo');
-    expect(rows[2]).toContain('Empresa Antigua');
+    expect(rows[2]).toContain('Empresa Reciente');
+  });
+
+  it('en el gráfico el empleo más antiguo queda a la izquierda y la brecha entre los dos', () => {
+    const { container } = render(<SnapshotChart snapshot={sheet} />);
+    const oldX = blockX(container, 'Empresa Antigua');
+    const newX = blockX(container, 'Empresa Reciente');
+    const gap = container.querySelector('rect[fill^="url("]');
+
+    expect(oldX).toBeLessThan(newX);
+    expect(Number(gap?.getAttribute('x'))).toBeGreaterThan(oldX);
+    expect(Number(gap?.getAttribute('x'))).toBeLessThan(newX);
+  });
+
+  it('el eje de años del gráfico corre de izquierda a derecha, del más antiguo al más reciente', () => {
+    const { container } = render(<SnapshotChart snapshot={sheet} />);
+    const labels = yearLabels(container);
+
+    expect(labels.map((label) => label.year)).toEqual([2015, 2026]);
+    expect(labels[0].x).toBeLessThan(labels[1].x);
+  });
+
+  it('el eje compartido de la comparativa también corre del más antiguo al más reciente', () => {
+    const { container } = render(<YearAxisStrip timeline={sheet.timeline} />);
+    const labels = yearLabels(container);
+
+    expect(labels.map((label) => label.year)).toEqual([2015, 2026]);
+    expect(labels[0].x).toBeLessThan(labels[1].x);
   });
 });

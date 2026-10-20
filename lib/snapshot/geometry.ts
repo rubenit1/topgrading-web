@@ -1,4 +1,5 @@
 import type { SnapshotBlock, TimelineAxis, SalaryAxis } from '@/lib/api/snapshot';
+import { readingPosition } from './order';
 
 /**
  * Turns the API's already-resolved chart data into SVG coordinates.
@@ -56,14 +57,10 @@ function days(iso: string): number {
 }
 
 /**
- * Una fecha a su posición horizontal. El eje corre **del más reciente al más antiguo**: lo actual
- * queda a la izquierda, que es donde cae la vista primero, y la historia se lee hacia la derecha.
- * Decisión de la propietaria, pedida en la reunión del 2026-08-18.
- *
- * La inversión vive sólo acá a propósito. Todo lo que se dibuja —bloques, brechas, bandas y el eje
- * de años— pasa por esta función, así que voltearla mueve el gráfico entero de forma coherente; si
- * cada figura se invirtiera por su cuenta, bastaría con olvidar una para que el eje de años dijera
- * una cosa y las barras otra.
+ * Una fecha a su posición horizontal. El sentido (cronológico: lo más antiguo a la izquierda) no
+ * se decide acá sino en `lib/snapshot/order.ts`, que es el único lugar donde vive el orden del
+ * historial. Todo lo que se dibuja —bloques, brechas, bandas y el eje de años— pasa por esta
+ * función, así que el gráfico entero sigue esa decisión de forma coherente.
  *
  * Una línea de tiempo de longitud cero dividiría por cero —pasa con un solo empleo que empezó hoy—
  * así que colapsa contra el borde en vez de producir NaN y un gráfico en blanco.
@@ -76,14 +73,14 @@ export function xOf(iso: string, timeline: TimelineAxis): number {
   const ratio = (days(iso) - from) / span;
   const clamped = Math.min(Math.max(ratio, 0), 1);
 
-  return plotLeft + (1 - clamped) * plotWidth;
+  return plotLeft + readingPosition(clamped) * plotWidth;
 }
 
 /**
- * Un tramo entre dos fechas, en coordenadas de dibujo. Con el eje invertido la fecha de inicio cae
- * a la DERECHA de la de fin, así que un `fin - inicio` daría un ancho negativo y la figura
- * desaparecería. Tomar el menor y el valor absoluto deja a las figuras sin depender de hacia dónde
- * corre el tiempo.
+ * Un tramo entre dos fechas, en coordenadas de dibujo. Toma el menor y el valor absoluto para que
+ * las figuras no dependan del sentido en que corre el tiempo: si el orden se invirtiera, la fecha de
+ * inicio caería a la derecha de la de fin y un `fin - inicio` daría un ancho negativo, y la figura
+ * desaparecería sin que nada avisara.
  */
 function span(fromIso: string, toIso: string, timeline: TimelineAxis): { x: number; width: number } {
   const a = xOf(fromIso, timeline);

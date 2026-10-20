@@ -52,16 +52,16 @@ describe('Geometry & Contrast Tests', () => {
       years: [2020],
     };
     // plotLeft = 132, plotWidth = 1120 - 132 - 24 = 964
-    // El eje corre del más reciente al más antiguo: la fecha final queda contra el borde
-    // izquierdo y la inicial contra el derecho.
+    // El eje es cronológico (lib/snapshot/order.ts): la fecha inicial queda contra el borde
+    // izquierdo y la final contra el derecho. Si alguien lo vuelve a invertir, esto falla.
     const startX = xOf('2020-01-01', timeline);
     const endX = xOf('2020-12-31', timeline);
     const midX = xOf('2020-07-02', timeline);
 
-    expect(endX).toBe(132);
-    expect(startX).toBe(1096);
-    expect(midX).toBeCloseTo(612.68, 1);
-    expect(endX).toBeLessThan(startX);
+    expect(startX).toBe(132);
+    expect(endX).toBe(1096);
+    expect(midX).toBeCloseTo(615.32, 1);
+    expect(startX).toBeLessThan(endX);
   });
 
   test('yOf correctly projects salaries', () => {
@@ -111,10 +111,11 @@ describe('Geometry & Contrast Tests', () => {
 
     const rect = blockRect(block, timeline, salaryAxis);
 
-    // Con el eje invertido el borde izquierdo del bloque es su fecha de FIN, no la de inicio: el
-    // empleo se dibuja desde donde termina hacia la derecha, hacia el pasado. El ancho sigue
-    // siendo positivo, que es lo que un ancho negativo rompería sin que nada avisara.
-    expect(rect.x).toBeCloseTo(xOf('2020-07-01', timeline), 5);
+    // Cronológico: el borde izquierdo del bloque es su fecha de INICIO y el empleo se dibuja hacia
+    // la derecha, hacia el futuro. El ancho positivo se afirma aparte: es lo que se rompería en
+    // silencio si el tramo volviera a calcularse como `fin - inicio` con el eje invertido.
+    expect(rect.x).toBe(132);
+    expect(rect.x).toBeCloseTo(xOf('2020-01-01', timeline), 5);
     expect(rect.y).toBe(166);
     expect(rect.width).toBeCloseTo(964 * (182 / 365), 0); // approx 6 months out of 12
     expect(rect.width).toBeGreaterThan(0);
@@ -131,6 +132,20 @@ describe('Geometry & Contrast Tests', () => {
     expect(ticks.length).toBeLessThan(21);
     expect(ticks[0].year).toBe(2000);
     expect(ticks[ticks.length - 1].year).toBe(2020);
+  });
+
+  test('el eje de años corre de izquierda a derecha, del más antiguo al más reciente', () => {
+    const timeline: TimelineAxis = {
+      from: '2011-01-01',
+      to: '2026-08-18',
+      years: Array.from({ length: 16 }, (_, i) => 2011 + i),
+    };
+    const ticks = yearTicks(timeline);
+    const xs = ticks.map((tick) => tick.x);
+
+    expect(ticks[0].year).toBe(2011);
+    expect(xs).toEqual([...xs].sort((a, b) => a - b));
+    expect(xs[0]).toBeLessThan(xs[xs.length - 1]);
   });
 
   // ── contraste ────────────────────────────────────────────────────────────────
