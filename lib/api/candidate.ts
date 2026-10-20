@@ -27,7 +27,16 @@ export type CandidateListItem = Omit<Candidate, 'nationalId'> & {
 export type EnrolResult = {
   candidateId: number;
   applicationId: number;
-  /** False for a returning candidate: they keep the account and password they already have. */
+  /** Si se creó la persona tipeada. Falso: el DPI ya era de alguien y se la inscribió a ella. */
+  isNewPerson: boolean;
+  /** El nombre guardado de quien quedó inscrito, que no es el tipeado si la persona ya existía. */
+  fullName: string;
+  /**
+   * Si se generó una contraseña: persona nueva, o una existente que nunca entró y cuya temporal
+   * venció. Una persona que ya entraba conserva la suya y esto es falso.
+   */
+  credentialsIssued: boolean;
+  /** Si el correo con esa contraseña salió de verdad. Generada y no enviada pide un reenvío. */
   credentialsSent: boolean;
   message: string;
 };

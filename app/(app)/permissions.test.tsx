@@ -124,6 +124,44 @@ describe('Vacantes', () => {
     expect(link.getAttribute('href')).toBe('/candidatos/nuevo?vacante=3');
   });
 
+  async function pickExisting() {
+    vi.spyOn(candidateApi, 'searchCandidates').mockResolvedValue([
+      {
+        id: 5, fullName: 'Ana Morales', email: 'ana@example.com', nationalIdLast4: '0101',
+        applicationCount: 1, openCount: 0, lastActivityAt: null, active: true,
+      },
+    ]);
+    vi.spyOn(candidateApi, 'getCandidate').mockResolvedValue({
+      id: 5, nationalId: '2481029480101', fullName: 'Ana Morales', email: 'ana@example.com',
+      applicationCount: 1, openCount: 0, lastActivityAt: null, active: true,
+    });
+    await renderVacancy(RECRUITER_PERMISSIONS);
+    fireEvent.click(screen.getByRole('button', { name: /Inscribir candidato/ }));
+    fireEvent.change(await screen.findByLabelText('Buscar en banco de talentos'), { target: { value: 'Ana' } });
+    fireEvent.click(await screen.findByRole('option', {}, { timeout: 2000 }));
+    await screen.findByText('Ver DPI completo');
+  }
+
+  it('con alguien elegido ya no ofrece registrar a una persona nueva', async () => {
+    await pickExisting();
+    expect(screen.queryByRole('link', { name: 'Registralo e inscribilo en esta vacante' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Nuevo candidato para esta vacante' })).toBeNull();
+  });
+
+  it.each([
+    [false, false, 'entra con la contraseña que ya usa'],
+    [true, true, 'le mandamos uno nuevo a su correo registrado'],
+    [true, false, 'el correo con su acceso nuevo no salió'],
+  ])('inscribir a alguien existente (credenciales %s, enviadas %s) lo explica', async (issued, sent, message) => {
+    vi.spyOn(candidateApi, 'enrolCandidate').mockResolvedValue({
+      candidateId: 5, applicationId: 11, isNewPerson: false, fullName: 'Ana Morales',
+      credentialsIssued: issued, credentialsSent: sent, message: 'ok',
+    });
+    await pickExisting();
+    fireEvent.click(screen.getByRole('button', { name: 'Inscribir' }));
+    expect((await screen.findByText(new RegExp(message))).textContent).toBeTruthy();
+  });
+
   it('sin CANDIDATE_CREATE no inscribe a nadie', async () => {
     await renderVacancy(without(RECRUITER_PERMISSIONS, Perm.candidateCreate));
     expect(screen.queryByRole('button', { name: /Inscribir candidato/ })).toBeNull();

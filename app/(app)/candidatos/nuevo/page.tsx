@@ -5,14 +5,20 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { candidateKeys, createCandidate, enrolCandidate } from '@/lib/api/candidate';
+import {
+  candidateKeys,
+  createCandidate,
+  enrolCandidate,
+  searchCandidates,
+  type EnrolResult,
+} from '@/lib/api/candidate';
 import { applicationKeys } from '@/lib/api/application';
 import { listVacancies, vacancyKeys, type Vacancy } from '@/lib/api/vacancy';
 import { ApiError } from '@/lib/api/client';
 import { ErrorCode } from '@/lib/api/problem';
 import { Perm } from '@/lib/auth/perm';
 import { useCan } from '@/lib/auth/permissions';
-import { validateNationalId } from '@/lib/validation/nationalId';
+import { isValidNationalId, validateNationalId } from '@/lib/validation/nationalId';
 import { Button, ErrorNote, Field, PageHeader, Select, TextInput } from '@/components/ui/Ui';
 import styles from './page.module.css';
 
@@ -26,7 +32,7 @@ type FormValues = {
 /** Lo que pasó al guardar, dicho con lo que la reclutadora necesita para seguir. */
 type Outcome =
   | { kind: 'pool' }
-  | { kind: 'enrolled'; vacancy: Vacancy; candidateId: number; credentialsSent: boolean };
+  | { kind: 'enrolled'; vacancy: Vacancy; result: EnrolResult };
 
 /**
  * Las vacantes abiertas agrupadas por empresa, empresas y puestos en orden alfabético. La
@@ -84,6 +90,9 @@ function NewCandidate() {
   // El enlace puede venir de una vacante que se cerró entre que se copió y se abrió. Se avisa en vez
   // de dejar el campo vacío sin explicación.
   const linkedIsGone = canEnrol && linkedVacancyId !== null && vacancies.isSuccess && !linkedVacancy;
+  // Con el enlace de una vacante pero sin permiso para inscribir, ignorarlo en silencio haría
+  // creer que la persona quedó en el proceso.
+  const linkedNotAllowed = linkedVacancyId !== null && !canEnrol;
 
   const {
     register,
@@ -107,6 +116,21 @@ function NewCandidate() {
 
   const selectedId = Number(watch('vacancyId')) || null;
   const selected = vacancies.data?.find((v) => v.id === selectedId) ?? null;
+
+  // Con vacante elegida, un DPI que ya existe no da error: la API inscribe a esa persona con su
+  // cuenta e ignora el nombre y el correo escritos. Se averigua antes de guardar para que la
+  // reclutadora vea a quién va a inscribir, y no lo descubra después (un DPI mal tecleado
+  // inscribiría a otra persona). La búsqueda por DPI queda auditada como cualquier otra.
+  const typedDpi = (watch('nationalId') ?? '').trim();
+  const dpiLookup = useQuery({
+    queryKey: candidateKeys.search(typedDpi),
+    queryFn: () => searchCandidates(typedDpi),
+    enabled: canEnrol && selected !== null && isValidNationalId(typedDpi),
+  });
+  const dpiOwner =
+    selected && isValidNationalId(typedDpi) && dpiLookup.data
+      ? (dpiLookup.data.find((c) => c.nationalIdLast4 === typedDpi.slice(-4)) ?? null)
+      : null;
 
   function explain(error: unknown, enrolling: boolean): string {
     // Cada colisión se corrige distinto, así que cada una tiene su código y su mensaje: un DPI
@@ -163,8 +187,7 @@ function NewCandidate() {
       setOutcome({
         kind: 'enrolled',
         vacancy: input.vacancy,
-        candidateId: data.candidateId,
-        credentialsSent: data.credentialsSent,
+        result: data,
       });
     },
     onError: (error) => setFailure(explain(error, true)),
@@ -299,6 +322,13 @@ function NewCandidate() {
               </ErrorNote>
             )}
 
+            {linkedNotAllowed && (
+              <p className={styles.notice} role="status">
+                Llegaste desde una vacante, pero tu usuario no puede inscribir candidatos. Se
+                registra sólo en el banco de talentos; pedí que lo inscriban desde la vacante.
+              </p>
+            )}
+
             {linkedIsGone && (
               <p className={styles.notice} role="status">
                 La vacante del enlace ya no está abierta. Elegí otra o registralo sólo en el banco
@@ -309,7 +339,13 @@ function NewCandidate() {
             {/* Qué va a pasar, antes de que pase: con una vacante elegida el guardado hace dos cosas
                 y manda un correo, y eso no se deshace con un clic. */}
             <p className={styles.preview} aria-live="polite">
-              {selected ? (
+              {selected && dpiOwner ? (
+                <>
+                  Este DPI ya es de <strong>{dpiOwner.fullName}</strong>. Se inscribirá a esa persona
+                  en <strong>{processName(selected)}</strong> con su cuenta, y no se usarán el
+                  nombre ni el correo escritos.
+                </>
+              ) : selected ? (
                 <>
                   Queda en el banco de talentos e inscrito en <strong>{processName(selected)}</strong>.
                   Le llega un solo correo con su acceso para ese proceso. Si su DPI ya estaba
@@ -358,24 +394,35 @@ function Result({ outcome, onAnother }: { outcome: Outcome; onAnother: () => voi
     );
   }
 
-  const { vacancy, candidateId, credentialsSent } = outcome;
+  const { vacancy, result } = outcome;
+  const { candidateId, fullName, isNewPerson, credentialsIssued, credentialsSent } = result;
+  const process = <strong>{processName(vacancy)}</strong>;
   return (
     <div className={styles.okState}>
       <p className={styles.ok} role="status">
-        {credentialsSent ? (
-          <>
-            Listo. Quedó inscrito en <strong>{processName(vacancy)}</strong> y le llegó un correo con
-            su acceso para ese proceso.
-          </>
+        {isNewPerson ? (
+          credentialsSent ? (
+            <>
+              Listo. Se registró a <strong>{fullName}</strong> y quedó inscrito en {process}. Le
+              llegó un correo con su acceso para ese proceso.
+            </>
+          ) : (
+            <>
+              Se registró a <strong>{fullName}</strong> y quedó inscrito en {process}, pero el correo
+              con su acceso no salió. Reenvialo desde la vacante con Reenviar acceso.
+            </>
+          )
         ) : (
-          // Sin correo sólo puede ser alguien que ya existía: el DPI coincidió con una persona del
-          // banco y la API la inscribió con su cuenta, sin tocar su nombre ni su correo. Se dice
-          // tal cual, porque un DPI mal tecleado inscribiría a otra persona y hay que poder verlo.
+          // El DPI ya era de alguien: la API inscribió a esa persona con su cuenta y no tocó su
+          // nombre ni su correo. Se nombra a quien quedó inscrito, que puede no ser quien se tipeó.
           <>
-            Ese DPI ya estaba en el banco de talentos, así que se inscribió a esa persona en{' '}
-            <strong>{processName(vacancy)}</strong> con la cuenta que ya tiene. No se le mandó otro
-            correo y su nombre y correo no cambiaron. Abrí su ficha para confirmar que es quien
-            esperabas.
+            Ese DPI es de <strong>{fullName}</strong>; se la inscribió en {process} con su cuenta.
+            Su nombre y correo no cambiaron.{' '}
+            {credentialsIssued && credentialsSent
+              ? 'Como nunca había entrado, le mandamos un acceso nuevo a su correo registrado.'
+              : credentialsIssued
+                ? 'Como nunca había entrado se le generó un acceso nuevo, pero el correo no salió: reenvialo desde la vacante.'
+                : 'No se le mandó otro correo.'}
           </>
         )}
       </p>

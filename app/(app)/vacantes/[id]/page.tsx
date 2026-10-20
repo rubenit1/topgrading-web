@@ -687,10 +687,14 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: applicationKeys.byVacancy(vacancyId) });
       queryClient.invalidateQueries({ queryKey: candidateKeys.search('') });
+      // Aquí siempre se inscribe a alguien que ya existía. Que se generen credenciales sólo pasa si
+      // nunca entró y su temporal venció; que no salgan es un SMTP caído y pide reenviar.
       setResult(
-        data.credentialsSent
-          ? 'Listo. Se le enviaron las credenciales por correo.'
-          : 'Listo. Ya tenía cuenta en la plataforma, así que entra con la contraseña que ya usa.',
+        data.credentialsIssued && data.credentialsSent
+          ? 'Listo. Como nunca había entrado y su acceso venció, le mandamos uno nuevo a su correo registrado.'
+          : data.credentialsIssued
+            ? 'Quedó inscrita, pero el correo con su acceso nuevo no salió. Usá Reenviar acceso en su fila.'
+            : 'Listo. Ya tenía cuenta en la plataforma, así que entra con la contraseña que ya usa.',
       );
       setSearchTerm('');
       setShowDropdown(false);
