@@ -12,6 +12,7 @@ import {
   xOf,
   yOf,
   blockRect,
+  bandRect,
   yearTicks,
   isEmpty,
 } from './geometry';
@@ -120,6 +121,37 @@ describe('Geometry & Contrast Tests', () => {
     expect(rect.width).toBeCloseTo(964 * (182 / 365), 0); // approx 6 months out of 12
     expect(rect.width).toBeGreaterThan(0);
     expect(rect.height).toBe(150); // 316 - 166 = 150
+  });
+
+  test('cada banda queda alineada con su bloque', () => {
+    // Si una sola figura siguiera otro sentido que las demás, la banda de un empleo quedaría bajo
+    // el bloque de otro y la hoja diría mentiras sin que nada se viera roto.
+    const timeline: TimelineAxis = { from: '2015-01-01', to: '2026-08-18', years: [2015, 2026] };
+    const salaryAxis: SalaryAxis = { min: 5000, max: 20000, step: 5000, ticks: [5000, 20000] };
+    const block: SnapshotBlock = {
+      jobId: 1,
+      positionNumber: 1,
+      companyLetter: 'A',
+      companyName: 'Banco',
+      positionName: 'Analista',
+      startDate: '2016-03-01',
+      endDate: '2019-09-01',
+      isCurrent: false,
+      monthlySalary: 9000,
+      months: 42,
+      leavingReasonCode: 'R',
+      leavingReasonLabel: 'Renuncia',
+      supervisorRatingCode: '4',
+      supervisorRatingLabel: 'Muy bueno',
+      ratingColorHex: '#2E7D32',
+    };
+    const rect = blockRect(block, timeline, salaryAxis);
+
+    for (const band of ['rating', 'leaving', 'position', 'company'] as const) {
+      const segment = bandRect(block, timeline, band);
+      expect(segment.x).toBeCloseTo(rect.x, 5);
+      expect(segment.width).toBeCloseTo(rect.width, 5);
+    }
   });
 
   test('yearTicks filters to avoid collisions', () => {

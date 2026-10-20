@@ -1,8 +1,12 @@
 /**
- * En qué sentido se lee el historial laboral del Snapshot. Es la ÚNICA decisión de orden: el
- * gráfico (vía `xOf`), el eje de años, la tabla de detalle, "La trayectoria, en palabras", la
- * comparativa y las hojas impresas pasan todos por acá. Cambiarla aquí los mueve juntos; no hay
- * otro `reverse()` ni otro `sort` de fechas que mantener en sincronía.
+ * En qué sentido se lee el historial laboral del Snapshot. Es la ÚNICA decisión de orden de
+ * lectura: el gráfico (vía `xOf`), el eje de años, la tabla de detalle, "La trayectoria, en
+ * palabras", la lista de puestos de cada compañía en la leyenda, la comparativa y las hojas
+ * impresas pasan todos por acá. Cambiarla aquí los mueve juntos.
+ *
+ * Lo que NO es orden de lectura no pasa por acá: "Salario más reciente" en el perfil
+ * (app/(app)/perfil/[id]/page.tsx) toma el último bloque porque el servidor los manda por
+ * `start_date` ascendente, y tiene que seguir siendo el último cronológico se lean como se lean.
  *
  * Historia, para que nadie la vuelva a voltear sin hablar con la propietaria:
  * - En la reunión del 2026-08-18 se pidió leerlo del empleo más reciente al más antiguo, primero
@@ -12,8 +16,8 @@
  *   carrera va en ascenso. Así quedó: más antiguo a la izquierda y arriba, más reciente a la
  *   derecha y abajo.
  *
- * El servidor ya entrega los empleos y las brechas por `start_date` ascendente; el orden se aplica
- * igual aquí para no depender de eso.
+ * El servidor ya entrega los empleos y las brechas por `start_date` ascendente; el orden de lectura
+ * se aplica igual aquí para no depender de eso.
  */
 export type HistoryOrder = 'oldest-first' | 'newest-first';
 

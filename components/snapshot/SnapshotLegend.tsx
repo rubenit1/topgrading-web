@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { Company, SnapshotSheet } from '../../lib/api/snapshot';
 import { getCatalog, referenceFactualSummary, snapshotKeys } from '../../lib/api/snapshot';
 import { companyFill, companyInk, inkFor } from '../../lib/snapshot/geometry';
+import { byReadingOrder } from '../../lib/snapshot/order';
 import styles from './SnapshotLegend.module.css';
 
 /**
@@ -201,7 +202,8 @@ function SharedCatalogLegendContent() {
 }
 
 function CompanyEntry({ company, snapshot }: { company: Company; snapshot: SnapshotSheet }) {
-  const positions = snapshot.blocks
+  const positions = [...snapshot.blocks]
+    .sort((a, b) => byReadingOrder(a.startDate, b.startDate))
     .filter((block) => block.companyLetter === company.letter)
     .map((block) => `${block.positionNumber}. ${block.positionName}`);
 

@@ -340,25 +340,25 @@ export function SnapshotTable({ snapshot, className }: { snapshot: SnapshotSheet
         {[...snapshot.blocks]
           .sort((a, b) => byReadingOrder(a.startDate, b.startDate))
           .map((block) => (
-          <tr key={block.jobId}>
-            <td data-numeric>{block.positionNumber}</td>
-            <td>
-              {block.companyLetter} · {block.companyName}
-            </td>
-            <td>{block.positionName}</td>
-            <td>
-              {formatMonth(block.startDate)} — {block.isCurrent ? 'actual' : formatMonth(block.endDate)}
-            </td>
-            <td>{formatDuration(block.months)}</td>
-            <td data-numeric>{formatSalary(block.monthlySalary)}</td>
-            <td>
-              {block.supervisorRatingCode} · {block.supervisorRatingLabel}
-            </td>
-            <td>
-              {block.leavingReasonCode} · {block.leavingReasonLabel}
-            </td>
-          </tr>
-        ))}
+            <tr key={block.jobId}>
+              <td data-numeric>{block.positionNumber}</td>
+              <td>
+                {block.companyLetter} · {block.companyName}
+              </td>
+              <td>{block.positionName}</td>
+              <td>
+                {formatMonth(block.startDate)} — {block.isCurrent ? 'actual' : formatMonth(block.endDate)}
+              </td>
+              <td>{formatDuration(block.months)}</td>
+              <td data-numeric>{formatSalary(block.monthlySalary)}</td>
+              <td>
+                {block.supervisorRatingCode} · {block.supervisorRatingLabel}
+              </td>
+              <td>
+                {block.leavingReasonCode} · {block.leavingReasonLabel}
+              </td>
+            </tr>
+          ))}
       </tbody>
     </table>
   );
