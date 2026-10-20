@@ -108,6 +108,22 @@ describe('Vacantes', () => {
     expect(screen.queryByRole('button', { name: 'Editar competencias' })).toBeNull();
   });
 
+  it('inscribir ofrece registrar a alguien nuevo con esta vacante ya elegida', async () => {
+    await renderVacancy(RECRUITER_PERMISSIONS);
+    fireEvent.click(screen.getByRole('button', { name: /Inscribir candidato/ }));
+    const link = await screen.findByRole('link', { name: 'Registralo e inscribilo en esta vacante' });
+    expect(link.getAttribute('href')).toBe('/candidatos/nuevo?vacante=3');
+  });
+
+  it('si la búsqueda no encuentra a nadie, el atajo también trae la vacante elegida', async () => {
+    vi.spyOn(candidateApi, 'searchCandidates').mockResolvedValue([]);
+    await renderVacancy(RECRUITER_PERMISSIONS);
+    fireEvent.click(screen.getByRole('button', { name: /Inscribir candidato/ }));
+    fireEvent.change(await screen.findByLabelText('Buscar en banco de talentos'), { target: { value: 'Nadie' } });
+    const link = await screen.findByRole('link', { name: 'Nuevo candidato para esta vacante' }, { timeout: 2000 });
+    expect(link.getAttribute('href')).toBe('/candidatos/nuevo?vacante=3');
+  });
+
   it('sin CANDIDATE_CREATE no inscribe a nadie', async () => {
     await renderVacancy(without(RECRUITER_PERMISSIONS, Perm.candidateCreate));
     expect(screen.queryByRole('button', { name: /Inscribir candidato/ })).toBeNull();

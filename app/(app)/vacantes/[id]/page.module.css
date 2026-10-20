@@ -415,3 +415,8 @@
   color: var(--text);
   border-color: var(--border-strong);
 }
+
+.pickedNote a {
+  color: var(--accent);
+  font-weight: 550;
+}

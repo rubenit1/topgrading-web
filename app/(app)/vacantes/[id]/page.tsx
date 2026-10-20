@@ -754,19 +754,22 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
             label="Buscar en banco de talentos"
             hint="Escribí nombre, DPI o correo. Sólo se inscribe a alguien que ya esté registrado."
           >
-            <TextInput
-              // El formulario aparece porque la reclutadora acaba de pedirlo; llevar el foco al
-              // buscador evita que quien navega por teclado no sepa que apareció.
-              autoFocus
-              type="search"
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setShowDropdown(true);
-              }}
-              placeholder="Buscar por nombre, DPI o correo…"
-              autoComplete="off"
-            />
+            {(field) => (
+              <TextInput
+                {...field}
+                // El formulario aparece porque la reclutadora acaba de pedirlo; llevar el foco al
+                // buscador evita que quien navega por teclado no sepa que apareció.
+                autoFocus
+                type="search"
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setShowDropdown(true);
+                }}
+                placeholder="Buscar por nombre, DPI o correo…"
+                autoComplete="off"
+              />
+            )}
           </Field>
 
           {showDropdown && existingCandidates.data && existingCandidates.data.length > 0 && (
@@ -791,18 +794,26 @@ function EnrolForm({ vacancyId, onDone }: { vacancyId: number; onDone: () => voi
             </div>
           )}
 
-          {/* La salida cuando la persona todavía no existe. Sin esto el modal sería un callejón
-              sin salida ahora que no se la puede crear desde aquí. */}
-          {noMatches && (
+          {/* La salida cuando la persona todavía no existe. Lleva a "Nuevo candidato" con esta
+              vacante ya elegida, así el registro y la inscripción son un solo paso y un solo
+              correo, en vez de registrar, volver acá y buscarla. */}
+          {noMatches ? (
             <div className={styles.noMatches}>
               <p className={styles.pickedNote}>
                 Nadie coincide con esa búsqueda. Si es la primera vez que esta persona entra a un
-                proceso, registrala en el banco de talentos y después inscribila acá.
+                proceso, registrala con esta vacante ya elegida: queda inscrita de una vez.
               </p>
-              <Link href="/candidatos/nuevo" className={styles.compareLink}>
-                Registrar candidato nuevo
+              <Link href={`/candidatos/nuevo?vacante=${vacancyId}`} className={styles.compareLink}>
+                Nuevo candidato para esta vacante
               </Link>
             </div>
+          ) : (
+            <p className={styles.pickedNote}>
+              ¿Es alguien nuevo?{' '}
+              <Link href={`/candidatos/nuevo?vacante=${vacancyId}`}>
+                Registralo e inscribilo en esta vacante
+              </Link>
+            </p>
           )}
         </div>
       ) : (
